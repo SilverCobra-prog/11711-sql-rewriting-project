@@ -1,0 +1,1 @@
+SELECT DISTINCT t_outer.l_orderkey FROM lineitem AS t_outer WHERE t_outer.l_returnflag IN ('R', 'A') AND (SELECT count(*) FROM lineitem AS t_inner WHERE t_inner.l_orderkey = t_outer.l_orderkey AND t_inner.l_returnflag IN ('R', 'A')) = 2;

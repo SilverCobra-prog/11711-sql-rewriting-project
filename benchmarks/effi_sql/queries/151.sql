@@ -1,0 +1,1 @@
+SELECT l.l_orderkey as id, c.category_name as category_indicator, l.l_returnflag as category_data FROM lineitem l LEFT JOIN (VALUES ('A', 'First'), ('N', 'Second'), ('R', 'Third')) AS c(flag, category_name) ON l.l_returnflag = c.flag;

@@ -1,0 +1,1 @@
+SELECT o.o_orderkey AS casenumber, EXTRACT(MONTH FROM o.o_orderdate) AS occurrencemonth, COUNT(*) OVER(PARTITION BY o.o_orderkey ORDER BY EXTRACT(MONTH FROM o.o_orderdate)) AS consecutivemonths FROM orders o ORDER BY o.o_orderkey, EXTRACT(MONTH FROM o.o_orderdate);

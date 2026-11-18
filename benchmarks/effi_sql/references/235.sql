@@ -1,0 +1,1 @@
+WITH filtered_data AS (SELECT o.operreg, o.totopshrval, r.rects FROM operation o JOIN robot_record r ON o.operrecref = r.botcode WHERE o.totopshrval IS NOT NULL) SELECT DATE(rects) as mdate, MAX(totopshrval) FILTER (WHERE operreg LIKE '%1%') as value1, MAX(totopshrval) FILTER (WHERE operreg LIKE '%2%') as value2 FROM filtered_data GROUP BY DATE(rects);

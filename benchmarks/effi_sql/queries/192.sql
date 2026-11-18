@@ -1,0 +1,1 @@
+SELECT t1.* FROM lineitem t1 INNER JOIN (SELECT l_orderkey, l_returnflag FROM lineitem WHERE l_orderkey <> 0 AND l_returnflag IN ('R', 'N') GROUP BY l_orderkey, l_returnflag HAVING COUNT(DISTINCT l_linestatus) > 1) t2 ON t1.l_orderkey = t2.l_orderkey AND t1.l_returnflag = t2.l_returnflag WHERE t1.l_orderkey <> 0 ORDER BY t1.l_orderkey

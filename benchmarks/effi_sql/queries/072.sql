@@ -1,0 +1,1 @@
+SELECT c.c_custkey, c.c_name, n.n_name AS city, c.c_mktsegment AS "industry-type" FROM customer c INNER JOIN orders o ON o.o_custkey = c.c_custkey INNER JOIN nation n ON c.c_nationkey = n.n_nationkey GROUP BY c.c_custkey, c.c_name, n.n_name, c.c_mktsegment HAVING COUNT(c.c_custkey) > 2;

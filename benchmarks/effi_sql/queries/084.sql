@@ -1,0 +1,1 @@
+select c.c_custkey as customer_id, c.c_name as customer_name, coalesce(sum(o.o_totalprice), 0) as grand_total from customer c left join orders o on c.c_custkey = o.o_custkey group by c.c_custkey, c.c_name order by grand_total;

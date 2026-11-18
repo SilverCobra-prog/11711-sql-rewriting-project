@@ -1,0 +1,1 @@
+select s.l_orderkey, s.l_partkey from lineitem s join (select l_orderkey from lineitem where l_quantity = 3 group by l_orderkey having count(l_partkey) > 1) g on s.l_orderkey = g.l_orderkey where s.l_quantity = 3;

@@ -1,0 +1,1 @@
+with recursive group_counts as (select l_partkey, count(*) as cnt from lineitem group by l_partkey), filtered_groups as (select l_partkey from group_counts where cnt > 1) select count(*) from filtered_groups;

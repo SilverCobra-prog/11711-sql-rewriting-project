@@ -1,0 +1,1 @@
+SELECT MIN(CAST(s AS VARCHAR)) FROM structs;

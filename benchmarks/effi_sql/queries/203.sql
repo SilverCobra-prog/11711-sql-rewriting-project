@@ -1,0 +1,1 @@
+SELECT DISTINCT o.o_clerk AS gamertag, COUNT(l.l_quantity) AS "Trophies", c.c_name AS person FROM customer c INNER JOIN orders o ON c.c_custkey = o.o_custkey INNER JOIN lineitem l ON o.o_orderkey = l.l_orderkey GROUP BY o.o_clerk, c.c_name ORDER BY COUNT(l.l_quantity) DESC;

@@ -1,0 +1,1 @@
+SELECT v.visitor, c.unique_shops FROM (SELECT DISTINCT l_orderkey AS visitor FROM lineitem) v CROSS JOIN LATERAL (SELECT COUNT(*) AS unique_shops FROM (SELECT 1 FROM lineitem t2 WHERE t2.l_orderkey = v.visitor GROUP BY t2.l_suppkey) s) c ORDER BY c.unique_shops DESC;

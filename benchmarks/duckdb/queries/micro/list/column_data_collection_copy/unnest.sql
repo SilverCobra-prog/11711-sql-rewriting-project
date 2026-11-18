@@ -1,0 +1,1 @@
+SELECT * FROM tbl, (SELECT i, UNNEST(l) FROM tbl);

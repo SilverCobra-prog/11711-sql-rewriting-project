@@ -1,0 +1,1 @@
+SELECT t1.c_custkey as E_ID, t1.c_nationkey as D_ID, t1.c_comment as email, t2.n_nationkey as D_ID2, t2.n_name as D_NAME FROM customer t1 LEFT JOIN LATERAL (SELECT n_nationkey, n_name FROM nation WHERE n_name = t1.c_comment LIMIT 1) t2 ON true

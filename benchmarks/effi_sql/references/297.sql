@@ -1,0 +1,1 @@
+WITH lineitem_orders AS (SELECT l1.*, o1.o_orderdate AS starttime FROM lineitem l1 LEFT JOIN orders o1 ON (l1.l_orderkey, l1.l_shipdate) = (o1.o_orderkey, o1.o_orderdate)) SELECT lo.*, p.p_name AS title FROM lineitem_orders lo LEFT JOIN part p ON lo.l_partkey = p.p_partkey;

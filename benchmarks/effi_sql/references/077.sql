@@ -1,0 +1,1 @@
+WITH first_cte AS (SELECT l.l_orderkey, STRING_AGG(CAST(l.l_partkey AS TEXT), ';') AS acc_combined FROM lineitem l GROUP BY l.l_orderkey) SELECT acc_combined, COUNT(l_orderkey) AS count FROM first_cte GROUP BY acc_combined

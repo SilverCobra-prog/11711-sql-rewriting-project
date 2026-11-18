@@ -1,0 +1,1 @@
+with date_range as (select case when extract(month from date '1995-12-01') = 1 then date_trunc('year', date '1995-12-01' - interval '1 year') else date_trunc('year', date '1995-12-01') end as start_date, date '1995-12-01' as end_date) select t.* from orders t, date_range dr where t.o_orderdate between dr.start_date and dr.end_date

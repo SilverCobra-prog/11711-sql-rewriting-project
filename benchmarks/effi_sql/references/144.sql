@@ -1,0 +1,1 @@
+SELECT SUM(CASE WHEN c.c_mktsegment = 'BUILDING' THEN o.o_totalprice ELSE 0 END) AS Men, SUM(CASE WHEN c.c_mktsegment = 'MACHINERY' THEN o.o_totalprice ELSE 0 END) AS Women FROM customer c JOIN orders o ON c.c_custkey = o.o_custkey

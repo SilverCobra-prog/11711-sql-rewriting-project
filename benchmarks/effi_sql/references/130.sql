@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM ( SELECT DISTINCT l1.l_shipdate FROM lineitem l1 WHERE l1.l_returnflag = 'N' AND EXISTS ( SELECT 1 FROM lineitem l2 WHERE l2.l_shipdate = l1.l_shipdate AND l2.l_returnflag = 'Y' ) ) t;

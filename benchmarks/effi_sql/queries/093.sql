@@ -1,0 +1,1 @@
+WITH numbered_rows AS (SELECT l_extendedprice, ROW_NUMBER() OVER (ORDER BY l_extendedprice) AS rn FROM lineitem) SELECT nr1.l_extendedprice - COALESCE(SUM(nr2.l_extendedprice), 0) AS sum_val FROM numbered_rows nr1 LEFT JOIN numbered_rows nr2 ON nr2.rn < nr1.rn WHERE nr1.rn = (SELECT MAX(rn) FROM numbered_rows) GROUP BY nr1.l_extendedprice;

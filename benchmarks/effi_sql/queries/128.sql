@@ -1,0 +1,1 @@
+SELECT c.c_name AS lastname, c.c_acctbal AS salary, CASE WHEN EXISTS(SELECT 1 FROM nation n WHERE n.n_nationkey = c.c_nationkey) THEN (SELECT n.n_name FROM nation n WHERE n.n_nationkey = c.c_nationkey) ELSE NULL END AS depname FROM customer c

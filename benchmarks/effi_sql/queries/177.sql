@@ -1,0 +1,1 @@
+SELECT l_shipmode AS Destination, TRIM(TO_CHAR(l_shipdate, 'Day')) AS Day, COUNT(TO_CHAR(l_shipdate, 'Day')) AS Booking FROM lineitem GROUP BY l_shipmode, TRIM(TO_CHAR(l_shipdate, 'Day')) ORDER BY l_shipmode, COUNT(l_shipmode) DESC

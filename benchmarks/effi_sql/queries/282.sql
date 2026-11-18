@@ -1,0 +1,1 @@
+SELECT DISTINCT l."STATION_name" FROM "Location" l WHERE EXISTS (SELECT 1 FROM "StationEquipmentType" set WHERE set.station_name = l."STATION_name") AND (SELECT COUNT(*) FROM "StationEquipmentType" set2 WHERE set2.station_name = l."STATION_name") = (SELECT COUNT(*) FROM "EquipmentType");

@@ -1,0 +1,1 @@
+SELECT c.c_name AS name, c.c_custkey AS "id of person", n.n_name AS "location of home" FROM customer c JOIN orders o ON c.c_custkey = o.o_custkey JOIN nation n ON c.c_nationkey = n.n_nationkey GROUP BY c.c_custkey, c.c_name, n.n_name HAVING COUNT(*) = 2;

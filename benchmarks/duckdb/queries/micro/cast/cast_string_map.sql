@@ -1,0 +1,1 @@
+SELECT MAX(CAST(col AS MAP(INT, INT))) FROM intMap;

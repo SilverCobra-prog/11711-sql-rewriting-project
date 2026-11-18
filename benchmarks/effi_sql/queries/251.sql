@@ -1,0 +1,1 @@
+WITH maker_util_counts AS (SELECT "MakerName", COUNT(CASE WHEN "utilPercent" > 0 THEN 1 END) OVER (PARTITION BY "MakerName") as util_count FROM "Equipment") SELECT DISTINCT "MakerName" as company FROM maker_util_counts WHERE util_count = 0;

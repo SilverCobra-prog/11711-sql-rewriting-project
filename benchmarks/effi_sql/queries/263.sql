@@ -1,0 +1,1 @@
+SELECT DISTINCT robot_details.modelseriesval as name, SUM(operation.totopshrval) OVER (PARTITION BY robot_details.modelseriesval) as commission FROM operation LEFT JOIN robot_details ON robot_details.botdetreg = operation.operrecref

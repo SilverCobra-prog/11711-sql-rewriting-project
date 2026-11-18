@@ -1,0 +1,1 @@
+SELECT n.n_name, 'price' category, ROUND(avg(b.price), 1) price FROM nation n LEFT OUTER JOIN (SELECT l.l_extendedprice - 100.00 AS price, c.c_nationkey FROM lineitem l JOIN orders o ON l.l_orderkey = o.o_orderkey JOIN customer c ON o.o_custkey = c.c_custkey WHERE l.l_shipdate BETWEEN '1998-12-01' AND '1998-12-31') b ON n.n_nationkey = b.c_nationkey GROUP BY n.n_name

@@ -1,0 +1,18 @@
+SELECT 
+    o.O_ORDERKEY AS OrderID,
+    agg.L_QUANTITY_SUM AS OrderQuantity,
+    o.O_ORDERDATE AS OrderPlacementDate,
+    agg.L_LINENUMBER AS TransactionID 
+FROM (
+    SELECT * FROM ORDERS
+    UNION
+    SELECT * FROM ORDERS
+) o
+LEFT JOIN (
+    SELECT 
+        L_ORDERKEY, 
+        L_LINENUMBER, 
+        SUM(L_QUANTITY) AS L_QUANTITY_SUM 
+    FROM LINEITEM 
+    GROUP BY L_ORDERKEY, L_LINENUMBER
+) agg ON agg.L_ORDERKEY = o.O_ORDERKEY

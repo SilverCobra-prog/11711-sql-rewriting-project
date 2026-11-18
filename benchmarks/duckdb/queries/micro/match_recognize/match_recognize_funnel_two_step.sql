@@ -1,0 +1,7 @@
+SELECT count(*) FROM hits MATCH_RECOGNIZE(
+    PARTITION BY visitor ORDER BY seq
+    MEASURES count(*) AS steps
+    ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW
+    PATTERN ((BROWSE SELECT_IT) | BROWSE)
+    DEFINE BROWSE AS BROWSE.action = 'browse', SELECT_IT AS SELECT_IT.action = 'select'
+);

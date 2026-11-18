@@ -1,0 +1,971 @@
+{
+  "counts": {
+    "dsb": 37,
+    "duckdb": 500,
+    "effi_sql": 300,
+    "job": 113,
+    "musicbrainz": 20,
+    "sqlstorm": 5000,
+    "tpcds": 99,
+    "tpch": 22
+  },
+  "total_entries": 6091,
+  "unique_exact_query_texts": 5920,
+  "duckdb": {
+    "definitions": 1283,
+    "eligible_read_workloads": 1046,
+    "selected": 500,
+    "selection": "Lowest SHA-256(source_path), without deduplication.",
+    "skipped": [
+      {
+        "path": "duckdb/upstream/benchmark/cast/double_bignum.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/from_bignum/bignum_double.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/from_bignum/bignum_varchar.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/hugeint_bignum.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/integer_bignum.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/small_double_bignum.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/small_varchar_bignum.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/smallint_bignum.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/cast/varchar_bignum.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/16_byte_values.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/1_byte_values.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/glob_reorder.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/glob_reorder_union.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/ignore_errors.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/lineitem_count.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/lineitem_crlf_count.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/lineitem_load.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/lineitem_noquote_count.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/lineitem_q6.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/lineitem_quoted_count.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/lineitem_utf8_strings.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/multiple_read.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/multiple_small_files.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/multiple_small_files_union_by_name.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/multiple_small_read_csv.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/null_padding.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/projection_pushdown.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/read.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/small_csv.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/sniffer.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/sniffer_quotes.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/csv/time_type.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q01.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q02.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q03.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q04.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q05.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q06.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q07.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q08.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q09.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q10.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/group/q10_small.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/join/q01.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/join/q02.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/join/q03.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/join/q03_small.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/join/q04.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/join/q05.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/h2oai/join/q05_small.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/csv/ingest_customer_demographics.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/csv/ingest_inventory.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/csv/ingest_store_sales.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/native/ingest_customer_demographics.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/native/ingest_inventory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/native/ingest_store_sales.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/parquet/ingest_customer_demographics.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/parquet/ingest_inventory.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpcds/parquet/ingest_store_sales.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpch/csv/ingest_lineitem.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpch/csv/ingest_orders.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpch/native/ingest_lineitem.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpch/native/ingest_orders.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpch/parquet/ingest_lineitem.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/in_memory_db/tpch/parquet/ingest_orders.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpcds/csv/ingest_inventory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpcds/csv/ingest_store_sales.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpcds/native/ingest_inventory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpcds/native/ingest_store_sales.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpcds/parquet/ingest_inventory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpcds/parquet/ingest_store_sales.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpch/csv/ingest_lineitem.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpch/csv/ingest_orders.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpch/native/ingest_lineitem.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpch/native/ingest_orders.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpch/parquet/ingest_lineitem.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/ingestion/persistent_storage/tpch/parquet/ingest_orders.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpcds/csv/ingest_inventory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpcds/csv/ingest_store_sales.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpcds/native/ingest_inventory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpcds/native/ingest_store_sales.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpcds/parquet/ingest_inventory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpcds/parquet/ingest_store_sales.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpch/csv/ingest_lineitem.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpch/csv/ingest_orders.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpch/native/ingest_lineitem.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpch/native/ingest_orders.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpch/parquet/ingest_lineitem.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/ingestion/tpch/parquet/ingest_orders.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/large/other/join_order_many_relations.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/aggregate/recursive_sorted_aggregate_copy.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/catalog/add_column_empty.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/alp/alp_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/alp/alp_store_best_case.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/alp/alp_store_worst_case.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/alprd/alprd_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/alprd/alprd_store_best_case.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/alprd/alprd_store_worst_case.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/bitpacking/bitpacking_store_constant.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/bitpacking/bitpacking_store_constant_delta.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/bitpacking/bitpacking_store_dfor.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/bitpacking/bitpacking_store_for.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/bitpacking_hugeint/bitpacking_hugeint_store_constant.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/dictionary/dict_fsst_analyze_large_dictionary.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/dictionary/dict_fsst_analyze_large_scattered.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/dictionary/dict_fsst_analyze_small_blocks.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/dictionary/dict_fsst_selection_small_blocks.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/dictionary/dictionary_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/dictionary/dictionary_store_worst_case.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/dictionary/dictionary_store_worst_case_with_null.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/fsst/fsst_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/fsst/fsst_store_worst_case.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_array_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_bitset_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_bool_array_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_bool_array_store_w_null.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_bool_bitset_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_bool_inverted_array_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_bool_inverted_run_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_bool_run_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_inverted_array_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_inverted_run_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/roaring/roaring_run_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/store_tpch_sf1.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/compression/zstd/zstd_store.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/copy/from_parquet_large_row_groups.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/copy/from_parquet_medium_row_groups.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/copy/from_parquet_small_row_groups.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/copy/to_parquet_partition_by_few.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/copy/to_parquet_partition_by_many.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/cte/recursive_orderby_member.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_10col.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_10col_generated.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_10pct.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_10pct_generated.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_3col.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_3col_generated.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_90pct.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/delete_returning/delete_returning_90pct_generated.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/filter/in_conversion.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/checkpoint/checkpoint_art.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_duplicates.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_pk.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_random.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_sorted.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_unique.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_varchar.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_varchar_long.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/create/create_art_varchar_short.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/delete/delete_art.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/delete/delete_colocated_fetch.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/insert/insert_art.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/insert/insert_art_pk.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/insert/insert_art_unique.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/index/insert/insert_pk_fk.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/insert/bulk_insert_commit_batch.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/insert/bulk_insert_commit_in_memory.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/insert/bulk_insert_commit_parallel.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/join/nary_positional_join.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/json/inconsistent_schema.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/logger/file_handle_log/csv/file_handle_logging_csv.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/logger/file_handle_log/csv/file_handle_logging_csv_baseline.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/logger/file_handle_log/parquet/file_handle_logging_parquet.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/logger/file_handle_log/parquet/file_handle_logging_parquet_baseline.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/logger/logging_overhead/duckdb_persistent_q1_with_default_logging.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/logger/logging_overhead/parquet_q1_with_default_logging.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/logger/logging_overhead/parquet_q1_with_filesystem_logging.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/optimizer/one_sided_distinct_count_csv_dimension.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/optimizer/one_sided_distinct_count_parquet_dimension.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/optimizer/one_sided_distinct_count_repeated_keys.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/optimizer/one_sided_distinct_count_sparse_keys.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/optimizer/redundant_order_group_by_disabled.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/page_index_point_lookup.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/page_index_point_lookup_disabled.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/page_index_range_scan.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/page_index_range_scan_disabled.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/page_index_write.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/page_index_write_disabled.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/read_ahead_delayed_files.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/read_null_column.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/parquet/wide_schema_statistics.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/pushdown/rowid_no_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/pushdown/window_partition_pushdown.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/update/insert_or_replace_by_name.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/update/update_with_join.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/update/upsert_enum_key.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/update/upsert_select_cast_key.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/window/partitioned_scan.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/micro/window/predicate_elimination.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/parquet/clickbench_write.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/parquet/dictionary_read-long-100.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/parquet/dictionary_read-long-1000000.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/parquet/dictionary_read-short-100.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/parquet/dictionary_read-short-1000000.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/parquet/dlba_read-long-1000000.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/pivot/unpivot_struct_input.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/pivot/unpivot_struct_payload.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/realnest/micro/03_create_table_from_unnested_structs.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/lineitem_csv_auto_detect.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/lineitem_csv_gzip.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/lineitem_csv_gzip_sample.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/lineitem_csv_many_files.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/read_lineitem_csv.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/read_lineitem_csv_unicode.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/write_lineitem_csv.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/csv/write_lineitem_csv_no_order.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/delete/delete_lineitem_half.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf100_lineitem_ordered_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf100_lineitem_random_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf100_orders_ordered_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf100_orders_random_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf10_lineitem_ordered_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf10_lineitem_random_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf10_orders_ordered_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf10_orders_random_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf1_lineitem_ordered_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf1_lineitem_random_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf1_orders_ordered_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/or_filter_pushdown/sf1_orders_random_pushdown.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_load.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_load_encrypted.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_load_no_order.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_load_persistent.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_load_persistent_no_order.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_load_small_row_groups.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_projection_direct.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/parquet_q1_encrypted.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/write_lineitem_parquet.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/write_lineitem_parquet_memory_limited.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/parquet/write_lineitem_parquet_no_order.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/partition/partition_pushdown.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/partition/partition_pushdown_csv.benchmark",
+        "reason": "unresolved_variables"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/storage/partial_checkpoint.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/upsert/bulk_upsert_empty_table.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/upsert/bulk_upsert_full_table.benchmark",
+        "reason": "non_read_query"
+      },
+      {
+        "path": "duckdb/upstream/benchmark/tpch/upsert/tiny_insert_full_table.benchmark",
+        "reason": "non_read_query"
+      }
+    ]
+  },
+  "validation": "Counts, source checksums and extraction only; queries have not been executed."
+}

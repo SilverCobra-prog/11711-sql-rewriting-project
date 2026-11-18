@@ -1,0 +1,1 @@
+SELECT aggfin.project_numbers FROM orders AS o LEFT JOIN (SELECT l_orderkey, STRING_AGG(l_partkey::text, ',' ORDER BY l_partkey) AS project_numbers FROM lineitem GROUP BY l_orderkey) AS aggfin ON o.o_orderkey = aggfin.l_orderkey;

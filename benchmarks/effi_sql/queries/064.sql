@@ -1,0 +1,1 @@
+select category, ratio from (select l_shipmode as category, sum(case when l_returnflag = 'R' then 1 else 0 end) over (partition by l_shipmode)::double precision / count(*) over (partition by l_shipmode)::double precision as ratio, row_number() over (partition by l_shipmode order by l_shipmode) as rn from lineitem) s where rn = 1 order by category;

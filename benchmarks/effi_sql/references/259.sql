@@ -1,0 +1,1 @@
+WITH ordered_records AS (SELECT recreg, botcode, rects FROM robot_record ORDER BY recreg) SELECT recreg as id, botcode as driver_id, 'operational' as driver_status, rects as cur_time, LEAD(rects) OVER (ORDER BY recreg) as next_time, EXTRACT(EPOCH FROM (LEAD(rects) OVER (ORDER BY recreg) - rects)) / 60 as timespent_in_minutes FROM ordered_records ORDER BY recreg;

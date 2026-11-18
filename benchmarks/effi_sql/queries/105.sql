@@ -1,0 +1,1 @@
+SELECT ids.l_orderkey FROM (SELECT DISTINCT l_orderkey FROM lineitem) ids, LATERAL (SELECT COUNT(DISTINCT l_partkey) AS cnt FROM lineitem l2 WHERE l2.l_orderkey = ids.l_orderkey) agg WHERE agg.cnt = 3;

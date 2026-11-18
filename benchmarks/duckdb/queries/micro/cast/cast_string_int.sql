@@ -1,0 +1,1 @@
+SELECT MAX(CAST(v AS INTEGER)) FROM varchars

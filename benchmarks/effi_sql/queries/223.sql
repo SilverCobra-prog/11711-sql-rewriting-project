@@ -1,0 +1,1 @@
+SELECT c_name AS name, string_agg( CASE length(TRIM((regexp_match(lower(c_comment), 'process\s+explanation\s*:\s*(.*?)(\.\s*final activity|$)', 'i'))[1])) WHEN 0 THEN lower(c_comment) ELSE (regexp_match(lower(c_comment), 'process\s+explanation\s*:\s*(.*?)(\.\s*final activity|$)', 'i'))[1] END, '. ' ) AS final_doc FROM customer GROUP BY c_name

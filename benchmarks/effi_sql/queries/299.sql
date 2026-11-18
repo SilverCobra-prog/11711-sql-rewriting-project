@@ -1,0 +1,1 @@
+SELECT ROUND(100.0 * COUNT(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM customer c WHERE c.c_custkey = o.o_custkey) THEN o.o_custkey END) / COUNT(DISTINCT o.o_custkey)) AS browse_to_checkout_percent FROM orders o;

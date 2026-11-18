@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM (SELECT l.l_shipdate, l.l_commitdate, MIN(l.ctid) AS min_ctid FROM orders o JOIN customer c ON o.o_custkey = c.c_custkey JOIN lineitem l ON o.o_orderkey = l.l_orderkey GROUP BY l.l_shipdate, l.l_commitdate) grouped;

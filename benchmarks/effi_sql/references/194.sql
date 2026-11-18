@@ -1,0 +1,1 @@
+WITH first_orders AS (SELECT DISTINCT ON (DATE_PART('year', (o_orderdate - INTERVAL '2 month')::date), o_custkey) o_orderdate FROM orders ORDER BY DATE_PART('year', (o_orderdate - INTERVAL '2 month')::date), o_custkey, o_orderdate) SELECT o_orderdate, COUNT(*) AS quantity FROM first_orders GROUP BY o_orderdate;

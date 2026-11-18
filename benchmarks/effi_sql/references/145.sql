@@ -1,0 +1,1 @@
+SELECT SUM(CASE WHEN cnt = 1 THEN 1 END) AS occurrences_once, SUM(CASE WHEN cnt > 1 THEN 1 END) AS occurrences_greater_than_one FROM (SELECT c_custkey AS id, COUNT(*) AS cnt FROM customer GROUP BY c_custkey) x

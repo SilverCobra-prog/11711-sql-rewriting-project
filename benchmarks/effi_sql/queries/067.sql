@@ -1,0 +1,1 @@
+SELECT DISTINCT l_partkey, l_suppkey FROM ( SELECT l_partkey, l_suppkey, COUNT(l_partkey) OVER (PARTITION BY l_partkey, l_suppkey) AS occurrence_count FROM lineitem ) AS sub WHERE sub.occurrence_count > 1;

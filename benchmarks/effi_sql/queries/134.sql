@@ -1,0 +1,1 @@
+WITH aggregated_orders AS (SELECT o.o_orderkey, SUM(l.l_quantity * l.l_extendedprice * (1 - l.l_discount)) AS total FROM orders AS o JOIN lineitem AS l ON o.o_orderkey = l.l_orderkey GROUP BY o.o_orderkey), ranked_orders AS (SELECT o_orderkey, total, ROW_NUMBER() OVER (ORDER BY total DESC) AS rn FROM aggregated_orders) SELECT o_orderkey, total FROM ranked_orders WHERE rn <= 10

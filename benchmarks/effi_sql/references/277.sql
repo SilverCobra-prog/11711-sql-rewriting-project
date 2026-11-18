@@ -1,0 +1,1 @@
+SELECT actrecref AS item_name, SUM(payloadwval) AS issue_material FROM actuation_data WHERE payloadwval IS NOT NULL GROUP BY actrecref UNION ALL SELECT actrecref AS item_name, SUM(payloadwval) AS return_material FROM actuation_data WHERE payloadwval IS NULL GROUP BY actrecref

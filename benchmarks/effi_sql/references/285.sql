@@ -1,0 +1,1 @@
+WITH filtered_robots AS (SELECT botcode FROM robot_record) SELECT fr.botcode AS EmployeeCode, rd.payloadcapkg AS EstimatedWeight FROM filtered_robots fr JOIN robot_details rd ON fr.botcode = rd.botdetreg

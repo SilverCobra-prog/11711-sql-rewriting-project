@@ -1,0 +1,1 @@
+SELECT t.*, round(avg_calc.avg_val, 2) AS avg_estimate FROM lineitem AS t LEFT JOIN LATERAL (SELECT avg(v.val) AS avg_val FROM (VALUES (t.l_extendedprice), (t.l_discount), (t.l_tax)) AS v(val)) AS avg_calc ON TRUE;

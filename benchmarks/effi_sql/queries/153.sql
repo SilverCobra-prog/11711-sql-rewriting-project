@@ -1,0 +1,1 @@
+SELECT * FROM orders o1 WHERE o_orderstatus = 'F' AND NOT EXISTS (SELECT 1 FROM orders o2 WHERE o2.o_orderstatus = 'F' AND GREATEST(o2.o_orderdate, o2.o_orderdate) > GREATEST(o1.o_orderdate, o1.o_orderdate)) LIMIT 1;

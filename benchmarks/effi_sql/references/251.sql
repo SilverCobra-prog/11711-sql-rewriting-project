@@ -1,0 +1,1 @@
+SELECT "MakerName" as company FROM (SELECT "MakerName", COUNT(*) as total_count, COUNT(CASE WHEN "utilPercent" > 0 THEN 1 END) as util_count FROM "Equipment" GROUP BY "MakerName") agg WHERE util_count = 0;

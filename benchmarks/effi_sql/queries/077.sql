@@ -1,0 +1,1 @@
+SELECT l.acc_combined, COUNT(s.l_orderkey) AS count FROM (SELECT DISTINCT l_orderkey FROM lineitem) s, LATERAL (SELECT STRING_AGG(CAST(l2.l_partkey AS TEXT), ';') AS acc_combined FROM lineitem l2 WHERE l2.l_orderkey = s.l_orderkey) l GROUP BY l.acc_combined

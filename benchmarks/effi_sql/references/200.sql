@@ -1,0 +1,1 @@
+SELECT li.* FROM lineitem li WHERE li.l_shipmode = 'AIR' AND EXISTS (SELECT 1 FROM orders o WHERE o.o_orderkey = li.l_orderkey) AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.o_custkey = li.l_orderkey)

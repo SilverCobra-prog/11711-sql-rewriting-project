@@ -1,0 +1,1 @@
+WITH ranked AS (SELECT l_orderkey, l_suppkey, ROW_NUMBER() OVER (PARTITION BY l_orderkey ORDER BY l_suppkey) AS rn, COUNT(*) OVER (PARTITION BY l_orderkey) AS cnt FROM lineitem WHERE l_suppkey = 200 OR l_suppkey <> 200) SELECT l_orderkey FROM ranked WHERE cnt = 1 AND l_suppkey = 200;

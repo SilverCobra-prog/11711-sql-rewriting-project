@@ -1,0 +1,1 @@
+SELECT * FROM customer ORDER BY (CASE WHEN c_mktsegment = 'AUTOMOBILE' OR c_mktsegment = 'BUILDING' THEN 1 WHEN c_mktsegment = 'FURNITURE' THEN 2 WHEN c_mktsegment = 'MACHINERY' THEN 3 WHEN c_mktsegment = 'HOUSEHOLD' THEN 4 ELSE 5 END);

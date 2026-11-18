@@ -1,0 +1,1 @@
+WITH filtered_records AS (SELECT sitetie, snapts FROM plant_record) SELECT sitetie, ROUND(EXTRACT(EPOCH FROM (MAX(snapts) - MIN(snapts)))/60, 2) as Minutes FROM filtered_records GROUP BY sitetie, DATE_TRUNC('day', snapts)

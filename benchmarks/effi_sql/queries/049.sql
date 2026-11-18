@@ -1,0 +1,1 @@
+SELECT n_name, nation_count AS max_dep FROM (SELECT n.n_name, COUNT(*) AS nation_count FROM customer c JOIN nation n ON c.c_nationkey = n.n_nationkey GROUP BY n.n_name) main WHERE NOT EXISTS (SELECT 1 FROM customer c2 JOIN nation n2 ON c2.c_nationkey = n2.n_nationkey WHERE n2.n_name <> main.n_name GROUP BY n2.n_name HAVING COUNT(*) > main.nation_count);

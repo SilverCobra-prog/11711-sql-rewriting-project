@@ -1,0 +1,1 @@
+SELECT l_partkey, l_suppkey, dCount FROM (SELECT l_partkey, l_suppkey, COUNT(l_quantity) as dCount FROM lineitem WHERE l_partkey != 0 GROUP BY l_partkey, l_suppkey) t GROUP BY t.l_partkey, t.l_suppkey, t.dCount HAVING COUNT(t.l_suppkey) > 0;

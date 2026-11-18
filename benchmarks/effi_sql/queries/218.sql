@@ -1,0 +1,1 @@
+SELECT l_shipdate as date, SUM(l_extendedprice) AS Attempt_amount, success_agg.Success_amount FROM lineitem CROSS JOIN (SELECT SUM(l_extendedprice) AS Success_amount FROM lineitem WHERE l_returnflag = 'R') success_agg GROUP BY l_shipdate, success_agg.Success_amount;

@@ -1,0 +1,1 @@
+SELECT e."EQUIP_CODE" AS project, COUNT(DISTINCT s.staff) AS num_distinct_staff, SUM(s.cost) AS total_cost FROM "Equipment" e CROSS JOIN LATERAL (VALUES ("MakerName", "SERVICE_YRS"), (model_name, NULL), ("EquipType", NULL)) AS s(staff, cost) GROUP BY e."EQUIP_CODE"

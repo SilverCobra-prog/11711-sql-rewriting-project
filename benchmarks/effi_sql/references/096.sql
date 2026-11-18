@@ -1,0 +1,1 @@
+SELECT c.c_custkey, s.s_suppkey, o.o_orderstatus FROM orders o JOIN customer c ON o.o_custkey = c.c_custkey JOIN lineitem l ON o.o_orderkey = l.l_orderkey JOIN supplier s ON l.l_suppkey = s.s_suppkey WHERE ((RIGHT(c.c_custkey::text, 1) = ANY(ARRAY['1','3','5','7','9']) AND s.s_suppkey IN (1, 5, 19)) OR (POSITION('2' IN s.s_suppkey::text) > 0 AND LENGTH(c.c_custkey::text) >= 3));

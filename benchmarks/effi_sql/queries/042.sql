@@ -1,0 +1,1 @@
+WITH t_data AS MATERIALIZED (SELECT * FROM lineitem) SELECT * FROM t_data;

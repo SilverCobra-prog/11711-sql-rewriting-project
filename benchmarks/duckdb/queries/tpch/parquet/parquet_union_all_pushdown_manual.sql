@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM (SELECT l_orderkey FROM p1 UNION ALL SELECT l_orderkey FROM p2) t1

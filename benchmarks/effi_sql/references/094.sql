@@ -1,0 +1,1 @@
+WITH customer_order_count AS (SELECT o_custkey AS custkey, COUNT(*) AS cnt FROM orders GROUP BY o_custkey HAVING COUNT(*) = 2) SELECT c.c_name AS name, c.c_custkey AS "id of person", n.n_name AS "location of home" FROM customer c JOIN customer_order_count coc ON c.c_custkey = coc.custkey JOIN nation n ON c.c_nationkey = n.n_nationkey GROUP BY c.c_custkey, c.c_name, n.n_name;

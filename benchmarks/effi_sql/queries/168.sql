@@ -1,0 +1,1 @@
+SELECT l.* FROM lineitem l CROSS JOIN LATERAL (VALUES (l.l_quantity, -9999, 9999), (l.l_extendedprice, -9999, 9999), (l.l_discount, -9999, 9999), (l.l_tax, -9999, 9999)) AS thresholds(val, min_th, max_th) WHERE val != min_th AND val != max_th GROUP BY l.l_orderkey, l.l_linenumber HAVING COUNT(*) = 4;

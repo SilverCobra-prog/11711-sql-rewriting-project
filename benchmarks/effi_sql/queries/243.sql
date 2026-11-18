@@ -1,0 +1,1 @@
+SELECT ID, column1, column2 FROM (SELECT recreg AS ID, width_bucket(EXTRACT(EPOCH FROM rects), 0, 1000000000, 10) AS column1, botcode AS column2, ROW_NUMBER() OVER (PARTITION BY recreg, botcode, width_bucket(EXTRACT(EPOCH FROM rects), 0, 1000000000, 10)) AS rn FROM robot_record) sub WHERE rn = 1

@@ -1,0 +1,1 @@
+SELECT COUNT(j) FROM integers WHERE i < 1500200;

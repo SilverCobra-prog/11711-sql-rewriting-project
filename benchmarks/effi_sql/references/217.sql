@@ -1,0 +1,1 @@
+SELECT o1.o_orderdate as order_date, o1.o_custkey as customer_key FROM orders o1 WHERE o1.o_orderdate BETWEEN '1998-01-01' AND '1998-01-31' AND EXISTS (SELECT 1 FROM orders o2 WHERE o2.o_orderdate BETWEEN '1997-01-01' AND '1997-01-31' AND o2.o_custkey = o1.o_custkey) ORDER BY customer_key

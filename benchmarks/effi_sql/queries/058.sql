@@ -1,0 +1,1 @@
+WITH ranked_values AS (SELECT l_orderkey, l_comment, DENSE_RANK() OVER (PARTITION BY l_orderkey ORDER BY l_comment) as rank_val FROM lineitem), aggregated AS (SELECT l_orderkey, STRING_AGG(l_comment, ',' ORDER BY rank_val) AS output_val FROM ranked_values GROUP BY l_orderkey) SELECT l_orderkey, output_val FROM aggregated

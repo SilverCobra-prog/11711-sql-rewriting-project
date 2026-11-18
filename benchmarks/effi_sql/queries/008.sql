@@ -1,0 +1,1 @@
+SELECT yt.* FROM orders yt JOIN (VALUES (DATE '1995-07-01', DATE '1996-06-30'), (DATE '1998-07-01', DATE '1998-12-31')) AS ranges(start_date, end_date) ON yt.o_orderdate BETWEEN ranges.start_date AND ranges.end_date

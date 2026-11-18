@@ -1,0 +1,1 @@
+SELECT tick_lower, tick_upper, ltv_usdc, ltv_eth FROM (SELECT l.l_shipdate AS tick_lower, l.l_commitdate AS tick_upper, l.l_extendedprice AS ltv_usdc, l.l_quantity AS ltv_eth, ROW_NUMBER() OVER () AS rn FROM lineitem l) AS numbered WHERE rn BETWEEN 1 AND (SELECT COUNT(*) FROM lineitem);

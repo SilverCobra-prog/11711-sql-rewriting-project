@@ -1,0 +1,1 @@
+SELECT DISTINCT l.l_orderkey FROM lineitem l JOIN lineitem l_prelim ON l.l_orderkey = l_prelim.l_orderkey AND l_prelim.l_returnflag = 'R' LEFT JOIN lineitem l_final ON l.l_orderkey = l_final.l_orderkey AND l_final.l_returnflag = 'N' WHERE l_final.l_orderkey IS NULL

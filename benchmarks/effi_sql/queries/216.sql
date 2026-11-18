@@ -1,0 +1,1 @@
+SELECT l.* FROM (SELECT DISTINCT l_orderkey FROM lineitem) orders CROSS JOIN LATERAL (SELECT * FROM lineitem li WHERE li.l_orderkey = orders.l_orderkey ORDER BY li.l_shipdate) l ORDER BY l.l_orderkey, l.l_shipdate;

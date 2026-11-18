@@ -1,0 +1,1 @@
+SELECT sub.l_extendedprice AS original, sub.l_linenumber AS id, sub.l_extendedprice AS revenue, sub.l_discount AS predicted FROM (SELECT l.*, MAX(l_extendedprice) OVER () AS max_original FROM lineitem l) sub WHERE sub.l_extendedprice = sub.max_original;

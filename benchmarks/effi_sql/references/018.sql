@@ -1,0 +1,1 @@
+SELECT s.s_suppkey, bool_or(s.s_name = 'Supplier#000000001') AS has_nike_partner FROM supplier s JOIN partsupp ps ON s.s_suppkey = ps.ps_suppkey GROUP BY s.s_suppkey HAVING COUNT(CASE WHEN s.s_name = 'Supplier#000000001' THEN 1 END) > 0 AND COUNT(CASE WHEN s.s_name = 'Supplier#000000002' THEN 1 END) = 0;

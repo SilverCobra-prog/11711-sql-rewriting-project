@@ -1,0 +1,1 @@
+SELECT MIN(REGEXP_MATCHES(s1, '0')) FROM strings

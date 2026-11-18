@@ -1,0 +1,1 @@
+SELECT * FROM (SELECT sitekey as id, ARRAY_AGG(DISTINCT docstate) AS table1Country FROM plants WHERE docstate IS NOT NULL GROUP BY sitekey) as table1 UNION ALL SELECT * FROM (SELECT sitekey as id, ARRAY_AGG(DISTINCT docstate) AS table2Country FROM plants WHERE docstate IS NOT NULL GROUP BY sitekey) as table2

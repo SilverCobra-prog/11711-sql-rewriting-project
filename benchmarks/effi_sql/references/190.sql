@@ -1,0 +1,1 @@
+SELECT o.o_orderkey AS num_courrier, o.o_orderdate AS date_recep, o.o_clerk AS expediteur, o.o_comment AS objet, l.l_receiptdate AS date_lect_prefet, l.l_shipinstruct AS instructions, l.l_returnflag AS caractere FROM orders o FULL JOIN lineitem l ON o.o_orderkey = l.l_orderkey

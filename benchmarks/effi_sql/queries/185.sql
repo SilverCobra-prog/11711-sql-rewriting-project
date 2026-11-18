@@ -1,0 +1,1 @@
+WITH max_date AS (SELECT MAX(o_orderdate) as max_dt FROM orders WHERE o_orderdate <= '2021-02-20') SELECT o.* FROM orders o JOIN max_date md ON o.o_orderdate = md.max_dt ORDER BY o.o_orderdate DESC LIMIT 1;

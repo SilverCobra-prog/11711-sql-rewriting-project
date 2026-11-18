@@ -1,0 +1,1 @@
+SELECT o.o_orderkey, SUM(l.l_quantity * l.l_extendedprice * (1 - l.l_discount)) AS total FROM lineitem AS l JOIN orders AS o ON l.l_orderkey = o.o_orderkey GROUP BY o.o_orderkey ORDER BY total DESC LIMIT 10

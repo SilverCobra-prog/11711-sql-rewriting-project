@@ -1,0 +1,1 @@
+SELECT y.sitekey AS id, y.sitelabel AS forename, y.sitelabel AS surname FROM plants y INNER JOIN (SELECT sitelabel, COUNT(*) AS CountOf FROM plants GROUP BY sitelabel HAVING COUNT(*) > 1) dt ON y.sitelabel = dt.sitelabel

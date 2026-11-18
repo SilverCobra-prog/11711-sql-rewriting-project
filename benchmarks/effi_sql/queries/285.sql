@@ -1,0 +1,1 @@
+SELECT rr.botcode AS EmployeeCode, (SELECT rd.payloadcapkg FROM robot_details rd WHERE rd.botdetreg = rr.botcode) AS EstimatedWeight FROM robot_record rr WHERE EXISTS (SELECT 1 FROM robot_details rd WHERE rd.botdetreg = rr.botcode)

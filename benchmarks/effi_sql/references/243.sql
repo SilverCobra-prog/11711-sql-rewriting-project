@@ -1,0 +1,1 @@
+SELECT DISTINCT recreg AS ID, computed_bucket AS column1, botcode AS column2 FROM (SELECT recreg, botcode, width_bucket(EXTRACT(EPOCH FROM rects), 0, 1000000000, 10) AS computed_bucket FROM robot_record) AS sub

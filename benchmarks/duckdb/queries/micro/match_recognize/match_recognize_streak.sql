@@ -1,0 +1,7 @@
+SELECT max(len) FROM readings MATCH_RECOGNIZE(
+    PARTITION BY sensor ORDER BY i
+    MEASURES count(*) AS len
+    ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW
+    PATTERN (A B*)
+    DEFINE B AS B.v > PREV(B.v)
+);

@@ -1,0 +1,1 @@
+with member_counts as (select l_suppkey, count(distinct l_partkey) as ext_id_count from lineitem group by l_suppkey) select t.* from lineitem t join member_counts mc on t.l_suppkey = mc.l_suppkey where mc.ext_id_count > 1 and t.l_partkey = 123;

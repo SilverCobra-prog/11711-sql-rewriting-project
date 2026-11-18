@@ -1,0 +1,7 @@
+SELECT count(*) FROM readings MATCH_RECOGNIZE(
+    ORDER BY i
+    MEASURES count(*) AS len
+    ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW
+    PATTERN (A+)
+    DEFINE A AS A.v >= avg(A.v)
+);

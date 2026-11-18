@@ -1,0 +1,1 @@
+WITH nation_counts AS (SELECT n.n_name, COUNT(*) AS nation_count FROM customer c JOIN nation n ON c.c_nationkey = n.n_nationkey GROUP BY n.n_name), ranked_nations AS (SELECT n_name, nation_count, FIRST_VALUE(nation_count) OVER (ORDER BY nation_count DESC) AS max_count FROM nation_counts) SELECT n_name, nation_count AS max_dep FROM ranked_nations WHERE nation_count = max_count;

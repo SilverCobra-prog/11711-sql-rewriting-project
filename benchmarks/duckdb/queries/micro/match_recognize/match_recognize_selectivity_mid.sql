@@ -1,0 +1,7 @@
+SELECT count(*) FROM ticks MATCH_RECOGNIZE(
+    ORDER BY i
+    MEASURES count(*) AS len
+    ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW
+    PATTERN (A B{2})
+    DEFINE A AS A.v < 25, B AS B.v < 50
+);

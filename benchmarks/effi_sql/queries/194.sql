@@ -1,0 +1,1 @@
+SELECT o_orderdate, SUM(CASE WHEN rn = 1 THEN 1 ELSE 0 END) AS quantity FROM (SELECT o_orderdate, row_number() over(PARTITION BY DATE_PART('year', (o_orderdate - INTERVAL '2 month')::date), o_custkey ORDER BY o_orderdate) rn FROM orders) t GROUP BY o_orderdate;

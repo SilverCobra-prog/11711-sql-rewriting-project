@@ -1,0 +1,1 @@
+SELECT l_orderkey, (array_agg(l_quantity ORDER BY l_quantity DESC) FILTER (WHERE l_returnflag = 'R'))[1] AS A, (array_agg(l_quantity ORDER BY l_quantity DESC) FILTER (WHERE l_returnflag = 'A'))[1] AS B, (array_agg(l_quantity ORDER BY l_quantity DESC) FILTER (WHERE l_returnflag = 'N'))[1] AS V FROM lineitem GROUP BY l_orderkey

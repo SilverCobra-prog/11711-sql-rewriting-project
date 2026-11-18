@@ -1,0 +1,1 @@
+SELECT MAX(CAST(i AS BIGINT)) FROM integers

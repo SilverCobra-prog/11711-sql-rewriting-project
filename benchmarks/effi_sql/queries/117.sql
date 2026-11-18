@@ -1,0 +1,1 @@
+WITH exclusions(col2, col3) AS (SELECT 'A' AS col2, 'B' AS col3 UNION ALL SELECT 'B', 'C') SELECT l."l_orderkey", l."l_returnflag", l."l_linestatus" FROM "lineitem" l WHERE NOT EXISTS (SELECT 1 FROM exclusions e WHERE e.col2 = l."l_returnflag" AND e.col3 = l."l_linestatus");

@@ -1,0 +1,1 @@
+SELECT COALESCE(t1.p_partkey, t2.ps_partkey) AS isin, t1.p_retailprice AS amounta, t2.ps_supplycost AS amountb FROM (SELECT p_partkey, p_retailprice FROM part) t1 FULL OUTER JOIN (SELECT ps_partkey, ps_supplycost FROM partsupp) t2 ON t1.p_partkey = t2.ps_partkey

@@ -1,0 +1,1 @@
+SELECT c.c_custkey, c.c_name, c.c_address FROM customer c INNER JOIN nation n ON c.c_nationkey = n.n_nationkey WHERE n.n_nationkey != 1 AND NOT EXISTS (SELECT 1 FROM customer c2 INNER JOIN nation n2 ON c2.c_nationkey = n2.n_nationkey WHERE n2.n_nationkey = 1 AND c2.c_phone = c.c_phone) LIMIT 100 OFFSET 0;

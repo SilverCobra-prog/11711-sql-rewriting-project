@@ -1,0 +1,1 @@
+SELECT o.operreg AS CONumber, o.progcyclecount AS LineNumber, rd.modelseriesval AS PartNumber, rd.payloadcapkg AS OrderQty, rd.instdateval AS ScheduleDate, rd.reachmmval AS OnHandQty FROM operation o JOIN robot_details rd ON o.operrecref = rd.botdetreg

@@ -1,0 +1,1 @@
+SELECT t.o_orderpriority, t.o_clerk, CASE WHEN t.o_comment IS NULL THEN 'other_string' WHEN t.o_comment = 'another_value' THEN 'some_string' ELSE 'default' END FROM orders t WHERE t.o_orderkey > 0 AND t.o_orderstatus = 'O' AND t.o_comment <> 'string'

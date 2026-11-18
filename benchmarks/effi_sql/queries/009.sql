@@ -1,0 +1,1 @@
+WITH grouped_orderkeys AS (SELECT DISTINCT l_orderkey FROM lineitem) SELECT l.l_orderkey, l.l_shipdate FROM lineitem l INNER JOIN orders o ON l.l_orderkey = o.o_orderkey INNER JOIN grouped_orderkeys g ON l.l_orderkey = g.l_orderkey

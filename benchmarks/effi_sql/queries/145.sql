@@ -1,0 +1,1 @@
+SELECT SUM(CASE WHEN x.cnt = 1 THEN 1 END) AS occurrences_once, SUM(CASE WHEN x.cnt > 1 THEN 1 END) AS occurrences_greater_than_one FROM (SELECT DISTINCT c_custkey AS id FROM customer) ids JOIN LATERAL (SELECT COUNT(*) AS cnt FROM customer c2 WHERE c2.c_custkey = ids.id) x ON TRUE;

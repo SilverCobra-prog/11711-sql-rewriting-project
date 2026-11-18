@@ -1,0 +1,1 @@
+SELECT * FROM lineitem WHERE (l_quantity != -9999 AND l_quantity != 9999 AND l_extendedprice != -9999 AND l_extendedprice != 9999 AND l_discount != -9999 AND l_discount != 9999 AND l_tax != -9999 AND l_tax != 9999);

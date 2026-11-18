@@ -1,0 +1,1 @@
+SELECT MAX(i::VARCHAR) FROM integers

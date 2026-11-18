@@ -1,0 +1,1 @@
+SELECT c.c_name AS nomehospede, l.l_extendedprice AS somadiarias, CASE WHEN l.l_extendedprice <= 1000 THEN 'E' WHEN l.l_extendedprice <= 3000 THEN 'D' WHEN l.l_extendedprice <= 7000 THEN 'C' WHEN l.l_extendedprice <= 10000 THEN 'B' ELSE 'A' END AS classe FROM lineitem l JOIN orders o ON l.l_orderkey = o.o_orderkey JOIN customer c ON o.o_custkey = c.c_custkey;

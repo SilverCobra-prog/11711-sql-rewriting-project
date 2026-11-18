@@ -1,0 +1,1 @@
+SELECT id, (SELECT COUNT(*) FROM orders o2 WHERE o2.o_orderkey = t1.id AND o2.o_orderstatus = 'F') AS "Count Enabled", (SELECT COUNT(*) FROM orders o2 WHERE o2.o_orderkey = t1.id AND o2.o_orderstatus = 'O') AS "Count Disabled" FROM (SELECT DISTINCT o_orderkey AS id FROM orders) t1 ORDER BY id;

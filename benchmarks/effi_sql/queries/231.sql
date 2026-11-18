@@ -1,0 +1,1 @@
+WITH cte AS MATERIALIZED (SELECT plant_record.snapts AS Age, plants.docstate AS Gender, plants.envtag AS Country FROM plant_record JOIN plants ON plant_record.sitetie = plants.sitekey) SELECT Age, Gender, Country FROM cte GROUP BY Age, Gender, Country

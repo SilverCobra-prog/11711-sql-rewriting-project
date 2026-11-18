@@ -1,0 +1,1 @@
+SELECT c.c_custkey as E_ID, c.c_nationkey as D_ID, c.c_comment as email, n.n_nationkey as D_ID2, n.n_name as D_NAME FROM customer c LEFT JOIN (SELECT n_nationkey, n_name, ROW_NUMBER() OVER (PARTITION BY n_name ORDER BY n_nationkey) as rn FROM nation) n ON c.c_comment = n.n_name AND n.rn = 1

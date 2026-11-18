@@ -1,0 +1,1 @@
+select s1.s_suppkey as seller_id from (select distinct * from lineitem) l1 join supplier s1 on l1.l_suppkey = s1.s_suppkey group by s1.s_suppkey having sum(l1.l_extendedprice * (1 - l1.l_discount)) >= all (select sum(l2.l_extendedprice * (1 - l2.l_discount)) from (select distinct * from lineitem) l2 join supplier s2 on l2.l_suppkey = s2.s_suppkey group by s2.s_suppkey);

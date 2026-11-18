@@ -1,0 +1,1 @@
+SELECT TO_CHAR("LAST_maint_date", 'HH12:MI AM') AS formatted_time FROM (SELECT "LAST_maint_date", row_number() OVER () as rn FROM "OperationMaintenance" WHERE "LAST_maint_date" IS NOT NULL) sub WHERE rn <= 100;

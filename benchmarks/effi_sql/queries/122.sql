@@ -1,0 +1,1 @@
+SELECT month, COUNT(o_custkey) FILTER (WHERE rn = 1) AS count FROM (SELECT TO_CHAR(o_orderdate, 'YYYY-MM') AS month, o_custkey, ROW_NUMBER() OVER (PARTITION BY TO_CHAR(o_orderdate, 'YYYY-MM'), o_custkey ORDER BY o_orderdate) AS rn FROM orders) ranked GROUP BY month;

@@ -1,0 +1,1 @@
+WITH RECURSIVE ranked_flags AS (SELECT l_returnflag, ROW_NUMBER() OVER (PARTITION BY l_returnflag ORDER BY ctid) AS rn FROM lineitem WHERE l_shipmode = 'REG AIR') SELECT l_returnflag FROM ranked_flags WHERE rn = 1 ORDER BY l_returnflag

@@ -1,0 +1,1 @@
+select distinct l.l_suppkey from lineitem l where l.l_shipdate >= date '1995-01-01' and l.l_shipdate < date '1995-01-02' and not exists (select 1 from lineitem l2 where l2.l_suppkey = l.l_suppkey and l2.l_shipdate >= date '1995-01-01' and l2.l_shipdate < date '1995-01-02' and l2.l_returnflag = 'R');

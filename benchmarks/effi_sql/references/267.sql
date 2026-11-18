@@ -1,0 +1,1 @@
+WITH filtered_ps AS (SELECT effectivenessrobot, conditionindexval FROM performance_and_safety WHERE conditionindexval = 10) SELECT rr.*, COALESCE(fp.conditionindexval, NULL) as conditionindexval FROM robot_record rr LEFT JOIN filtered_ps fp ON rr.botcode = fp.effectivenessrobot ORDER BY rr.botcode

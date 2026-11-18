@@ -1,0 +1,1 @@
+select t.max_att as highest_attendance, t.max_att - (t.max_att * 0.15) as lowest_attendance, t.month from (select extract(month from o_orderdate) as month, max(o_totalprice) as max_att from orders group by extract(month from o_orderdate)) t;

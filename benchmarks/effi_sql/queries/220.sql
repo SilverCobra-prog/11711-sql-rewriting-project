@@ -1,0 +1,1 @@
+WITH return_count AS (SELECT COUNT(l_returnflag) AS cnt FROM lineitem WHERE l_returnflag = 'R'), ship_count AS (SELECT COUNT(l_shipdate) AS cnt FROM lineitem WHERE l_shipdate BETWEEN '1992-01-01' AND '1998-12-31') SELECT return_count.cnt * 100 / ship_count.cnt FROM return_count, ship_count;

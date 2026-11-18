@@ -1,0 +1,1 @@
+select l.l_returnflag, l.l_comment, l.l_orderkey, l.l_partkey, l.l_quantity, l.l_suppkey, lt.master_location from lineitem l left join ( select s_suppkey, s_nationkey as master_location from supplier ) lt on l.l_suppkey = lt.s_suppkey

@@ -1,0 +1,1 @@
+SELECT * FROM supplier WHERE s_suppkey IN (SELECT l_suppkey FROM lineitem GROUP BY l_suppkey HAVING COUNT(*) = (SELECT MAX(order_count) FROM (SELECT COUNT(*) AS order_count FROM lineitem GROUP BY l_suppkey) AS counts))

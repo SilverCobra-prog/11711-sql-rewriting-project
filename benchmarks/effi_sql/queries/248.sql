@@ -1,0 +1,1 @@
+WITH filtered_equipment AS (SELECT "EQUIP_CODE" FROM "Equipment" e WHERE EXISTS (SELECT 1 FROM "OperationMaintenance" om WHERE om."equipRef" = e."EQUIP_CODE")) SELECT fe."EQUIP_CODE" as id, om."OPER_status" as columnA FROM filtered_equipment fe INNER JOIN "OperationMaintenance" om ON om."equipRef" = fe."EQUIP_CODE";

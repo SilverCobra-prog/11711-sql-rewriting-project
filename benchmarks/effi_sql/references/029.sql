@@ -1,0 +1,1 @@
+SELECT MIN(l.l_shipdate) AS min_date, MAX(l.l_shipdate) AS max_date FROM lineitem l WHERE l.l_quantity IS NOT NULL AND EXISTS (SELECT 1 FROM orders o JOIN customer c ON o.o_custkey = c.c_custkey WHERE o.o_orderkey = l.l_orderkey);

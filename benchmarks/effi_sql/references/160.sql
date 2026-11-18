@@ -1,0 +1,1 @@
+WITH min_quantity AS (SELECT MIN(L_QUANTITY) as min_qty FROM LINEITEM) SELECT L_ORDERKEY as survey_id, (SELECT min_qty FROM min_quantity) as sonda, L_SHIPDATE as data_cria, L_RETURNFLAG as answer FROM LINEITEM;

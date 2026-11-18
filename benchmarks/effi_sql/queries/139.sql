@@ -1,0 +1,1 @@
+WITH grouped AS (SELECT l_returnflag, MIN(l_linestatus) AS min_val, MAX(l_linestatus) AS max_val FROM lineitem GROUP BY l_returnflag) SELECT l_returnflag FROM grouped WHERE min_val = max_val AND min_val = 'F';

@@ -1,0 +1,1 @@
+select m.att as highest_attendance, m.att - (m.att * 0.15) as lowest_attendance, d.month from (select distinct extract(month from o_orderdate) as month from orders) d cross join lateral (select o_totalprice as att from orders o where extract(month from o_orderdate) = d.month order by o_totalprice desc limit 1) m;

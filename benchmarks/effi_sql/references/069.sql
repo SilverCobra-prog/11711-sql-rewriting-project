@@ -1,0 +1,1 @@
+SELECT o.o_custkey, COUNT(CASE WHEN o.o_orderpriority = '1-URGENT' THEN o.o_orderkey END) FROM orders o WHERE NOT EXISTS (SELECT 1 FROM orders o2 WHERE o2.o_custkey = o.o_custkey AND o2.o_orderpriority = '5-LOW') GROUP BY o.o_custkey;

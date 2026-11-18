@@ -1,0 +1,1 @@
+WITH filtered_parents AS (SELECT "EQUIP_CODE" || '_parent' AS parent_pattern, "EQUIP_CODE" FROM "Equipment" WHERE "EQUIP_CODE" IS NOT NULL) SELECT e1."EQUIP_CODE" AS ID, COALESCE(fp."EQUIP_CODE", NULL) AS UltimateParentID FROM "Equipment" e1 LEFT JOIN filtered_parents fp ON e1."EQUIP_CODE" = fp.parent_pattern WHERE e1."EQUIP_CODE" IS NOT NULL LIMIT 100;

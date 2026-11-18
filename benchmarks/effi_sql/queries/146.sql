@@ -1,0 +1,1 @@
+SELECT l.*, CASE WHEN l.l_quantity >= 0 THEN l.l_orderkey ELSE lateral_subq.minorderkey END AS purchaseordernotofulfil FROM lineitem l LEFT JOIN LATERAL ( SELECT MIN(l2.l_orderkey) AS minorderkey FROM lineitem l2 WHERE l2.l_orderkey > l.l_orderkey AND l2.l_quantity > 0 ) lateral_subq ON l.l_quantity < 0;

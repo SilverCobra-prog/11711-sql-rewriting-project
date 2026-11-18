@@ -1,0 +1,1 @@
+WITH filtered_maintenance AS (SELECT "LAST_maint_date" FROM "OperationMaintenance" WHERE "LAST_maint_date" IS NOT NULL LIMIT 100) SELECT TO_CHAR("LAST_maint_date", 'HH12:MI AM') AS formatted_time FROM filtered_maintenance;

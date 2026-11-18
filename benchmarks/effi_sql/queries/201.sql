@@ -1,0 +1,1 @@
+SELECT * FROM (SELECT * FROM lineitem WHERE l_linenumber = 1 AND l_returnflag = 'A' AND l_shipdate >= '1992-01-02' UNION SELECT * FROM lineitem WHERE l_linenumber = 2 AND l_returnflag = 'A' AND l_shipdate >= '1992-01-03') AS filtered_data;

@@ -1,0 +1,1 @@
+WITH customer_orders AS (SELECT o.O_CUSTKEY AS Client_ID, c.C_NAME AS Client, SUM(o.O_TOTALPRICE) AS Time_spent_h FROM ORDERS o JOIN CUSTOMER c ON o.O_CUSTKEY = c.C_CUSTKEY GROUP BY o.O_CUSTKEY, c.C_NAME) SELECT Client_ID, Client, SUM(COALESCE(Time_spent_h, 0)) * 2 AS Total_time FROM customer_orders GROUP BY Client_ID, Client

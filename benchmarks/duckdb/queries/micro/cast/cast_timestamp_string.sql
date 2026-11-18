@@ -1,0 +1,1 @@
+SELECT MIN(CAST(d AS STRING)) FROM timestamps;

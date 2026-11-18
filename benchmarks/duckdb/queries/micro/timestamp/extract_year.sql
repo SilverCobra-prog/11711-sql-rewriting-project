@@ -1,0 +1,1 @@
+SELECT MIN(EXTRACT(YEAR FROM d)) FROM timestamps

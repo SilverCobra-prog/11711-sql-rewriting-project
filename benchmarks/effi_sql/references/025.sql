@@ -1,0 +1,1 @@
+SELECT s.* FROM supplier s JOIN (SELECT l_suppkey FROM (SELECT l_suppkey, RANK() OVER (ORDER BY COUNT(*) DESC) as rnk FROM lineitem GROUP BY l_suppkey) ranked WHERE rnk = 1) top_supplier ON s.s_suppkey = top_supplier.l_suppkey;

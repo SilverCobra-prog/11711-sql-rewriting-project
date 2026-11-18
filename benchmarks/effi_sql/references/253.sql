@@ -1,0 +1,1 @@
+SELECT o.operreg, a.actrecref, o.operrecref, a.count FROM operation o INNER JOIN (SELECT actoperref, actrecref, COUNT(*) AS count FROM actuation_data GROUP BY actoperref, actrecref) a ON o.operreg = a.actoperref AND o.operrecref = a.actrecref;

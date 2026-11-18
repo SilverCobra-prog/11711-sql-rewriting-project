@@ -1,0 +1,1 @@
+WITH max_shipdate AS (SELECT MAX(l_shipdate) AS max_date FROM lineitem), date_threshold AS (SELECT max_date - INTERVAL '7 days' AS threshold FROM max_shipdate) SELECT l.* FROM lineitem l CROSS JOIN date_threshold WHERE l.l_shipdate >= date_threshold.threshold;

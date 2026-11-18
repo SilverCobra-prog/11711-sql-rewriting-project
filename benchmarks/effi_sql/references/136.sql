@@ -1,0 +1,1 @@
+WITH begin_orders AS (SELECT o_orderkey FROM orders WHERE o_orderdate > '1995-10-01'), end_shipments AS (SELECT l_orderkey FROM lineitem WHERE l_shipdate < '1996-04-26') SELECT DISTINCT b.o_orderkey FROM begin_orders b JOIN end_shipments e ON b.o_orderkey = e.l_orderkey

@@ -1,0 +1,1 @@
+SELECT li.* FROM (SELECT p_partkey FROM part WHERE p_partkey IN (1, 2)) p JOIN (SELECT l_partkey, MIN(l_linenumber) as min_linenumber FROM lineitem GROUP BY l_partkey) min_li ON p.p_partkey = min_li.l_partkey JOIN lineitem li ON li.l_partkey = min_li.l_partkey AND li.l_linenumber = min_li.min_linenumber

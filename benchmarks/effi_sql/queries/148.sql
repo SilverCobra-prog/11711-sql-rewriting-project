@@ -1,0 +1,1 @@
+select l.l_returnflag, l.l_comment, l.l_orderkey, l.l_partkey, l.l_quantity, l.l_suppkey, (select s.s_nationkey from supplier s where s.s_suppkey = l.l_suppkey) as master_location from lineitem l where exists ( select 1 from supplier s where s.s_suppkey = l.l_suppkey )

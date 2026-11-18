@@ -1,0 +1,1 @@
+SELECT c_name, c_nationkey, c_acctbal FROM ( SELECT c_name, c_nationkey, c_acctbal, ROW_NUMBER() OVER (PARTITION BY c_name ORDER BY c_nationkey, c_acctbal) AS rn FROM customer ) AS subquery WHERE rn = 1

@@ -1,0 +1,1 @@
+WITH prefix_counts AS (SELECT LEFT("EQUIP_CODE", 3) AS prefix, COUNT(*) AS cnt FROM "Equipment" GROUP BY 1) SELECT e.*, pc.cnt FROM "Equipment" e JOIN prefix_counts pc ON LEFT(e."EQUIP_CODE", 3) = pc.prefix ORDER BY e."EQUIP_CODE"

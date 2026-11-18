@@ -1,0 +1,1 @@
+SELECT DISTINCT CASE WHEN l_quantity <= 30 THEN '<=30' WHEN l_quantity > 30 AND l_quantity <= 40 THEN '31-40' WHEN l_quantity > 40 AND l_quantity <= 50 THEN '41-50' ELSE '>50' END AS buckets FROM lineitem

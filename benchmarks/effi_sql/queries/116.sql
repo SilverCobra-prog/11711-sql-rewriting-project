@@ -1,0 +1,1 @@
+select c.c_custkey as id, c.c_name as name, (select n.n_name from nation n where n.n_nationkey = c.c_nationkey) as city, (select r.r_name from region r join nation n2 on r.r_regionkey = n2.n_regionkey where n2.n_nationkey = c.c_nationkey) as state from customer c

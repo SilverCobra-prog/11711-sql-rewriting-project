@@ -1,0 +1,13 @@
+SELECT c.C_CUSTKEY AS PlayerID
+FROM CUSTOMER c
+JOIN ORDERS o ON c.C_CUSTKEY = o.O_CUSTKEY
+GROUP BY c.C_CUSTKEY
+HAVING COUNT(o.O_ORDERKEY) = (
+    SELECT MAX(order_count)
+    FROM (
+        SELECT COUNT(*) as order_count
+        FROM ORDERS
+        GROUP BY O_CUSTKEY
+    ) counts
+)
+LIMIT 1;

@@ -1,0 +1,1 @@
+SELECT c.c_name, o.o_orderdate, n.n_name AS orgs_name, p.p_name AS courses_name FROM orders o JOIN customer c ON o.o_custkey = c.c_custkey AND c.c_nationkey = 1 JOIN nation n ON c.c_nationkey = n.n_nationkey JOIN lineitem l ON o.o_orderkey = l.l_orderkey JOIN part p ON l.l_partkey = p.p_partkey WHERE o.o_orderdate BETWEEN '1995-01-01' AND '1995-12-31'

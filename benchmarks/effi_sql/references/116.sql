@@ -1,0 +1,1 @@
+select c.c_custkey as id, c.c_name as name, n1.n_name as city, r1.r_name as state from customer c left join lateral (select n.n_name from nation n where n.n_nationkey = c.c_nationkey) n1 on true left join lateral (select r.r_name from region r join nation n2 on r.r_regionkey = n2.n_regionkey where n2.n_nationkey = c.c_nationkey) r1 on true

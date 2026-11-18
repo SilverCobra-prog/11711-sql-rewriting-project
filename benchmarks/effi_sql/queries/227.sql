@@ -1,0 +1,1 @@
+SELECT c_name, first_nationkey AS c_nationkey, first_acctbal AS c_acctbal FROM (SELECT DISTINCT c_name, FIRST_VALUE(c_nationkey) OVER (PARTITION BY c_name ORDER BY c_nationkey, c_acctbal) AS first_nationkey, FIRST_VALUE(c_acctbal) OVER (PARTITION BY c_name ORDER BY c_nationkey, c_acctbal) AS first_acctbal FROM customer) AS subq

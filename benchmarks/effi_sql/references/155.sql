@@ -1,0 +1,1 @@
+WITH customer_orders AS (SELECT o.O_CUSTKEY, MAX(o.O_ORDERDATE) AS max_date, MIN(o.O_ORDERDATE) AS min_date FROM ORDERS o GROUP BY o.O_CUSTKEY) SELECT c.C_NAME AS PatientName, co.max_date AS NextVisit, co.min_date AS LastVisit FROM CUSTOMER c INNER JOIN customer_orders co ON c.C_CUSTKEY = co.O_CUSTKEY

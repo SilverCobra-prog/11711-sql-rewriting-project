@@ -1,0 +1,1 @@
+SELECT o.o_orderkey AS id, COUNT(CASE WHEN o.o_orderstatus = 'F' THEN 1 END) AS "Count Enabled", COUNT(CASE WHEN o.o_orderstatus = 'O' THEN 1 END) AS "Count Disabled" FROM orders o GROUP BY o.o_orderkey ORDER BY o.o_orderkey;

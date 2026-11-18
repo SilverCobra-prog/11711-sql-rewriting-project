@@ -1,0 +1,1 @@
+SELECT rr.recreg as entry_id, rr.botcode as entry_name FROM robot_record rr LEFT JOIN mechanical_status ms ON rr.recreg = ms.mechactref AND ms.mechoperref NOT IN ('OP001', 'OP002', 'OP003') WHERE ms.mechactref IS NULL

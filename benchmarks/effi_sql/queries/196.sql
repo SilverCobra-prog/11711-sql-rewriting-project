@@ -1,0 +1,11 @@
+WITH materialized_orders AS MATERIALIZED (
+    SELECT 
+        O_ORDERKEY,
+        O_ORDERSTATUS
+    FROM ORDERS
+)
+SELECT 
+    O_ORDERKEY AS ID, 
+    O_ORDERSTATUS || ':' || COUNT(O_ORDERSTATUS) || '; '
+FROM materialized_orders
+GROUP BY O_ORDERSTATUS, O_ORDERKEY;

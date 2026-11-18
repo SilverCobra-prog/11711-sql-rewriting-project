@@ -1,0 +1,1 @@
+SELECT v FROM tbl ORDER BY v LIMIT 1;

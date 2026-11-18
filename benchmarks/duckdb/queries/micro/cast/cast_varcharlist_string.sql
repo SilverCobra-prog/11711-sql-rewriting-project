@@ -1,0 +1,1 @@
+SELECT MIN(CAST(l AS VARCHAR)) FROM lists;

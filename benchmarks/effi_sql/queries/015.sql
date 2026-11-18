@@ -1,0 +1,1 @@
+with sub as materialized (select l_extendedprice, l_shipdate from lineitem where l_shipdate <= current_timestamp) select sum(l_extendedprice * least(extract(epoch from (current_timestamp - l_shipdate)) / 60.0, 30) / 30) as t from sub;

@@ -1,0 +1,1 @@
+SELECT * FROM lineitem WHERE l_returnflag IN ('A', 'R') AND l_linestatus <> l_returnflag AND l_linestatus NOT IN ('A', 'R') UNION ALL SELECT * FROM lineitem WHERE l_returnflag NOT IN ('A', 'R') AND l_linestatus <> l_returnflag AND l_linestatus IN ('A', 'R')

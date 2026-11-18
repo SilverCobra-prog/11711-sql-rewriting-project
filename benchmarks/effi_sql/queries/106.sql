@@ -1,0 +1,1 @@
+WITH ranked AS (SELECT l.l_shipdate, l.l_commitdate, FIRST_VALUE(l.ctid) OVER (PARTITION BY l.l_shipdate, l.l_commitdate ORDER BY l.ctid) AS first_ctid, l.ctid FROM orders o JOIN customer c ON o.o_custkey = c.c_custkey JOIN lineitem l ON o.o_orderkey = l.l_orderkey) SELECT COUNT(*) FROM ranked WHERE ctid = first_ctid;

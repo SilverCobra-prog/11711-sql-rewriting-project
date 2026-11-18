@@ -1,0 +1,1 @@
+SELECT * FROM lineitem WHERE l_shipmode LIKE '%RAIL%' OR l_comment LIKE '%unusual%' OR l_comment LIKE '%express%' OR l_comment LIKE '%pending%' OR l_comment LIKE '%accounts%' ORDER BY l_orderkey, l_shipdate;

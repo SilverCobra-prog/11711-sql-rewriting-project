@@ -1,0 +1,1 @@
+SELECT tf.l_orderkey, tf.l_shipdate FROM ( SELECT t0.l_orderkey, t1.l_shipdate, row_number() OVER (PARTITION BY t0.l_orderkey ORDER BY t1.l_shipdate) AS rn FROM lineitem t0 INNER JOIN lineitem t1 ON t1.l_orderkey = t0.l_orderkey ) tf WHERE tf.rn = 1

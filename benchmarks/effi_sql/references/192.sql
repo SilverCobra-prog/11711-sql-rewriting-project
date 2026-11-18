@@ -1,0 +1,1 @@
+SELECT * FROM lineitem t1 WHERE l_orderkey <> 0 AND l_returnflag IN ('R', 'N') AND EXISTS (SELECT 1 FROM lineitem t2 WHERE t1.l_orderkey = t2.l_orderkey AND t2.l_orderkey <> 0 AND t2.l_returnflag IN ('R', 'N') AND t1.l_returnflag = t2.l_returnflag AND t1.l_linestatus <> t2.l_linestatus) ORDER BY l_orderkey

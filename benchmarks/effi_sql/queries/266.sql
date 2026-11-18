@@ -1,0 +1,1 @@
+SELECT sitetie, ROUND((max_epoch - min_epoch)/60, 2) as Minutes FROM (SELECT sitetie, DATE_TRUNC('day', snapts) as day, MIN(EXTRACT(EPOCH FROM snapts)) as min_epoch, MAX(EXTRACT(EPOCH FROM snapts)) as max_epoch FROM plant_record GROUP BY sitetie, DATE_TRUNC('day', snapts)) as time_ranges

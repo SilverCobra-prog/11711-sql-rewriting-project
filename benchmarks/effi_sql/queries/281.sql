@@ -1,0 +1,1 @@
+SELECT rd.botdetreg, rd.mfgnameval, rd.modelseriesval, o.operreg, o.operreg FROM (SELECT operreg, operrecref FROM operation WHERE operreg BETWEEN 'OP001' AND 'OP950') o INNER JOIN robot_details rd ON rd.botdetreg = o.operrecref ORDER BY rd.mfgnameval, o.operreg

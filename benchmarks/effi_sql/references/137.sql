@@ -1,0 +1,1 @@
+SELECT l.l_orderkey AS invoice_num, l.l_linenumber AS invoice_suffix, MAX(c.c_name) AS company_name, MAX(o.o_totalprice) AS invoice_amt FROM lineitem l JOIN orders o ON l.l_orderkey = o.o_orderkey JOIN customer c ON o.o_custkey = c.c_custkey GROUP BY l.l_orderkey, l.l_linenumber HAVING COUNT(*) = 1 ORDER BY l.l_orderkey;

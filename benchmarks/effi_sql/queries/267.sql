@@ -1,0 +1,1 @@
+SELECT rr.*, ps.conditionindexval FROM robot_record rr JOIN performance_and_safety ps ON rr.botcode = ps.effectivenessrobot WHERE ps.conditionindexval = 10 UNION ALL SELECT rr.*, NULL AS conditionindexval FROM robot_record rr WHERE NOT EXISTS (SELECT 1 FROM performance_and_safety ps WHERE ps.effectivenessrobot = rr.botcode AND ps.conditionindexval = 10) ORDER BY botcode

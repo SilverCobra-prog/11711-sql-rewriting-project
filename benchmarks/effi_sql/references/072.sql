@@ -1,0 +1,1 @@
+WITH customer_order_counts AS (SELECT o_custkey, COUNT(*) AS order_count FROM orders GROUP BY o_custkey) SELECT c.c_custkey, c.c_name, n.n_name AS city, c.c_mktsegment AS "industry-type" FROM customer c INNER JOIN customer_order_counts coc ON c.c_custkey = coc.o_custkey JOIN nation n ON c.c_nationkey = n.n_nationkey WHERE coc.order_count > 2;

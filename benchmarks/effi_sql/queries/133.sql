@@ -1,0 +1,1 @@
+SELECT l.l_shipdate, COUNT(l.l_partkey) FROM lineitem l WHERE l.l_shipdate >= '1995-03-01' AND l.l_shipdate <= (SELECT MAX(l2.l_shipdate) FROM lineitem l2 WHERE l2.l_shipdate >= '1995-03-01' AND l2.l_shipdate <= '1995-03-31') GROUP BY l.l_shipdate ORDER BY l.l_shipdate;
