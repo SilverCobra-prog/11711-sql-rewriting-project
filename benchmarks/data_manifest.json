@@ -1,0 +1,875 @@
+{
+  "datasets": {
+    "tpch": {
+      "status": "available",
+      "format": "DuckDB",
+      "scale_factor": 0.01,
+      "path": "tpch/data/tpch-sf0.01.duckdb"
+    },
+    "tpcds": {
+      "status": "available",
+      "format": "DuckDB",
+      "scale_factor": 0.01,
+      "path": "tpcds/data/tpcds-sf0.01.duckdb"
+    },
+    "dsb": {
+      "status": "available",
+      "format": "pipe-delimited .dat plus correlation .meta",
+      "scale_factor": 1,
+      "path": "dsb/data/sf1"
+    },
+    "job": {
+      "status": "available",
+      "format": "CSV",
+      "path": "job/data/csv"
+    },
+    "sqlstorm": {
+      "status": "available_shared_inputs",
+      "path": "sqlstorm/data",
+      "stackoverflow_variant": "DBA",
+      "note": "TPC-H, TPC-DS and JOB link to shared local data; engine-specific loading is separate."
+    },
+    "musicbrainz": {
+      "status": "available",
+      "format": "SQLite",
+      "path": "musicbrainz/data/musicbrainz-cmudb2026.db",
+      "queries": "User Spring 2026 submission: 13 SQL files covering 10 questions."
+    },
+    "effi_sql": {
+      "status": "base_data_available_exact_scale_missing",
+      "path": "effi_sql/data/base-table-dumps",
+      "note": "Three public BIRD base databases plus shared small TPC-H. Exact scaled Effi-SQL dumps and TPC-H 3G are not present."
+    },
+    "duckdb": {
+      "status": "development_data_available_full_scale_not_materialized",
+      "path": "duckdb/data",
+      "note": "Packaged fixtures, Appian, RealNest, train-services, JSON data and city temperatures downloaded. ClickBench and taxi use one original partition each. Synthetic setups and full-scale variants are not all materialized."
+    }
+  },
+  "downloads": [
+    {
+      "id": "job",
+      "path": "job/data/imdb.tgz",
+      "etag": "\"4b4acc1b-6299f91fbcbd7\"",
+      "last_modified": "Thu, 19 Dec 2024 13:33:06 GMT",
+      "url": "https://event.cwi.nl/da/job/imdb.tgz",
+      "bytes": 1263193115,
+      "sha256": "25f9d893c54f903366e0c263f88db0d429dbc2b159d4987ebc1e203242a7e988"
+    },
+    {
+      "id": "stackoverflow_dba",
+      "path": "sqlstorm/data/stackoverflow/stackoverflow_dba.tar.gz",
+      "url": "https://db.in.tum.de/~schmidt/data/stackoverflow_dba.tar.gz",
+      "bytes": 394856465,
+      "sha256": "a80c23a6ddf7699641d89554114d0125ee47e83f5be80ad81ac5ea5c7682acf2",
+      "etag": "\"17890811-638c67675235e\"",
+      "last_modified": "Mon, 30 Jun 2025 09:15:02 GMT"
+    },
+    {
+      "id": "stackoverflow_schema",
+      "path": "sqlstorm/data/stackoverflow/schema.sql",
+      "url": "https://db.in.tum.de/~schmidt/data/stackoverflow_schema.sql",
+      "bytes": 10313,
+      "sha256": "2b0ae4dc193eb2dbca444c99b3be838da26d47a073796ab3b89af40b8529c260",
+      "etag": "\"2849-638c6745fcf8f\"",
+      "last_modified": "Mon, 30 Jun 2025 09:14:27 GMT"
+    },
+    {
+      "id": "dsb_generator",
+      "path": "dsb/data/source.tar.gz",
+      "url": "https://codeload.github.com/microsoft/dsb/tar.gz/ec9a156ceee923db1114cbe388f6183b53d49787",
+      "bytes": 6721762,
+      "sha256": "071af74cc40a4790c9797bdd2158690db369bac4fc82895f7bd14ffbbe73324a",
+      "etag": "\"b9f632c7d6e5f8dd157caf4792400bc6f73a607785fc92775006b4961efde09a\"",
+      "last_modified": null
+    },
+    {
+      "id": "bird_interact_base",
+      "path": "effi_sql/data/bird-interact-full-dumps.zip",
+      "url": "https://drive.usercontent.google.com/download?id=1V9SFIWebi27JtaDUAScG1xE9ELbYcWLR&export=download&confirm=t",
+      "bytes": 17019163,
+      "sha256": "ee56ce91fffd23fd7946b649c3bfceb342c900348e9b63ad697b02314357fb15",
+      "etag": null,
+      "last_modified": "Tue, 21 Oct 2025 14:46:27 GMT"
+    },
+    {
+      "id": "duckdb_fixtures",
+      "path": "duckdb/data/duckdb-source.tar.gz",
+      "url": "https://codeload.github.com/duckdb/duckdb/tar.gz/aa87a115e8ad8affc3a4ee2e373525cbb2c6efd8",
+      "bytes": 121806852,
+      "sha256": "76bbf3cfaf612820ed3f3259da6fd61bd0974c32bd3e4e86988dad986c400f8c",
+      "etag": "\"ee0b30e4f8236bc8031303255df2dd591d82315e1d82a36bb363d29f58d00a21\"",
+      "last_modified": null
+    },
+    {
+      "id": "duckdb_city_temperature",
+      "path": "duckdb/data/external/city_temperature.parquet",
+      "url": "https://github.com/duckdb/duckdb-data/releases/download/v1.0/city_temperature.parquet",
+      "bytes": 3959313,
+      "sha256": "52956b50a054424d0a5a75492c43edcfb99c32c18e29ed82fd43b4894a31f654",
+      "etag": "\"0x8DAA6CF1B74F09B\"",
+      "last_modified": "Wed, 05 Oct 2022 12:42:47 GMT"
+    },
+    {
+      "id": "duckdb_jsonbench",
+      "path": "duckdb/data/external/jsonbench_file_0001.json.gz",
+      "url": "https://github.com/duckdb/duckdb-data/releases/download/v1.0/jsonbench_file_0001.json.gz",
+      "bytes": 135176827,
+      "sha256": "2e781e750b8826041763e48e87dbf6497162ca51501e67a098f64e2e011f0aa2",
+      "etag": "\"0x8DEC937AD3188B3\"",
+      "last_modified": "Sat, 13 Jun 2026 10:36:49 GMT"
+    },
+    {
+      "id": "duckdb_appian_benchmark_data",
+      "path": "duckdb/data/external/appian_benchmark_data.duckdb",
+      "url": "https://blobs.duckdb.org/data/appian_benchmark_data.duckdb",
+      "bytes": 592982016,
+      "sha256": "7a0c3b617654c088632a19d267bd5c7232d510ac9c28373baec051168adf2e24",
+      "etag": "\"42ba546ecbabae35904f5afef917d802-6\"",
+      "last_modified": "Tue, 29 Oct 2024 08:22:06 GMT"
+    },
+    {
+      "id": "duckdb_Run2012B_SingleMu_restructured_1000",
+      "path": "duckdb/data/external/realnest/Run2012B_SingleMu_restructured_1000.parquet",
+      "url": "https://blobs.duckdb.org/data/realnest/Run2012B_SingleMu_restructured_1000.parquet",
+      "bytes": 246686,
+      "sha256": "1618b648487828a333c00244fb936b7b824886cf701fb08cfefa9f569176e1f7",
+      "etag": "\"f33b2490e56e2621047341ecedda3e99\"",
+      "last_modified": "Tue, 29 Oct 2024 08:20:16 GMT"
+    },
+    {
+      "id": "duckdb_cord_10k",
+      "path": "duckdb/data/external/realnest/cord_10k.duckdb",
+      "url": "https://blobs.duckdb.org/data/realnest/cord_10k.duckdb",
+      "bytes": 880291840,
+      "sha256": "1b7260f4b9659ba71746256ab29ea3a85d5ef14f1ddb6b0a640686d86324eec2",
+      "etag": "\"a114240f066e89e8d381402131cf10c2-9\"",
+      "last_modified": "Tue, 29 Oct 2024 08:22:33 GMT"
+    },
+    {
+      "id": "duckdb_issue_131k",
+      "path": "duckdb/data/external/realnest/issue_131k.duckdb",
+      "url": "https://blobs.duckdb.org/data/realnest/issue_131k.duckdb",
+      "bytes": 516435968,
+      "sha256": "2dc2df561c5664518d3f849f3150bd458e19c51352fcdff6f1305190fcd6c5f7",
+      "etag": "\"e4242454040681d3a928b566dc445bb4-6\"",
+      "last_modified": "Tue, 29 Oct 2024 08:22:13 GMT"
+    },
+    {
+      "id": "duckdb_open_street_map_524k",
+      "path": "duckdb/data/external/realnest/open_street_map_524k.duckdb",
+      "url": "https://blobs.duckdb.org/data/realnest/open_street_map_524k.duckdb",
+      "bytes": 10235904,
+      "sha256": "7b61cab00b1b6d826eba81da1c8ad19543184641f04b30a30079e1f3906b63b3",
+      "etag": "\"cebe66da3bff54abb215ee013b32e35b\"",
+      "last_modified": "Tue, 29 Oct 2024 08:20:20 GMT"
+    },
+    {
+      "id": "duckdb_pull_131k",
+      "path": "duckdb/data/external/realnest/pull_131k.duckdb",
+      "url": "https://blobs.duckdb.org/data/realnest/pull_131k.duckdb",
+      "bytes": 889729024,
+      "sha256": "d698af60284e221690e11f96536ed74f05062d62e786e234f3feace96b9a6cd9",
+      "etag": "\"e8c8b168608c9816b8ad332664c2080a-9\"",
+      "last_modified": "Tue, 29 Oct 2024 08:22:13 GMT"
+    },
+    {
+      "id": "duckdb_singleMu_524k",
+      "path": "duckdb/data/external/realnest/singleMu_524k.duckdb",
+      "url": "https://blobs.duckdb.org/data/realnest/singleMu_524k.duckdb",
+      "bytes": 241446912,
+      "sha256": "3728e8ced822352cc5f26ce29b7e0018a81c8544f7dccc95b0931512ca898827",
+      "etag": "\"493d79c808ed7e6134cd75789f15b5e3-3\"",
+      "last_modified": "Tue, 29 Oct 2024 08:22:12 GMT"
+    },
+    {
+      "id": "duckdb_twitter_131k",
+      "path": "duckdb/data/external/realnest/twitter_131k.duckdb",
+      "url": "https://blobs.duckdb.org/data/realnest/twitter_131k.duckdb",
+      "bytes": 175386624,
+      "sha256": "8bb7c2f37619db160a1270a86c82258e43816af51cb336590682bc03ac9daaca",
+      "etag": "\"c6d3467981780e47ea42626ae82d563c-2\"",
+      "last_modified": "Tue, 29 Oct 2024 08:22:12 GMT"
+    },
+    {
+      "id": "duckdb_train-services-window-self-join-benchmark",
+      "path": "duckdb/data/external/train-services-window-self-join-benchmark.parquet",
+      "url": "https://blobs.duckdb.org/data/train-services-window-self-join-benchmark.parquet",
+      "bytes": 1770967,
+      "sha256": "70acf47b0915ec0ac49541b4dfaf8260e1df3b5dcae55d2028f827c789119fd0",
+      "etag": "\"3de8782b79031787ac31bf57a5f55c9e\"",
+      "last_modified": "Thu, 15 Jan 2026 09:01:13 GMT"
+    },
+    {
+      "id": "duckdb_hits_0",
+      "path": "duckdb/data/external/clickbench/hits_0.parquet",
+      "url": "https://datasets.clickhouse.com/hits_compatible/athena_partitioned/hits_0.parquet",
+      "bytes": 122446530,
+      "sha256": "fa134fe101e68324e0de851146fda69624f5cbb707d387141d1c2a88a219a16d",
+      "etag": "\"843c108848a3929260d44588b39ec1b6-6\"",
+      "last_modified": "Sun, 03 Jul 2022 15:33:49 GMT"
+    },
+    {
+      "id": "duckdb_taxi_sample",
+      "path": "duckdb/data/external/taxi/trips_xaa.csv.gz",
+      "url": "https://blobs.duckdb.org/data/nyc-taxi-dataset/trips_xaa.csv.gz",
+      "bytes": 1822363133,
+      "sha256": "9e26e2bff2fd647d932b45445ce69fcc6ab8b0e6f83a535331593e615e659e42",
+      "etag": "\"e8b1a38989686c75ca77e49344c52e1e-19\"",
+      "last_modified": "Tue, 29 Oct 2024 08:22:07 GMT"
+    }
+  ],
+  "files": [
+    {
+      "path": "tpch/data/tpch-sf0.01.duckdb",
+      "bytes": 4468736,
+      "sha256": "864f1b5bce91f9298af45d3838d07cd3eaf948fce2835745e985007793a279f6"
+    },
+    {
+      "path": "tpcds/data/tpcds-sf0.01.duckdb",
+      "bytes": 12857344,
+      "sha256": "cd4bfc0d4c52f5f3543619eea5fae5ae6e0e56ffa383011bf321e8712df9ded1"
+    },
+    {
+      "path": "dsb/data/sf1/call_center.dat",
+      "bytes": 1882,
+      "sha256": "f837b8a18d3edd48d483716bbc342b808014e37f230be8420c76c71a7fd1a552"
+    },
+    {
+      "path": "dsb/data/sf1/catalog_page.dat",
+      "bytes": 1622078,
+      "sha256": "cea99f7839a81e67770d8612e053dfa9566201fc812963a2767fe69e71398682"
+    },
+    {
+      "path": "dsb/data/sf1/catalog_returns.dat",
+      "bytes": 31535350,
+      "sha256": "41459921b59da1f634ba85f82c4c4779f167540033bb6bf997fb0e2137b343d2"
+    },
+    {
+      "path": "dsb/data/sf1/catalog_sales.dat",
+      "bytes": 292825004,
+      "sha256": "82ff5b3ec6b47db2fd5042472e5debe68c0b8a5fd5cf1958afb9e885c779dc40"
+    },
+    {
+      "path": "dsb/data/sf1/customer.dat",
+      "bytes": 13103896,
+      "sha256": "b5aa8ff89fe7e17b507e163252769fd60e5631b2338fc6dc2eb575ec0aac4c1e"
+    },
+    {
+      "path": "dsb/data/sf1/customer_address.dat",
+      "bytes": 5342526,
+      "sha256": "8eb1c531cfe9ce8508c4277c3dd5bc4001aa04b9697ea6c3c7ad9db9e420aa45"
+    },
+    {
+      "path": "dsb/data/sf1/customer_demographics.dat",
+      "bytes": 78739296,
+      "sha256": "55c63a5e5a1fd0a319da1d5b19664b16f2df76c5cfe4dc862386b761016e181c"
+    },
+    {
+      "path": "dsb/data/sf1/date_dim.dat",
+      "bytes": 10244389,
+      "sha256": "3daa146ffbb2dadc8477bdf20dafde503d26cf79b42249d9f5db5b808dfec333"
+    },
+    {
+      "path": "dsb/data/sf1/dbgen_version.dat",
+      "bytes": 139,
+      "sha256": "1daa4d5e8aa011e3c09b890c4da03caefd277acaa67ee4b12df57770b8ca32aa"
+    },
+    {
+      "path": "dsb/data/sf1/household_demographics.dat",
+      "bytes": 144453,
+      "sha256": "b7f57bb122fd8710287ada44f2bfb31716e8f61ea9c89061490d6c27bd9e8a9e"
+    },
+    {
+      "path": "dsb/data/sf1/income_band.dat",
+      "bytes": 308,
+      "sha256": "6e188887e61a74e09f5a3fd9f12ae991b60c78c5ab3460ddac3028d71641c163"
+    },
+    {
+      "path": "dsb/data/sf1/inventory.dat",
+      "bytes": 224750557,
+      "sha256": "08d46c8929b700ee0483472b9710f38c11ac6ae9a83acb97b5db94ad049ddf5c"
+    },
+    {
+      "path": "dsb/data/sf1/item.dat",
+      "bytes": 5088011,
+      "sha256": "4e8dbef7c2a46ae072dcb2fffc28b4d04b284393f812026ae2dd676d8d708735"
+    },
+    {
+      "path": "dsb/data/sf1/promotion.dat",
+      "bytes": 36835,
+      "sha256": "760c8eefa04436c11b7d20e5aa90bee1f05e02952fdf17c19b0adc27c31dc636"
+    },
+    {
+      "path": "dsb/data/sf1/reason.dat",
+      "bytes": 1304,
+      "sha256": "cc0d28616ddbfda4dc2e6c2cecf09cff936055da136401c7bbe5c8d751697cd5"
+    },
+    {
+      "path": "dsb/data/sf1/ship_mode.dat",
+      "bytes": 1093,
+      "sha256": "150b965b107fa262de0e230d8fab17173eb39f2102c24138a5580b3286197797"
+    },
+    {
+      "path": "dsb/data/sf1/store.dat",
+      "bytes": 3150,
+      "sha256": "7a031e91c8803ad1ee6ec0ffdacc05e21d5697d7d7aec507514c8267955cda85"
+    },
+    {
+      "path": "dsb/data/sf1/store_returns.dat",
+      "bytes": 80354903,
+      "sha256": "f73fffd28e7f8784ed33747a07d1b77ff6e425db0dc48c9880d09b34706cc8a8"
+    },
+    {
+      "path": "dsb/data/sf1/store_sales.dat",
+      "bytes": 383198998,
+      "sha256": "debca2958e37c63c2d869a3ff60d8d0193a3e47ed22da440e86e11cde26ba542"
+    },
+    {
+      "path": "dsb/data/sf1/time_dim.dat",
+      "bytes": 5021380,
+      "sha256": "800bc4ae5531e5f3ef71e8d50ec8b7b7b8946082ef891309444ab669f75a6e75"
+    },
+    {
+      "path": "dsb/data/sf1/warehouse.dat",
+      "bytes": 581,
+      "sha256": "da00f4f7f32fc3175ae1c517e57a3b3f6c31a8c025f7f3683a3ed9b9cb45c09f"
+    },
+    {
+      "path": "dsb/data/sf1/web_page.dat",
+      "bytes": 5699,
+      "sha256": "fca4281ca9e3b52daa88a2cee7b58cf9b9d7d94fce840af08692e4fb49b4f1d3"
+    },
+    {
+      "path": "dsb/data/sf1/web_returns.dat",
+      "bytes": 19326757,
+      "sha256": "86c287f4b449f23df340f3947828ddc4941a020e24fca6ac2ebc55d25fbc04be"
+    },
+    {
+      "path": "dsb/data/sf1/web_sales.dat",
+      "bytes": 144607164,
+      "sha256": "0f5dc7fd6738b22faaf01723b02ee4e29227922c07392a8f4e0a364b600492d3"
+    },
+    {
+      "path": "dsb/data/sf1/web_site.dat",
+      "bytes": 8696,
+      "sha256": "93064d9af7220ab191bdbe10292319d3d895db190c1c9307e1ad464d485dcc21"
+    },
+    {
+      "path": "dsb/data/sf1/customer_address_county.meta",
+      "bytes": 297260,
+      "sha256": "597e829dbc037fc823807548443333c02d4c0ad538dfe02d5d63678282fa4cd0"
+    },
+    {
+      "path": "dsb/data/sf1/customer_address_state.meta",
+      "bytes": 289125,
+      "sha256": "b134364a939d1266b1fe2fa7c4595f50c0895f62cc7b94ac18b1de124c18ad62"
+    },
+    {
+      "path": "dsb/data/sf1/customer_county.meta",
+      "bytes": 597903,
+      "sha256": "7b9b11091e0ade5f4ed0b42d6f86b5e8f917b6f6f5b401de5a5be9e210da0c4d"
+    },
+    {
+      "path": "dsb/data/sf1/customer_demographics.meta",
+      "bytes": 14255727,
+      "sha256": "b47acfce8a9b5b14669293beefe6d004b357d8cb1c7e1ce390ddbe31bb0bde53"
+    },
+    {
+      "path": "dsb/data/sf1/customer_state.meta",
+      "bytes": 589142,
+      "sha256": "41892930c030a9c8bff8369c97aae9c0a89f6c88f8e52de575fc961f98112ae5"
+    },
+    {
+      "path": "dsb/data/sf1/household_demographics.meta",
+      "bytes": 35141,
+      "sha256": "7a7a18ebe785329aae05ece846784d31543f5252cedb9bba2a3a81a886f2d640"
+    },
+    {
+      "path": "dsb/data/sf1/item_category.meta",
+      "bytes": 96950,
+      "sha256": "05bf9144e6ce2f6bf6e901109319e03572775605af4a575ee013ec089af219bb"
+    },
+    {
+      "path": "dsb/data/sf1/item_color.meta",
+      "bytes": 97249,
+      "sha256": "1f5d261a51e409cdba22c21c53447016dff6a3200e78abaf4c2faa8accffeb52"
+    },
+    {
+      "path": "dsb/data/sf1/store_sales_customer_county.meta",
+      "bytes": 13117,
+      "sha256": "24c16a39a22a7daceefb871264be1392b05494ce69e7cc72bc745bf690f1281c"
+    },
+    {
+      "path": "dsb/data/sf1/store_sales_customer_state.meta",
+      "bytes": 309,
+      "sha256": "456c627f65bc141af2ac8fa2b5f54f83903736464890a1f8c224b90243d5ecbe"
+    },
+    {
+      "path": "dsb/data/sf1/store_sales_item_category.meta",
+      "bytes": 72,
+      "sha256": "0943b59e7270d9d6d67941443790e3a28f5274b2a69272bae93267837cd84f14"
+    },
+    {
+      "path": "job/data/csv/aka_name.csv",
+      "bytes": 73004383,
+      "sha256": "80005a6815cbcd1f1790d2207648932ea790440e9e06ae5473b32c66519ebf0e"
+    },
+    {
+      "path": "job/data/csv/aka_title.csv",
+      "bytes": 38858446,
+      "sha256": "5d11232563dd8ee0d06eec08e405dbb28d43e5b7194fb1704bf7d8235f21ad85"
+    },
+    {
+      "path": "job/data/csv/cast_info.csv",
+      "bytes": 1418137141,
+      "sha256": "bfd359eeca7dc571272cd52d560d0178beaf722130feec128ad4681ee493a7c7"
+    },
+    {
+      "path": "job/data/csv/char_name.csv",
+      "bytes": 215711567,
+      "sha256": "2deb082b4891c91b638b588707ac2b342918bb5b435b2998af6ad45d2459c10b"
+    },
+    {
+      "path": "job/data/csv/comp_cast_type.csv",
+      "bytes": 45,
+      "sha256": "40728bcd55d173ea63a589b863fc1e873a854998f0422b571c14d3a24a05c823"
+    },
+    {
+      "path": "job/data/csv/company_name.csv",
+      "bytes": 17802021,
+      "sha256": "1915eae9e39b595f73166a76aa7a0cc158f902931db627182231ca31ad6a6b7c"
+    },
+    {
+      "path": "job/data/csv/company_type.csv",
+      "bytes": 92,
+      "sha256": "27f13bddd29d5f8921bbc9710d95c4454cc5e072bc4c1288d8a312a2260e5a26"
+    },
+    {
+      "path": "job/data/csv/complete_cast.csv",
+      "bytes": 2414495,
+      "sha256": "01153e5f8cbac79c9e08016e7c5501f3404c84086839c0257e63f61995c8ca72"
+    },
+    {
+      "path": "job/data/csv/info_type.csv",
+      "bytes": 1928,
+      "sha256": "f3179f676bd54ab5b5d99b7204f762afce7e56adee277b9cdb12e6b778f71660"
+    },
+    {
+      "path": "job/data/csv/keyword.csv",
+      "bytes": 3791536,
+      "sha256": "7a1160e983ef8e97216309deac2be33d91519ab4e716edd6131f66372d969108"
+    },
+    {
+      "path": "job/data/csv/kind_type.csv",
+      "bytes": 85,
+      "sha256": "423b4c5a6c22eb51945fed746610520b07dc6c84219cf2c6b1b8a676e1ce439e"
+    },
+    {
+      "path": "job/data/csv/link_type.csv",
+      "bytes": 261,
+      "sha256": "12d359eb45298ac80ab7d914c8b5e23480b7e4f34cf29ec51e072446156da968"
+    },
+    {
+      "path": "job/data/csv/movie_companies.csv",
+      "bytes": 93112104,
+      "sha256": "38755ab1706a8e384810dd1cce0d1032839386c9c37cc7834f36a45d177cd683"
+    },
+    {
+      "path": "job/data/csv/movie_info.csv",
+      "bytes": 963782656,
+      "sha256": "7451bd8d6b1fa939a90f5f20bf3dc420340e49016044b6d0e7226c01431ee9c0"
+    },
+    {
+      "path": "job/data/csv/movie_info_idx.csv",
+      "bytes": 35335875,
+      "sha256": "194b245145d8035e60df6daad0cd4fabc6f58c9594c8f95cf76748753f6c0a2f"
+    },
+    {
+      "path": "job/data/csv/movie_keyword.csv",
+      "bytes": 93799307,
+      "sha256": "50a698bdfd207489e1cb02e301e3de45ee9171f1ddc9fe9c3f7308cacc2d7240"
+    },
+    {
+      "path": "job/data/csv/movie_link.csv",
+      "bytes": 656584,
+      "sha256": "b964ab6ee45d958c207382ac15d2fcb7881caa3f16b9a16e24b3b45eb2a893bc"
+    },
+    {
+      "path": "job/data/csv/name.csv",
+      "bytes": 321191609,
+      "sha256": "99a69afb079afad800ed3ac4913110ce8f3b95ef9b488bfda641e308cfb836e6"
+    },
+    {
+      "path": "job/data/csv/person_info.csv",
+      "bytes": 399133124,
+      "sha256": "004a4fb9dcc12109e028fd1440a1270ca8dbeb4a67147b686a67770275ad52a1"
+    },
+    {
+      "path": "job/data/csv/role_type.csv",
+      "bytes": 160,
+      "sha256": "2afc2b0dc30042bb5920be6feabd13de79423a144c18efba07c5d9a5ac224100"
+    },
+    {
+      "path": "job/data/csv/title.csv",
+      "bytes": 203877939,
+      "sha256": "663c5bc45f08440cd2e09d97f22768a82ea4f1f7a049e6b9dfc17fb7b34da0f4"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/Badges.csv",
+      "bytes": 24103388,
+      "sha256": "d2d8eb42006e6220e90cf91c7c007b1adc06c76417238264bd4ec99e2238f51a"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/CloseReasonTypes.csv",
+      "bytes": 238,
+      "sha256": "0a5ee5d19f109e02298f9e342aa0bafdb132a341e72bdabf9d61648341f04138"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/Comments.csv",
+      "bytes": 88406220,
+      "sha256": "d61cff25316736296f31009b25870b1cd2a1d24d926d73fa6c2d43b8b8ca8ae1"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/LinkTypes.csv",
+      "bytes": 21,
+      "sha256": "52df4e3627a3d2207c95d91b98ac1d93de5f3ff00bebcfb18f46bd14d4443df3"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/PostHistory.csv",
+      "bytes": 776321343,
+      "sha256": "f792d9a4fe42b4c338e56276c6d1eca789b4115ef48ae4a4b8404df40320dafa"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/PostHistoryTypes.csv",
+      "bytes": 640,
+      "sha256": "050e59ad5dde72959dede8ecede2eb48d794f6a48aed0a70065b7381e8ebd07a"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/PostLinks.csv",
+      "bytes": 940624,
+      "sha256": "79638b896d0c2f6e3df34a7ca0147384756d361289969ac971d4839e843da692"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/PostTypes.csv",
+      "bytes": 110,
+      "sha256": "b80b650d58f5532c36b0b78bffde691911e68179dabbb4389c33f679210de91f"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/Posts.csv",
+      "bytes": 380763383,
+      "sha256": "49847833b59ddd0b954b50079bd53bb13e2bdfb121c46230e92416e46ae1d2e8"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/Tags.csv",
+      "bytes": 39123,
+      "sha256": "59c819b1242a98c8a24e3df58eb533fdcf3e49ecc473be09593150fc5d905397"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/Users.csv",
+      "bytes": 49101803,
+      "sha256": "b990497677d5366e05a97cc47cb9146e99bfca7dda845e9feb8a1e02d29a408a"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/VoteTypes.csv",
+      "bytes": 208,
+      "sha256": "17320f8bbde525887b629d9342b42e15b09d628d67aa556a04d572d47695079e"
+    },
+    {
+      "path": "sqlstorm/data/stackoverflow/tables/stackoverflow_dba/Votes.csv",
+      "bytes": 38439434,
+      "sha256": "40fd2de413ffc8f8624dedd730f3272f0e99b46169e474c32e664bb1f5a97def"
+    },
+    {
+      "path": "musicbrainz/data/musicbrainz-cmudb2026.db",
+      "bytes": 865153024,
+      "sha256": "9a758eb819d39fe7607e3d991cf6376005a1f94e211e3f8724d059fe30b40d47"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/CabinEnvironment.sql",
+      "bytes": 184135,
+      "sha256": "a70fffd9d0e0bbb65468c1963bf424630d8b4b78ed2921c9b3776ae71ab2b4ed"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/ChassisAndVehicle.sql",
+      "bytes": 539091,
+      "sha256": "f51327576cad94692acc95d9b434d6ea8e1ca1ea814c46615337fab379818d6b"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/Communication.sql",
+      "bytes": 296474,
+      "sha256": "018e4e12c6d80d50c2e0247be4784338aaad95261d3b1223e0816c925886420c"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/EngineAndFluids.sql",
+      "bytes": 278797,
+      "sha256": "609c3f12e82d9dee988877b058bdca8c382b270a6c7529a7eb9fc57b395e7d7f"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/Equipment.sql",
+      "bytes": 206593,
+      "sha256": "af694cf4be644cf5397395de626897015d6084d710a406649e0ddc2362c75186"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/EquipmentType.sql",
+      "bytes": 2388,
+      "sha256": "b3f6d5bda0b19e2658ea77a414dd392970993445049b1f6f911a10db303ed066"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/LightingAndSafety.sql",
+      "bytes": 356854,
+      "sha256": "5f85b538dca0560500333b918b5a4fa8c3d46d2aebc789cb223b57bd8f969f44"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/Location.sql",
+      "bytes": 5054,
+      "sha256": "363c7f661b55406cbf0da88051a7ee838de5894e47fd959760641373f5b4d9ef"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/OperationMaintenance.sql",
+      "bytes": 377901,
+      "sha256": "5b32d3ff6c809d4007260b72478ce4f19552e82477368384a99b509da77ad628"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/PowerBattery.sql",
+      "bytes": 373249,
+      "sha256": "362e59f6164d6dda9f9cbaec6508bb60f2d8684b11dad2ec276f6733ad5f47d9"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/Scientific.sql",
+      "bytes": 156676,
+      "sha256": "a71d99755ee7f2c06b7486bd6b8b98a52049a5f5c289b7ce0c13c94fdffcf688"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/StationEquipmentType.sql",
+      "bytes": 14359,
+      "sha256": "0cd9ae10b7be3c5162c22a229858798bd22709d7d16dedbc01defc413385b75c"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/ThermalSolarWindAndGrid.sql",
+      "bytes": 542469,
+      "sha256": "8177b84a18d87d2e1166de7faec9946c08af06b2a40a602b10dbff79ed8fe6b5"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/Transmission.sql",
+      "bytes": 224298,
+      "sha256": "d02e9c733b480f0912782a9eec40a6513377341c829965ad8d80df767630d108"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/WaterAndWaste.sql",
+      "bytes": 225086,
+      "sha256": "b5715656ee79b539a4518e1e022c322e1f3438b341188e540995da6805784dd9"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/WeatherAndStructure.sql",
+      "bytes": 456230,
+      "sha256": "4f77ef2d0cbdff6a8fdcb58b9bc3fbc4cb246de0438b479c045840180361d598"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/enum_definitions.sql",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/polar_equipment_template/polar_equipment_full.sql",
+      "bytes": 4230175,
+      "sha256": "9810923b17b4b519151e25bc5a69a05749c8ad87fe828784cd6e16b76b29c8b7"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/actuation_data.sql",
+      "bytes": 569507,
+      "sha256": "c1890c043dbd2eb7870fbf401bf8e2193fa2d6b475a0c0ba7afa90a14f0d59d8"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/enum_definitions.sql",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/joint_condition.sql",
+      "bytes": 610445,
+      "sha256": "a1f4e9ad31f3098e9d1f2827581fbdf86426e86c2296529b31fce414569e7780"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/joint_performance.sql",
+      "bytes": 545408,
+      "sha256": "06b1acc8a2e56a7c85737c44dafcc6a21c599574c94a5bb467bdb6396023f413"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/maintenance_and_fault.sql",
+      "bytes": 155127,
+      "sha256": "21159dba30cd151c5ca5dcb32de8cafdec7cb1fb4c4719ee642439cff891d3b1"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/mechanical_status.sql",
+      "bytes": 519916,
+      "sha256": "9ebb2ff76388c03290e962217c0d9fc4b28fa6c8d77cda07e51ed76b037f93e6"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/operation.sql",
+      "bytes": 254425,
+      "sha256": "272fb32e6ba153898e1821d775230d6fcd758fd89e64298c409f525a6cbc99f9"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/performance_and_safety.sql",
+      "bytes": 224209,
+      "sha256": "adb1c1583ddbe2c7e11b03bd68b8e9e580b8ee6b1f53f7071d4abb2c878a3ba3"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/robot_details.sql",
+      "bytes": 252496,
+      "sha256": "6e097adb9aab4dc2e6e8eb492a37c64bc7a291cc2c3eac99735a431bb324d279"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/robot_fault_prediction_full.sql",
+      "bytes": 3472122,
+      "sha256": "c7b62c1e8a89cc067e6cad1808a973a139f6f82c6dfa93a6712c7b3c9de7eb98"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/robot_record.sql",
+      "bytes": 106767,
+      "sha256": "15d435ef5eb81e2615cd516af6cec2f4e593c73d5372dd1a8ece6d07ef2903e1"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/robot_fault_prediction_template/system_controller.sql",
+      "bytes": 239429,
+      "sha256": "f69bf519dea751f53156185193bd2583c955aeff56ddb54e130ef0b4c5aa1c10"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/alert.sql",
+      "bytes": 135156,
+      "sha256": "5ba243348bafa44772c9cff45c671dda95b2e9803224f627539bb40f9224c277"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/electrical_performance.sql",
+      "bytes": 995201,
+      "sha256": "d477f286dab702a3cd8bf642fde12d05ad5f64e1974bc1e8e9fcd830497979d3"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/enum_definitions.sql",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/environmental_conditions.sql",
+      "bytes": 502257,
+      "sha256": "16335ac822ba6243156a374c48df0635b749a073164a5cc1ba9985a60d3fd763"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/inspection.sql",
+      "bytes": 1789,
+      "sha256": "cecb3cee11b4c8dfeadc0012249e00c25ed301ff130d159cd831faa8bc392320"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/mechanical_condition.sql",
+      "bytes": 764586,
+      "sha256": "2c6d6b6ea08af95698399612566b8d6f02ff5da5416ee0901cad6f3f8c977afc"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/operational_metrics.sql",
+      "bytes": 196669,
+      "sha256": "760c30f55fedd93abd32713fb7c06ad496059acec9564dd38cc67ef3053ac329"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/panel_models.sql",
+      "bytes": 114930,
+      "sha256": "3cf23a067a859265b2f7420baade7a6ab018bea79a4febce0016b8a5a3d63511"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/plant_panel_model.sql",
+      "bytes": 90732,
+      "sha256": "5270d763d9100c90b8cf914dc34d60739ed781ea698f4f2d3bf85900c7fcfded"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/plant_record.sql",
+      "bytes": 114187,
+      "sha256": "290970eef42161f6864b6cb29f7ec41936d9695a49b933019599a6a8cf9f4376"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/plants.sql",
+      "bytes": 315539,
+      "sha256": "4bbda399ebfa327e2545e7ccceda8c043924edc4d79881adc37038b10f18452f"
+    },
+    {
+      "path": "effi_sql/data/base-table-dumps/solar_panel_template/solar_panel_full.sql",
+      "bytes": 3225449,
+      "sha256": "aa2ce5bfcebc5a72eda2437c5f78bbc149394497372c0a9f69f3ac0e13556d70"
+    },
+    {
+      "path": "duckdb/data/external/appian_benchmark_data.duckdb",
+      "bytes": 592982016,
+      "sha256": "7a0c3b617654c088632a19d267bd5c7232d510ac9c28373baec051168adf2e24"
+    },
+    {
+      "path": "duckdb/data/external/city_temperature.parquet",
+      "bytes": 3959313,
+      "sha256": "52956b50a054424d0a5a75492c43edcfb99c32c18e29ed82fd43b4894a31f654"
+    },
+    {
+      "path": "duckdb/data/external/clickbench/hits_0.parquet",
+      "bytes": 122446530,
+      "sha256": "fa134fe101e68324e0de851146fda69624f5cbb707d387141d1c2a88a219a16d"
+    },
+    {
+      "path": "duckdb/data/external/jsonbench_file_0001.json.gz",
+      "bytes": 135176827,
+      "sha256": "2e781e750b8826041763e48e87dbf6497162ca51501e67a098f64e2e011f0aa2"
+    },
+    {
+      "path": "duckdb/data/external/realnest/Run2012B_SingleMu_restructured_1000.parquet",
+      "bytes": 246686,
+      "sha256": "1618b648487828a333c00244fb936b7b824886cf701fb08cfefa9f569176e1f7"
+    },
+    {
+      "path": "duckdb/data/external/realnest/cord_10k.duckdb",
+      "bytes": 880291840,
+      "sha256": "1b7260f4b9659ba71746256ab29ea3a85d5ef14f1ddb6b0a640686d86324eec2"
+    },
+    {
+      "path": "duckdb/data/external/realnest/issue_131k.duckdb",
+      "bytes": 516435968,
+      "sha256": "2dc2df561c5664518d3f849f3150bd458e19c51352fcdff6f1305190fcd6c5f7"
+    },
+    {
+      "path": "duckdb/data/external/realnest/open_street_map_524k.duckdb",
+      "bytes": 10235904,
+      "sha256": "7b61cab00b1b6d826eba81da1c8ad19543184641f04b30a30079e1f3906b63b3"
+    },
+    {
+      "path": "duckdb/data/external/realnest/pull_131k.duckdb",
+      "bytes": 889729024,
+      "sha256": "d698af60284e221690e11f96536ed74f05062d62e786e234f3feace96b9a6cd9"
+    },
+    {
+      "path": "duckdb/data/external/realnest/singleMu_524k.duckdb",
+      "bytes": 241446912,
+      "sha256": "3728e8ced822352cc5f26ce29b7e0018a81c8544f7dccc95b0931512ca898827"
+    },
+    {
+      "path": "duckdb/data/external/realnest/twitter_131k.duckdb",
+      "bytes": 175386624,
+      "sha256": "8bb7c2f37619db160a1270a86c82258e43816af51cb336590682bc03ac9daaca"
+    },
+    {
+      "path": "duckdb/data/external/taxi/trips_xaa.csv.gz",
+      "bytes": 1822363133,
+      "sha256": "9e26e2bff2fd647d932b45445ce69fcc6ab8b0e6f83a535331593e615e659e42"
+    },
+    {
+      "path": "duckdb/data/external/train-services-window-self-join-benchmark.parquet",
+      "bytes": 1770967,
+      "sha256": "70acf47b0915ec0ac49541b4dfaf8260e1df3b5dcae55d2028f827c789119fd0"
+    }
+  ],
+  "shared_links": {
+    "sqlstorm/data/tpcds": "../../tpcds/data",
+    "sqlstorm/data/tpch": "../../tpch/data",
+    "sqlstorm/data/job": "../../job/data",
+    "effi_sql/data/tpch": "../../tpch/data",
+    "duckdb/data/stackoverflow": "../../sqlstorm/data/stackoverflow",
+    "duckdb/data/tpcds": "../../tpcds/data",
+    "duckdb/data/tpch": "../../tpch/data",
+    "duckdb/data/job": "../../job/data"
+  },
+  "note": "available means data files are local, not that every query has been executed."
+}

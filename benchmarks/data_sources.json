@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "downloads": [
+    {
+      "id": "job",
+      "url": "https://event.cwi.nl/da/job/imdb.tgz",
+      "path": "job/data/imdb.tgz",
+      "extract_to": "job/data/csv",
+      "source": "https://github.com/gregrahn/join-order-benchmark",
+      "segments": 4
+    },
+    {
+      "id": "stackoverflow_dba",
+      "url": "https://db.in.tum.de/~schmidt/data/stackoverflow_dba.tar.gz",
+      "path": "sqlstorm/data/stackoverflow/stackoverflow_dba.tar.gz",
+      "extract_to": "sqlstorm/data/stackoverflow/tables",
+      "source": "https://github.com/SQL-Storm/SQLStorm"
+    },
+    {
+      "id": "stackoverflow_schema",
+      "url": "https://db.in.tum.de/~schmidt/data/stackoverflow_schema.sql",
+      "path": "sqlstorm/data/stackoverflow/schema.sql",
+      "source": "https://github.com/SQL-Storm/SQLStorm"
+    },
+    {
+      "id": "dsb_generator",
+      "url": "https://codeload.github.com/microsoft/dsb/tar.gz/ec9a156ceee923db1114cbe388f6183b53d49787",
+      "path": "dsb/data/source.tar.gz",
+      "extract_to": "dsb/data/source",
+      "source": "https://github.com/microsoft/dsb"
+    },
+    {
+      "id": "bird_interact_base",
+      "url": "https://drive.usercontent.google.com/download?id=1V9SFIWebi27JtaDUAScG1xE9ELbYcWLR&export=download&confirm=t",
+      "path": "effi_sql/data/bird-interact-full-dumps.zip",
+      "source": "https://github.com/bird-bench/BIRD-Interact",
+      "note": "Base BIRD-Interact dump; NOT the unpublished scaled Effi-SQL dump.",
+      "extract_to": "effi_sql/data/base-table-dumps",
+      "keep_databases": [
+        "polar_equipment_template",
+        "robot_fault_prediction_template",
+        "solar_panel_template"
+      ]
+    },
+    {
+      "id": "duckdb_fixtures",
+      "url": "https://codeload.github.com/duckdb/duckdb/tar.gz/aa87a115e8ad8affc3a4ee2e373525cbb2c6efd8",
+      "path": "duckdb/data/duckdb-source.tar.gz",
+      "source": "https://github.com/duckdb/duckdb",
+      "note": "Extract only packaged benchmark/data fixtures and recipes.",
+      "extract_to": "duckdb/data/upstream",
+      "keep_top_level": [
+        "data",
+        "benchmark"
+      ]
+    },
+    {
+      "id": "duckdb_city_temperature",
+      "url": "https://github.com/duckdb/duckdb-data/releases/download/v1.0/city_temperature.parquet",
+      "path": "duckdb/data/external/city_temperature.parquet",
+      "source": "https://github.com/duckdb/duckdb-data"
+    },
+    {
+      "id": "duckdb_jsonbench",
+      "url": "https://github.com/duckdb/duckdb-data/releases/download/v1.0/jsonbench_file_0001.json.gz",
+      "path": "duckdb/data/external/jsonbench_file_0001.json.gz",
+      "source": "https://github.com/duckdb/duckdb-data"
+    },
+    {
+      "id": "duckdb_appian_benchmark_data",
+      "url": "https://blobs.duckdb.org/data/appian_benchmark_data.duckdb",
+      "path": "duckdb/data/external/appian_benchmark_data.duckdb",
+      "expected_bytes": 592982016,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_Run2012B_SingleMu_restructured_1000",
+      "url": "https://blobs.duckdb.org/data/realnest/Run2012B_SingleMu_restructured_1000.parquet",
+      "path": "duckdb/data/external/realnest/Run2012B_SingleMu_restructured_1000.parquet",
+      "expected_bytes": 246686,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_cord_10k",
+      "url": "https://blobs.duckdb.org/data/realnest/cord_10k.duckdb",
+      "path": "duckdb/data/external/realnest/cord_10k.duckdb",
+      "expected_bytes": 880291840,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_issue_131k",
+      "url": "https://blobs.duckdb.org/data/realnest/issue_131k.duckdb",
+      "path": "duckdb/data/external/realnest/issue_131k.duckdb",
+      "expected_bytes": 516435968,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_open_street_map_524k",
+      "url": "https://blobs.duckdb.org/data/realnest/open_street_map_524k.duckdb",
+      "path": "duckdb/data/external/realnest/open_street_map_524k.duckdb",
+      "expected_bytes": 10235904,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_pull_131k",
+      "url": "https://blobs.duckdb.org/data/realnest/pull_131k.duckdb",
+      "path": "duckdb/data/external/realnest/pull_131k.duckdb",
+      "expected_bytes": 889729024,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_singleMu_524k",
+      "url": "https://blobs.duckdb.org/data/realnest/singleMu_524k.duckdb",
+      "path": "duckdb/data/external/realnest/singleMu_524k.duckdb",
+      "expected_bytes": 241446912,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_twitter_131k",
+      "url": "https://blobs.duckdb.org/data/realnest/twitter_131k.duckdb",
+      "path": "duckdb/data/external/realnest/twitter_131k.duckdb",
+      "expected_bytes": 175386624,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_train-services-window-self-join-benchmark",
+      "url": "https://blobs.duckdb.org/data/train-services-window-self-join-benchmark.parquet",
+      "path": "duckdb/data/external/train-services-window-self-join-benchmark.parquet",
+      "expected_bytes": 1770967,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb"
+    },
+    {
+      "id": "duckdb_hits_0",
+      "url": "https://datasets.clickhouse.com/hits_compatible/athena_partitioned/hits_0.parquet",
+      "path": "duckdb/data/external/clickbench/hits_0.parquet",
+      "expected_bytes": 122446530,
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "source": "https://github.com/duckdb/duckdb",
+      "note": "Local development sample: partition 0 of the original 100-part dataset."
+    },
+    {
+      "id": "duckdb_taxi_sample",
+      "url": "https://blobs.duckdb.org/data/nyc-taxi-dataset/trips_xaa.csv.gz",
+      "path": "duckdb/data/external/taxi/trips_xaa.csv.gz",
+      "source": "https://github.com/duckdb/duckdb",
+      "request_headers": {
+        "Range": "bytes=0-",
+        "User-Agent": "Mozilla/5.0"
+      },
+      "note": "Local development sample: one file from the taxi benchmark list."
+    }
+  ],
+  "default_scale_factor": 0.01,
+  "musicbrainz": {
+    "local_source": "~/Dropbox/15445/placeholder/musicbrainz-cmudb2026.db",
+    "path": "musicbrainz/data/musicbrainz-cmudb2026.db",
+    "download_url": "https://15445.courses.cs.cmu.edu/spring2026/files/musicbrainz-cmudb2026.db.gz",
+    "compressed_md5": "e0c1d36c1ab4cf5b13afff520b4554a2"
+  }
+}

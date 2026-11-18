@@ -1,0 +1,22 @@
+[
+  {
+    "url": "https://blobs.duckdb.org/data/appian_benchmark_data.duckdb",
+    "http_status": 206,
+    "content_type": "binary/octet-stream"
+  },
+  {
+    "url": "https://blobs.duckdb.org/data/train-services-window-self-join-benchmark.parquet",
+    "http_status": 206,
+    "content_type": null
+  },
+  {
+    "url": "https://blobs.duckdb.org/data/realnest/cord_10k.duckdb",
+    "http_status": 206,
+    "content_type": "binary/octet-stream"
+  },
+  {
+    "url": "https://datasets.clickhouse.com/hits_compatible/athena_partitioned/hits_0.parquet",
+    "http_status": 206,
+    "content_type": "binary/octet-stream"
+  }
+]

@@ -5,6 +5,7 @@ import concurrent.futures
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -23,6 +24,14 @@ def download(item):
         data = target.read_bytes()
         if item.get('sha256') == digest(data):
             return item
+    if item.get('local_path'):
+        source = Path(item['local_path']).expanduser()
+        data = source.read_bytes()
+        if digest(data) != item['sha256']:
+            raise ValueError(f'Local source changed: {source}')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        return item
     for attempt in range(5):
         try:
             request = urllib.request.Request(item['url'], headers={'User-Agent': 'sql-rewriting-benchmark-collector/1.0'})

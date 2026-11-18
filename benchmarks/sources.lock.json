@@ -53,6 +53,12 @@
     "musicbrainz_spring2024": {
       "url": "https://15445.courses.cs.cmu.edu/spring2024/homework1/",
       "snapshot_date": "2026-11-18"
+    },
+    "musicbrainz_spring2026": {
+      "origin": "user_submission",
+      "source_directory": "~/Dropbox/15445/placeholder",
+      "assignment_url": "https://15445.courses.cs.cmu.edu/spring2026/homework1/",
+      "import_date": "2026-11-18"
     }
   },
   "files": [
@@ -17572,7 +17578,146 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "assignment",
+      "path": "musicbrainz/assignments/spring2026.html",
+      "source_path": "spring2026/homework1/",
+      "url": "https://15445.courses.cs.cmu.edu/spring2026/homework1/",
+      "sha256": "6584683c388947bf117a562f6702a30fc22f6e1ea221d108592a37772dafb2b9",
+      "bytes": 43974
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q10_canadian_will.duckdb.sql",
+      "source_path": "q10_canadian_will.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q10_canadian_will.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q10_canadian_will.duckdb.sql",
+      "sha256": "a28f066dde7c789d70ee12db80f0da1986077130b2abb864d98af9905b5b57b6",
+      "bytes": 1654
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q1_sample.sqlite.sql",
+      "source_path": "q1_sample.sqlite.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q1_sample.sqlite.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q1_sample.sqlite.sql",
+      "sha256": "bfee739e6d21f503d1a302b5dad55de9f91df4b5a635ef779230fa33c89422fe",
+      "bytes": 54
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q2_solo_artist.duckdb.sql",
+      "source_path": "q2_solo_artist.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q2_solo_artist.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q2_solo_artist.duckdb.sql",
+      "sha256": "251153147cf04ad1652f6b602d1e02ea7a604867f042848a2f3b2a1ee6eaa26c",
+      "bytes": 401
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q2_solo_artist.sqlite.sql",
+      "source_path": "q2_solo_artist.sqlite.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q2_solo_artist.sqlite.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q2_solo_artist.sqlite.sql",
+      "sha256": "251153147cf04ad1652f6b602d1e02ea7a604867f042848a2f3b2a1ee6eaa26c",
+      "bytes": 401
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q3_german_female_artists.duckdb.sql",
+      "source_path": "q3_german_female_artists.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q3_german_female_artists.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q3_german_female_artists.duckdb.sql",
+      "sha256": "383403b0e7d75e02f7e6a7a87ec3f581d0e069b9051aa95029bcd805621d6609",
+      "bytes": 1068
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q3_german_female_artists.sqlite.sql",
+      "source_path": "q3_german_female_artists.sqlite.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q3_german_female_artists.sqlite.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q3_german_female_artists.sqlite.sql",
+      "sha256": "383403b0e7d75e02f7e6a7a87ec3f581d0e069b9051aa95029bcd805621d6609",
+      "bytes": 1068
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q4_longest_name.duckdb.sql",
+      "source_path": "q4_longest_name.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q4_longest_name.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q4_longest_name.duckdb.sql",
+      "sha256": "2614612914d9b0832f968442ed7cff185b65ef50fb9a225da197940687afdc74",
+      "bytes": 594
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q4_longest_name.sqlite.sql",
+      "source_path": "q4_longest_name.sqlite.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q4_longest_name.sqlite.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q4_longest_name.sqlite.sql",
+      "sha256": "2614612914d9b0832f968442ed7cff185b65ef50fb9a225da197940687afdc74",
+      "bytes": 594
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q5_oldest_releases.duckdb.sql",
+      "source_path": "q5_oldest_releases.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q5_oldest_releases.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q5_oldest_releases.duckdb.sql",
+      "sha256": "6455710729a995175b7b170fbf09ff3ad2681f8df2d71732c8d3684cd92b934c",
+      "bytes": 1562
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q6_same_year_releases.duckdb.sql",
+      "source_path": "q6_same_year_releases.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q6_same_year_releases.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q6_same_year_releases.duckdb.sql",
+      "sha256": "935fc559d91ca18d0c46eb9ea3d868900c5dcc2491ade327ef1595d3bf5e19c5",
+      "bytes": 1782
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q7_pso_friends.duckdb.sql",
+      "source_path": "q7_pso_friends.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q7_pso_friends.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q7_pso_friends.duckdb.sql",
+      "sha256": "b025209d31a1b4fc82d0657cbad571a872449db8437abc68c2b87651fe643e22",
+      "bytes": 801
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q8_symphony_orchestra.duckdb.sql",
+      "source_path": "q8_symphony_orchestra.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q8_symphony_orchestra.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q8_symphony_orchestra.duckdb.sql",
+      "sha256": "87d4fb1ad05cd2d5f3b884339d5343e4894368d2a18fb90f712b1fbe6c1d0e8f",
+      "bytes": 1139
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "user_query",
+      "path": "musicbrainz/queries/spring2026/q9_non_us_release_per_decade.duckdb.sql",
+      "source_path": "q9_non_us_release_per_decade.duckdb.sql",
+      "url": "local:~/Dropbox/15445/placeholder/q9_non_us_release_per_decade.duckdb.sql",
+      "local_path": "~/Dropbox/15445/placeholder/q9_non_us_release_per_decade.duckdb.sql",
+      "sha256": "10287df462dc765fa99f762e6e20da25b95e1fe6fc0ab6a175a0675f48854f8b",
+      "bytes": 1277
+    },
+    {
+      "dataset": "musicbrainz",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q10_around_the_world.sql",
       "source_path": "db/homework1/q10_around_the_world.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q10_around_the_world.sql",
@@ -17581,7 +17726,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q1_sample.sql",
       "source_path": "db/homework1/q1_sample.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q1_sample.sql",
@@ -17590,7 +17735,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q2_long_name.sql",
       "source_path": "db/homework1/q2_long_name.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q2_long_name.sql",
@@ -17599,7 +17744,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q3_old_music_nations.sql",
       "source_path": "db/homework1/q3_old_music_nations.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q3_old_music_nations.sql",
@@ -17608,7 +17753,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q4_dubbed_smash.sql",
       "source_path": "db/homework1/q4_dubbed_smash.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q4_dubbed_smash.sql",
@@ -17617,7 +17762,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q5_vinyl_lover.sql",
       "source_path": "db/homework1/q5_vinyl_lover.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q5_vinyl_lover.sql",
@@ -17626,7 +17771,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q6_old_is_not_gold.sql",
       "source_path": "db/homework1/q6_old_is_not_gold.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q6_old_is_not_gold.sql",
@@ -17635,7 +17780,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q7_release_percentage.sql",
       "source_path": "db/homework1/q7_release_percentage.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q7_release_percentage.sql",
@@ -17644,7 +17789,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q8_collaborate_artist.sql",
       "source_path": "db/homework1/q8_collaborate_artist.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q8_collaborate_artist.sql",
@@ -17653,7 +17798,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/learning/db/homework1/q9_dre_and_eminem.sql",
       "source_path": "db/homework1/q9_dre_and_eminem.sql",
       "url": "https://raw.githubusercontent.com/ysj1173886760/Learning/55ab2a3664bfa0f69ebe677123f4ff6795a1343f/db/homework1/q9_dre_and_eminem.sql",
@@ -17662,7 +17807,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q1.sql",
       "source_path": "homework1/Q1.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q1.sql",
@@ -17671,7 +17816,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q10.sql",
       "source_path": "homework1/Q10.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q10.sql",
@@ -17680,7 +17825,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q2.sql",
       "source_path": "homework1/Q2.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q2.sql",
@@ -17689,7 +17834,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q3.sql",
       "source_path": "homework1/Q3.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q3.sql",
@@ -17698,7 +17843,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q4.sql",
       "source_path": "homework1/Q4.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q4.sql",
@@ -17707,7 +17852,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q5.sql",
       "source_path": "homework1/Q5.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q5.sql",
@@ -17716,7 +17861,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q6.sql",
       "source_path": "homework1/Q6.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q6.sql",
@@ -17725,7 +17870,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q7.sql",
       "source_path": "homework1/Q7.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q7.sql",
@@ -17734,7 +17879,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q8.sql",
       "source_path": "homework1/Q8.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q8.sql",
@@ -17743,7 +17888,7 @@
     },
     {
       "dataset": "musicbrainz",
-      "kind": "candidate",
+      "kind": "archived_query",
       "path": "musicbrainz/upstream/silent/homework1/Q9.sql",
       "source_path": "homework1/Q9.sql",
       "url": "https://raw.githubusercontent.com/SilentThink/CMU15445_Homework/0518c778951febea82f3f509712d1b592ccba54b/homework1/Q9.sql",

@@ -2,9 +2,10 @@
 
 Collected on November 18, 2026 for this SQL rewriting project.
 
-This collection contains SQL source text, query templates, benchmark definitions,
-and supporting documentation. It does not include populated databases, benchmark
-execution results, or newly generated SQL. The current catalog has **6,091 entries**.
+This document describes the query-source collection. The current catalog has
+**6,084 entries**. Populated datasets have since been added under each query set’s
+`data/` directory; see [DATA.md](DATA.md) for database sources, sizes, verification,
+and remaining gaps. Query execution results are not part of this collection.
 
 ## What was collected
 
@@ -15,7 +16,7 @@ execution results, or newly generated SQL. The current catalog has **6,091 entri
 | SQLStorm | 5,000 | Deterministic subset of the published v1.0 query files |
 | DSB | 37 | PostgreSQL query templates requiring parameter generation |
 | IMDB / JOB | 113 | Original JOB query files from a distribution mirror |
-| MusicBrainz | 20 | Public third-party solutions matching two past CMU assignments |
+| MusicBrainz | 13 | Your Spring 2026 submission: 10 questions with SQLite/DuckDB variants |
 | DuckDB benchmarks | 500 | Extracted timed SQL workloads from benchmark definitions |
 | Effi-SQL | 300 | Original queries, each accompanied by an optimized reference |
 
@@ -24,10 +25,11 @@ entries. The repository also retains 1,283 DuckDB benchmark definitions and thei
 downloaded SQL/template/documentation support files; these are not 1,283 extra
 evaluation entries.
 
-**MusicBrainz is short of the proposed approximately 30 SQL queries.** Twenty SQL
-solutions were found. Official question pages were saved for Fall 2020, Fall 2023,
-and Spring 2024, but Spring 2024 solutions were not collected. Question pages are
-not counted as SQL queries, and the third-party solutions are not official answers.
+**MusicBrainz now uses your own Spring 2026 homework queries**, imported from
+`~/Dropbox/15445/placeholder`. The original 20 third-party SQL files remain archived
+under `upstream/` for provenance but are excluded from the active catalog. The
+original approximate target of 30 queries was superseded by your instruction to
+use this submission.
 
 ## Sources and versions
 
@@ -44,14 +46,19 @@ not included in MusicBrainz. Downloads use raw file URLs at fixed revisions.
 | DSB | [microsoft/dsb](https://github.com/microsoft/dsb) | `ec9a156ceee923db1114cbe388f6183b53d49787` |
 | JOB | [gregrahn/join-order-benchmark](https://github.com/gregrahn/join-order-benchmark) | `a39603662e023e449cb2121997a5034df9e02ebf` |
 | Effi-SQL | [birdsql/Effi-SQL](https://huggingface.co/datasets/birdsql/Effi-SQL) | `86cbcc9efbd31db32a46897d47cbf865b1cba3a4` |
-| MusicBrainz, Fall 2020 | [ysj1173886760/Learning](https://github.com/ysj1173886760/Learning) | `55ab2a3664bfa0f69ebe677123f4ff6795a1343f` |
-| MusicBrainz, Fall 2023 | [SilentThink/CMU15445_Homework](https://github.com/SilentThink/CMU15445_Homework) | `0518c778951febea82f3f509712d1b592ccba54b` |
+| Archived MusicBrainz, Fall 2020 | [ysj1173886760/Learning](https://github.com/ysj1173886760/Learning) | `55ab2a3664bfa0f69ebe677123f4ff6795a1343f` |
+| Archived MusicBrainz, Fall 2023 | [SilentThink/CMU15445_Homework](https://github.com/SilentThink/CMU15445_Homework) | `0518c778951febea82f3f509712d1b592ccba54b` |
 
 JOB's source is a distribution mirror, whose README states that it is not
 maintained by the benchmark's original authors. TPC-H and TPC-DS come from
 DuckDB's adaptations rather than directly from TPC's distribution tools.
 
-The official MusicBrainz assignment snapshots come from
+The active MusicBrainz files are local user-owned sources rather than a public Git
+revision. Their individual SHA-256 checksums and original paths are recorded in
+`sources.lock.json`. The matching assignment is
+[Spring 2026](https://15445.courses.cs.cmu.edu/spring2026/homework1/).
+
+The archived MusicBrainz assignment snapshots come from
 [Fall 2020](https://15445.courses.cs.cmu.edu/fall2020/homework1/),
 [Fall 2023](https://15445.courses.cs.cmu.edu/fall2023/homework1/), and
 [Spring 2024](https://15445.courses.cs.cmu.edu/spring2024/homework1/).
@@ -117,27 +124,33 @@ substituted; these files need the upstream generator before execution.
 
 The 113 root-level filenames matching `\d+[a-z]\.sql` were selected. The upstream
 README, schema, and foreign-key index script were preserved separately. The
-large IMDb database dump was not downloaded.
+subsequent IMDb data download is documented in [DATA.md](DATA.md).
 
 ### MusicBrainz
 
-Ten files were taken from `db/homework1/q*.sql` in the Learning repository and ten
-from `homework1/Q*.sql` in the SilentThink repository. Their contents were inspected
-to establish that they query MusicBrainz tables and match the Fall 2020 and Fall
-2023 question sets respectively. Alternative files in Learning's `ans/` directory
-were not added to inflate the query count.
+Your 13 `.sql` files were copied byte-for-byte from
+`~/Dropbox/15445/placeholder` to `musicbrainz/queries/spring2026/`. This set covers
+10 questions: Q2, Q3, and Q4 each have SQLite and DuckDB variants. Q1 uses SQLite;
+Q5 through Q10 use DuckDB. No SQL was rewritten or synthesized.
 
-The SQL was preserved as published. The catalog marks these entries as
-`authority: third_party_solution` and uses separate schema identifiers for each
-source set because the course database snapshots can differ. Correctness against
-the assignment outputs has not been checked.
+The active catalog uses `authority: user_submission`, labels each file with its
+actual dialect, and points to `musicbrainz/data/musicbrainz-cmudb2026.db`. The
+matching 865,153,024-byte database was copied from the same homework folder and
+passed SQLite `PRAGMA quick_check`. The sample Q1 query also ran successfully.
+Individual benchmark queries are still marked `not_executed` in the catalog; this
+collection does not claim full result validation.
+
+The original Fall 2020 and Fall 2023 third-party files remain recorded as
+`archived_query` sources and are omitted from the active catalog. They are not
+combined with the Spring 2026 database.
 
 ### DuckDB benchmarks
 
 All 1,283 upstream `.benchmark` definitions were downloaded, along with benchmark
-`.benchmark.in`, `.sql`, `.md`, and named license files. Data fixtures, expected
-answer CSVs, compiled benchmark runners, and every other possible dependency were
-not downloaded, so this is not a standalone runnable copy of DuckDB's harness.
+`.benchmark.in`, `.sql`, `.md`, and named license files. The later data preparation
+also retrieved the packaged `benchmark/` and `data/` trees, including fixture and
+answer files, under `duckdb/data/upstream/`. See [DATA.md](DATA.md) for external
+datasets and reduced local samples. A benchmark runner has not been built here.
 
 The indexer extracts the timed `run` workload rather than setup SQL:
 
@@ -187,10 +200,10 @@ final newline; SQL content is otherwise retained.
 
 | File or directory | Purpose |
 | --- | --- |
-| `sources.lock.json` | Source revisions, exact URLs, local paths, byte sizes, and SHA-256 checksums for 7,096 downloaded files |
+| `sources.lock.json` | Source revisions, exact URLs, local paths, byte sizes, and SHA-256 checksums for 7,110 downloaded or locally imported files |
 | `catalog.jsonl` | One record per evaluation query file, Effi-SQL case, or main DSB template |
 | `summary.json` | Dataset counts, exact-text uniqueness count, and DuckDB extraction exclusions |
-| `<dataset>/upstream/` | Supporting upstream material; MusicBrainz SQL also remains here |
+| `<dataset>/upstream/` | Supporting upstream material and archived third-party MusicBrainz SQL |
 | `sqlstorm/v1.0/` | Selected SQLStorm query files with upstream schema paths preserved |
 | `<dataset>/queries/` | Direct query files or extracted SQL, where applicable |
 | `effi_sql/references/` | Optimized reference queries |
@@ -237,21 +250,21 @@ new selection.
 
 The following checks passed after collection:
 
-- SHA-256 verification of all **7,096 downloaded source files**.
+- SHA-256 verification of all **7,110 downloaded or locally imported source files**.
 - Expected counts for TPC-H, TPC-DS, SQLStorm, DSB, JOB, DuckDB, and Effi-SQL.
 - Exactly 300 Effi-SQL records with distinct upstream IDs and nonempty original
   and reference SQL.
 - Unique `(dataset, id)` catalog keys and nonempty cataloged files.
 - Exactly 1,250 SQLStorm files per schema.
 
-There are 6,054 query entries plus 37 DSB templates. The query files have 5,920
-distinct byte-level SHA-256 values, so 134 occurrences repeat an exact query-file
+There are 6,047 query entries plus 37 DSB templates. The query files have 5,910
+distinct byte-level SHA-256 values, so 137 occurrences repeat an exact query-file
 byte sequence elsewhere in the catalog. This is not a semantic-equivalence or
 normalized-SQL duplicate count. Keep this overlap in mind when creating training
 and evaluation splits.
 
-No collected query has been executed or independently checked for result
-correctness, optimizer equivalence, performance, or compatibility with the target
-database. Every catalog entry is marked `validation: not_executed`. Upstream
+Apart from the MusicBrainz Q1 smoke check described above, collected queries have
+not been executed or independently checked for result correctness, optimizer
+equivalence, performance, or compatibility with the target database. Every catalog entry is marked `validation: not_executed`. Upstream
 Effi-SQL timing and reference claims are retained as source metadata, not as
 measurements reproduced by this project.

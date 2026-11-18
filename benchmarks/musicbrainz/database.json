@@ -1,0 +1,25 @@
+{
+  "source": "~/Dropbox/15445/placeholder/musicbrainz-cmudb2026.db",
+  "source_type": "user_local_copy",
+  "bytes": 865153024,
+  "sha256": "9a758eb819d39fe7607e3d991cf6376005a1f94e211e3f8724d059fe30b40d47",
+  "tables": [
+    "area",
+    "artist",
+    "artist_alias",
+    "artist_credit",
+    "artist_credit_name",
+    "artist_type",
+    "gender",
+    "language",
+    "medium",
+    "medium_format",
+    "release",
+    "release_info",
+    "release_status",
+    "work",
+    "work_type"
+  ],
+  "integrity_check": "PRAGMA quick_check: ok",
+  "path": "musicbrainz/data/musicbrainz-cmudb2026.db"
+}

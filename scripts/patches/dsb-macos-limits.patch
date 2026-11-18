@@ -1,0 +1,47 @@
+--- a/code/tools/config.h
++++ b/code/tools/config.h
+@@ -40,7 +40,7 @@
+ #ifdef NCR
+ #define STDLIB_HAS_GETOPT
+ #define USE_STRING_H
+-#define USE_VALUES_H
++#define USE_LIMITS_H
+ #ifdef SQLSERVER
+ #define WIN32
+ #else
+@@ -85,7 +85,7 @@
+ #define HUGE_FORMAT	"%lld"
+ #define HUGE_COUNT	1
+ #define USE_STRING_H
+-#define USE_VALUES_H
++#define USE_LIMITS_H
+ #define USE_STDLIB_H
+ #define FLEX
+ #endif /* HPUX */
+@@ -104,7 +104,7 @@
+ #define HUGE_FORMAT	"%lld"
+ #define HUGE_COUNT	1
+ #define USE_STRING_H
+-#define USE_VALUES_H
++#define USE_LIMITS_H
+ #define USE_STDLIB_H
+ #define FLEX
+ #endif /* LINUX */
+@@ -115,7 +115,7 @@
+ #define HUGE_FORMAT	"%lld"
+ #define HUGE_COUNT	1
+ #define USE_STRING_H
+-#define USE_VALUES_H
++#define USE_LIMITS_H
+ #define USE_STDLIB_H
+ #endif /* SOLARIS */
+ 
+@@ -125,7 +125,7 @@
+ #define HUGE_FORMAT	"%lld"
+ #define HUGE_COUNT	1
+ #define USE_STRING_H
+-#define USE_VALUES_H
++#define USE_LIMITS_H
+ #define USE_STDLIB_H
+ #endif /* SOLARIS */
+ 

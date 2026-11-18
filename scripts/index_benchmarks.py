@@ -29,6 +29,7 @@ def record(item, identifier, path=None, **extra):
     assert data.strip(), path
     return dict(dataset=item['dataset'], id=identifier, kind='query', path=path,
                 sha256=sha(data), source_url=item['url'], source_path=item['path'],
+                data_directory=item['dataset'] + '/data',
                 validation='not_executed', **extra)
 
 
@@ -87,10 +88,12 @@ def main():
             entry['kind'] = 'template'
             entry['requires_parameter_generation'] = True
             records.append(entry)
-        elif name == 'musicbrainz' and kind == 'candidate':
-            tag = Path(path).parts[2]
-            records.append(record(item, tag + '/' + Path(path).stem, schema='musicbrainz_' + tag,
-                                  dialect='sqlite_or_duckdb', authority='third_party_solution'))
+        elif name == 'musicbrainz' and kind == 'user_query':
+            dialect = 'duckdb' if '.duckdb.' in path else 'sqlite'
+            records.append(record(item, 'spring2026/' + Path(path).stem,
+                                  schema='musicbrainz_spring2026', dialect=dialect,
+                                  authority='user_submission',
+                                  data_path='musicbrainz/data/musicbrainz-cmudb2026.db'))
         elif kind == 'pairs':
             pairs = [json.loads(line) for line in (BASE / path).read_text().splitlines() if line.strip()]
             assert len(pairs) == 300, len(pairs)
