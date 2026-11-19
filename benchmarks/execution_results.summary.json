@@ -1,0 +1,44 @@
+{
+  "queries": 6384,
+  "status": {
+    "ok": 5486,
+    "error": 545,
+    "timeout": 353
+  },
+  "by_dataset": {
+    "dsb": {
+      "ok": 34,
+      "error": 3
+    },
+    "duckdb": {
+      "ok": 388,
+      "timeout": 15,
+      "error": 97
+    },
+    "effi_sql": {
+      "error": 47,
+      "ok": 551,
+      "timeout": 2
+    },
+    "job": {
+      "ok": 109,
+      "error": 4
+    },
+    "musicbrainz": {
+      "ok": 13
+    },
+    "sqlstorm": {
+      "ok": 4270,
+      "timeout": 336,
+      "error": 394
+    },
+    "tpcds": {
+      "ok": 99
+    },
+    "tpch": {
+      "ok": 22
+    }
+  },
+  "csv": "benchmarks/execution_results.csv",
+  "csv_sha256": "70aa952173414a75969b822a036116217be815a4f6c7bb1f802129ab0a74f87b"
+}

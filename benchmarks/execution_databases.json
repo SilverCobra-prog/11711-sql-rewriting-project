@@ -1,0 +1,346 @@
+{
+  "native_databases": [
+    {
+      "receipt_path": "tpch/data/tpch-sf0.01.json",
+      "generator": "tpch",
+      "duckdb_version": "v1.4.3 (Andium) d1dc88f950",
+      "scale_factor": 0.01,
+      "command": "SET memory_limit='2GB'; SET threads=4; INSTALL tpch; LOAD tpch; CALL dbgen(sf=0.01); CHECKPOINT;",
+      "tables": [
+        {
+          "table_name": "customer",
+          "estimated_size": 1500
+        },
+        {
+          "table_name": "lineitem",
+          "estimated_size": 60175
+        },
+        {
+          "table_name": "nation",
+          "estimated_size": 25
+        },
+        {
+          "table_name": "orders",
+          "estimated_size": 15000
+        },
+        {
+          "table_name": "part",
+          "estimated_size": 2000
+        },
+        {
+          "table_name": "partsupp",
+          "estimated_size": 8000
+        },
+        {
+          "table_name": "region",
+          "estimated_size": 5
+        },
+        {
+          "table_name": "supplier",
+          "estimated_size": 100
+        }
+      ],
+      "sha256": "864f1b5bce91f9298af45d3838d07cd3eaf948fce2835745e985007793a279f6"
+    },
+    {
+      "receipt_path": "tpcds/data/tpcds-sf0.01.json",
+      "generator": "tpcds",
+      "duckdb_version": "v1.4.3 (Andium) d1dc88f950",
+      "scale_factor": 0.01,
+      "command": "SET memory_limit='2GB'; SET threads=4; INSTALL tpcds; LOAD tpcds; CALL dsdgen(sf=0.01); CHECKPOINT;",
+      "tables": [
+        {
+          "table_name": "call_center",
+          "estimated_size": 1
+        },
+        {
+          "table_name": "catalog_page",
+          "estimated_size": 11718
+        },
+        {
+          "table_name": "catalog_returns",
+          "estimated_size": 1358
+        },
+        {
+          "table_name": "catalog_sales",
+          "estimated_size": 14313
+        },
+        {
+          "table_name": "customer",
+          "estimated_size": 1000
+        },
+        {
+          "table_name": "customer_address",
+          "estimated_size": 500
+        },
+        {
+          "table_name": "customer_demographics",
+          "estimated_size": 19208
+        },
+        {
+          "table_name": "date_dim",
+          "estimated_size": 73049
+        },
+        {
+          "table_name": "household_demographics",
+          "estimated_size": 7200
+        },
+        {
+          "table_name": "income_band",
+          "estimated_size": 20
+        },
+        {
+          "table_name": "inventory",
+          "estimated_size": 23490
+        },
+        {
+          "table_name": "item",
+          "estimated_size": 180
+        },
+        {
+          "table_name": "promotion",
+          "estimated_size": 3
+        },
+        {
+          "table_name": "reason",
+          "estimated_size": 1
+        },
+        {
+          "table_name": "ship_mode",
+          "estimated_size": 20
+        },
+        {
+          "table_name": "store",
+          "estimated_size": 1
+        },
+        {
+          "table_name": "store_returns",
+          "estimated_size": 2810
+        },
+        {
+          "table_name": "store_sales",
+          "estimated_size": 28810
+        },
+        {
+          "table_name": "time_dim",
+          "estimated_size": 86400
+        },
+        {
+          "table_name": "warehouse",
+          "estimated_size": 1
+        },
+        {
+          "table_name": "web_page",
+          "estimated_size": 1
+        },
+        {
+          "table_name": "web_returns",
+          "estimated_size": 679
+        },
+        {
+          "table_name": "web_sales",
+          "estimated_size": 7212
+        },
+        {
+          "table_name": "web_site",
+          "estimated_size": 1
+        }
+      ],
+      "sha256": "cd4bfc0d4c52f5f3543619eea5fae5ae6e0e56ffa383011bf321e8712df9ded1"
+    },
+    {
+      "receipt_path": "job/data/job.load.json",
+      "duckdb_version": "1.4.3",
+      "dataset": "job",
+      "tables": {
+        "aka_name": 901343,
+        "aka_title": 361472,
+        "cast_info": 36244344,
+        "char_name": 3140339,
+        "comp_cast_type": 4,
+        "company_name": 234997,
+        "company_type": 4,
+        "complete_cast": 135086,
+        "info_type": 113,
+        "keyword": 134170,
+        "kind_type": 7,
+        "link_type": 18,
+        "movie_companies": 2609129,
+        "movie_info": 14835720,
+        "movie_info_idx": 1380035,
+        "movie_keyword": 4523930,
+        "movie_link": 29997,
+        "name": 4167491,
+        "person_info": 2963664,
+        "role_type": 12,
+        "title": 2528312
+      },
+      "notes": [
+        "Source column types, primary keys and NOT NULL declarations retained; foreign keys omitted. No additional secondary indexes created."
+      ],
+      "sha256": "64495a81517f810cb51836030610509a4731de538f2abf8b5bf0024d9ff9dec3",
+      "path": "job/data/job.duckdb"
+    },
+    {
+      "receipt_path": "dsb/data/dsb-sf1.load.json",
+      "duckdb_version": "1.4.3",
+      "dataset": "dsb",
+      "tables": {
+        "call_center": 6,
+        "catalog_page": 11718,
+        "catalog_returns": 215301,
+        "catalog_sales": 1438815,
+        "customer": 100000,
+        "customer_address": 50000,
+        "customer_demographics": 1920800,
+        "date_dim": 73049,
+        "household_demographics": 7200,
+        "income_band": 20,
+        "inventory": 11745000,
+        "item": 18000,
+        "promotion": 300,
+        "reason": 35,
+        "ship_mode": 20,
+        "store": 12,
+        "store_returns": 720039,
+        "store_sales": 2880404,
+        "time_dim": 86400,
+        "warehouse": 5,
+        "web_page": 60,
+        "web_returns": 144042,
+        "web_sales": 719384,
+        "web_site": 30
+      },
+      "notes": [
+        "Source column types, primary keys and NOT NULL declarations retained; foreign keys omitted. No additional secondary indexes created."
+      ],
+      "sha256": "2c6001c737c71652c6529465e7f14075196ad980e859e52148a543d9cd0cf1be",
+      "path": "dsb/data/dsb-sf1.duckdb"
+    },
+    {
+      "receipt_path": "sqlstorm/data/stackoverflow/stackoverflow-dba.load.json",
+      "duckdb_version": "1.4.3",
+      "dataset": "stackoverflow",
+      "tables": {
+        "Badges": 439352,
+        "CloseReasonTypes": 12,
+        "Comments": 351440,
+        "LinkTypes": 2,
+        "PostHistory": 847593,
+        "PostHistoryTypes": 34,
+        "PostLinks": 20146,
+        "PostTypes": 8,
+        "Posts": 246673,
+        "Tags": 1232,
+        "Users": 267193,
+        "VoteTypes": 15,
+        "Votes": 926084
+      },
+      "notes": [
+        "Source column types, primary keys and NOT NULL declarations retained; foreign keys omitted. No additional secondary indexes created."
+      ],
+      "sha256": "7ae0ff6a2d20eab18f7c96946088251e45b936e6723400e663a6e08bfe1af979",
+      "path": "sqlstorm/data/stackoverflow/stackoverflow-dba.duckdb"
+    },
+    {
+      "receipt_path": "musicbrainz/data/musicbrainz-spring2026.load.json",
+      "duckdb_version": "1.4.3",
+      "dataset": "musicbrainz_spring2026",
+      "tables": {
+        "area": 118242,
+        "artist": 1682989,
+        "artist_alias": 268051,
+        "artist_credit": 1866297,
+        "artist_credit_name": 3245936,
+        "artist_type": 6,
+        "gender": 4,
+        "language": 7843,
+        "medium": 2913095,
+        "medium_format": 82,
+        "release": 2591062,
+        "release_info": 3716384,
+        "release_status": 4,
+        "work": 1351012,
+        "work_type": 29
+      },
+      "notes": [
+        "Native DuckDB tables copied through the SQLite extension; SQLite indexes are not copied."
+      ],
+      "sha256": "acc28aa7096c1f7d66bb890c93b6bae22bdc664e46c13c96dda6637c56c8b171",
+      "path": "musicbrainz/data/musicbrainz-spring2026.duckdb"
+    },
+    {
+      "receipt_path": "effi_sql/data/solar_panel-base.load.json",
+      "duckdb_version": "1.4.3",
+      "dataset": "solar_panel",
+      "tables": {
+        "alert": 998,
+        "electrical_performance": 998,
+        "environmental_conditions": 998,
+        "inspection": 4,
+        "mechanical_condition": 998,
+        "operational_metrics": 998,
+        "panel_models": 596,
+        "plant_panel_model": 1000,
+        "plant_record": 998,
+        "plants": 939
+      },
+      "notes": [
+        "Public BIRD base data, not Effi-SQL scaled data. Imported CREATE TABLE and INSERT statements only; PostgreSQL ownership, sequences, defaults, indexes and constraints from ALTER statements are not copied. PostgreSQL jsonb column declarations map to DuckDB JSON."
+      ],
+      "sha256": "cbcc9f05ecdcd0311cb401e9922cd864ca0209bc10a4db9b151bceee1bd515af",
+      "path": "effi_sql/data/solar_panel-base.duckdb"
+    },
+    {
+      "receipt_path": "effi_sql/data/robot_fault_prediction-base.load.json",
+      "duckdb_version": "1.4.3",
+      "dataset": "robot_fault_prediction",
+      "tables": {
+        "actuation_data": 1000,
+        "joint_condition": 1000,
+        "joint_performance": 1000,
+        "maintenance_and_fault": 513,
+        "mechanical_status": 728,
+        "operation": 1000,
+        "performance_and_safety": 479,
+        "robot_details": 951,
+        "robot_record": 951,
+        "system_controller": 1000
+      },
+      "notes": [
+        "Public BIRD base data, not Effi-SQL scaled data. Imported CREATE TABLE and INSERT statements only; PostgreSQL ownership, sequences, defaults, indexes and constraints from ALTER statements are not copied. PostgreSQL jsonb column declarations map to DuckDB JSON."
+      ],
+      "sha256": "7c888aa0642b361634e512ca1c7d9f245fafc806b977b61d178cb780e09a9826",
+      "path": "effi_sql/data/robot_fault_prediction-base.duckdb"
+    },
+    {
+      "receipt_path": "effi_sql/data/polar_equipment-base.load.json",
+      "duckdb_version": "1.4.3",
+      "dataset": "polar_equipment",
+      "tables": {
+        "CabinEnvironment": 346,
+        "ChassisAndVehicle": 1000,
+        "Communication": 850,
+        "EngineAndFluids": 467,
+        "Equipment": 1000,
+        "EquipmentType": 6,
+        "LightingAndSafety": 693,
+        "Location": 20,
+        "OperationMaintenance": 859,
+        "PowerBattery": 899,
+        "Scientific": 768,
+        "StationEquipmentType": 120,
+        "ThermalSolarWindAndGrid": 1000,
+        "Transmission": 976,
+        "WaterAndWaste": 1000,
+        "WeatherAndStructure": 1000
+      },
+      "notes": [
+        "Public BIRD base data, not Effi-SQL scaled data. Imported CREATE TABLE and INSERT statements only; PostgreSQL ownership, sequences, defaults, indexes and constraints from ALTER statements are not copied. PostgreSQL jsonb column declarations map to DuckDB JSON."
+      ],
+      "sha256": "b1b2d1c4ea9c07d73fcd1e961bdf885ebe51b152cdbb8afbe48c5697c7be20ed",
+      "path": "effi_sql/data/polar_equipment-base.duckdb"
+    }
+  ],
+  "note": "Prepared DuckDB databases used by the complete execution sweep. Per-workload fixture cases use private in-memory setups as recorded in the CSV."
+}

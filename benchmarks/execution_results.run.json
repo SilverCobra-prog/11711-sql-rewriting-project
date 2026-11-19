@@ -1,0 +1,20 @@
+{
+  "duckdb_version": "1.4.3",
+  "python_version": "3.13.9",
+  "platform": "macOS-14.4-arm64-arm-64bit-Mach-O",
+  "catalog_sha256": "bb248e8b5069564769a4d5a380413bb2e89343f3ad20616ad964333d35eb4a25",
+  "runner_sha256": "e243db81af72dd524bb73bb4a274f409d3772211e8a05f61b5aa79a768e0868b",
+  "settings": {
+    "threads": 1,
+    "memory": "1GB",
+    "timeout": 5.0,
+    "setup_timeout": 5.0
+  },
+  "queries": 6384,
+  "workers": 4,
+  "warmup": 0,
+  "repeats": 1,
+  "note": "Concurrent execution-coverage sweep; runtimes are not warmed or isolated benchmark measurements.",
+  "started_utc": "2026-11-18T22:54:43.991414+00:00",
+  "finished_utc": "2026-11-19T00:42:21.623781+00:00"
+}

@@ -13,3 +13,8 @@ by Git; the download scripts and checksum manifests are tracked.
 
 MusicBrainz uses your [Spring 2026 homework queries](benchmarks/musicbrainz/queries/spring2026/)
 and the matching database copied from your Dropbox homework folder.
+
+See [running and benchmarking in DuckDB](benchmarks/BENCHMARKING.md) for native
+database preparation, per-dataset commands, and the complete indexed execution
+sweep. Its [execution CSV](benchmarks/execution_results.csv) includes original
+queries and separately labeled Effi-SQL references, with runtimes and failures.
