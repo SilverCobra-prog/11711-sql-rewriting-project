@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -14,7 +15,8 @@ ARTIFACTS=[f'benchmarks/{name}' for name in (
     'ministral_14b_blind_pass1.csv','ministral_14b_blind_pass1.summary.json',
     'ministral_14b_retry1.csv','ministral_14b_retry1.summary.json','ministral_14b_retry1.status.json',
     'ministral_14b_combined.csv','ministral_14b_combined.summary.json',
-    'ministral_14b_equivalence.csv','ministral_14b_equivalence.summary.json')]
+    'ministral_14b_equivalence.csv','ministral_14b_equivalence.summary.json',
+    'ministral_14b_timing_comparison.csv','ministral_14b_timing_comparison.summary.json')]
 
 
 def git(*arguments):
@@ -56,6 +58,7 @@ def main():
             status('waiting_for_equivalence_completion');time.sleep(30)
         try:
             validate()
+            subprocess.run([sys.executable,str(ROOT/'scripts/summarize_rewrite_timings.py')],cwd=ROOT,check=True)
             if git('branch','--show-current')!='main':raise ValueError('Current branch changed; final push needs review')
             remote=git('remote','get-url','origin')
             if remote.removesuffix('.git')!='https://github.com/SilverCobra-prog/11711-sql-rewriting-project':

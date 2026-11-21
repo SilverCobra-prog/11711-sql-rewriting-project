@@ -15,12 +15,16 @@ repair, another model call, removal, or replacement of benchmark timings.
 | `ministral_14b_combined.csv` | All 6,369 indices, with retry provenance and live output-comparison columns |
 | `ministral_14b_equivalence.csv` | Compact per-index equivalence status and reason |
 | `ministral_14b_equivalence.summary.json` | Checked count, outcome counts, status and update time |
+| `ministral_14b_timing_comparison.csv` | Baseline/rewrite execution differences and correctness qualification |
 | `results/ministral-14b-equivalence/equivalence.jsonl` | Append-only local comparison checkpoint |
 
 `COLLECTION.md` documents collection and provenance; `DATA.md` documents local
 datasets; `BENCHMARKING.md` documents execution and resource measurement;
 `BLIND_REWRITE_PASS.md` documents model selection, prompts, concurrency and retries.
 Raw local artifacts remain Git-ignored. No authentication tokens are committed.
+Timing-change formulas and the separately requested Qwen3.8-27B model selection
+are documented in [QWEN_27B_PASS.md](QWEN_27B_PASS.md). The new Qwen run has not
+started; existing Ministral output checks continue independently.
 
 ## Four times the original execution time
 

@@ -1,0 +1,29 @@
+{
+  "queries": 6369,
+  "equivalence_statuses": {
+    "different": 270,
+    "equivalent": 662,
+    "not_verified": 5437
+  },
+  "correctness_qualified_queries": 662,
+  "faster_equivalent": 347,
+  "slower_equivalent": 315,
+  "equal_time_equivalent": 0,
+  "baseline_total_ms": 95697.66092086502,
+  "rewritten_total_ms": 96341.64921572665,
+  "time_saved_total_ms": -643.9882948616287,
+  "total_time_reduction_percent": -0.6729404759371914,
+  "ratio_of_total_times": 0.9933155774257132,
+  "median_speedup": 1.0052517885746441,
+  "geometric_mean_speedup": 0.9991349406745009,
+  "updated_utc": "2026-11-21T18:12:38.537911+00:00",
+  "source_csv": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/ministral_14b_combined.csv",
+  "source_sha256": "d1cd16b950bd884e34efa274ae14a5f4f82687d7abc5d04c156e51acad5c4a0e",
+  "csv_sha256": "2bf9e7d937c2b8da9c90ceb5ec02527c28724fc10c7561eb41da86cd77f757fd",
+  "formulas": {
+    "time_saved_ms": "baseline_ms - rewrite_ms",
+    "time_reduction_percent": "100 * (baseline_ms - rewrite_ms) / baseline_ms",
+    "speedup_baseline_over_rewrite": "baseline_ms / rewrite_ms"
+  },
+  "scope": "Observed single-sample timings. Aggregates include only successful executions with equivalent outputs on loaded test data. Unverified checks may still be pending; not a repeated paired performance trial."
+}
