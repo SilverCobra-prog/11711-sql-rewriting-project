@@ -110,7 +110,7 @@ def extract_candidate(response,con,input_sql=None):
     return sql
 
 
-def generate(directory,model_id,region,profile,limit):
+def generate(directory,model_id,region,profile,limit,on_response=None,request_keys=None):
     import boto3
     from botocore.config import Config
     from botocore.exceptions import ClientError
@@ -140,12 +140,17 @@ def generate(directory,model_id,region,profile,limit):
         retries={'total_max_attempts':5,'mode':'adaptive'},connect_timeout=10,read_timeout=900))
     request_rows=read_jsonl(directory/'requests.jsonl')
     responses=directory/'responses';responses.mkdir(exist_ok=True)
-    seen={p.stem for p in responses.glob('*.json')};pending=[r for r in request_rows if r['request_key'] not in seen]
+    seen={p.stem for p in responses.glob('*.json')}
+    selected=[r for r in request_rows if request_keys is None or r['request_key'] in request_keys]
+    pending=[r for r in selected if on_response is not None or r['request_key'] not in seen]
     if limit is not None:pending=pending[:limit]
     con=duckdb.connect()
     try:
         for row in pending:
             key=row['request_key'];start=time.perf_counter()
+            if key in seen:
+                on_response(row,json.loads((responses/f'{key}.json').read_text()))
+                continue
             # Transient API retries are SDK transport retries, not model repair.
             # Authentication, authorization and validation failures propagate.
             try:response=client.converse(modelId=model_id,**row['request'])
@@ -159,6 +164,7 @@ def generate(directory,model_id,region,profile,limit):
                      'input_sha256':row['input_sha256'],'error':message,'error_response':error.response})
                 seen.add(key)
                 print(f'{len(seen)}/{len(request_rows)} context_rejected',flush=True)
+                if on_response is not None:on_response(row,json.loads((responses/f'{key}.json').read_text()))
                 continue
             except ClientError as error:
                 save(directory/'generation_error.json',{'request_key':key,'model_id':model_id,'region':region,
@@ -179,6 +185,7 @@ def generate(directory,model_id,region,profile,limit):
             save(directory/'generation_progress.json',{'requests_finished':len(seen),'requests_total':len(request_rows),
                  'latest_status':record['status'],'updated_utc':datetime.now(timezone.utc).isoformat()})
             print(f'{len(seen)}/{len(request_rows)} {record["status"]}',flush=True)
+            if on_response is not None:on_response(row,record)
     finally:con.close()
     export_candidates(directory)
 

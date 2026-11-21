@@ -1,0 +1,16 @@
+{
+  "status": "running",
+  "queries": 6369,
+  "stored_queries": 20,
+  "benchmarked": 20,
+  "terminal": 20,
+  "outcomes": {
+    "ok": 10,
+    "error": 10
+  },
+  "pending": 6349,
+  "running": null,
+  "updated_utc": "2026-11-21T03:44:54.550626+00:00",
+  "equivalence_status": "not_checked",
+  "error": null
+}

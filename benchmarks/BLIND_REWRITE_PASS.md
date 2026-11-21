@@ -12,9 +12,13 @@ requests**. At the first smoke test, Bedrock rejected `Converse` with
 plane reported model access as authorized, with agreement, entitlement and region
 available; that did not establish that inference was enabled for the account.
 
-**No model responses, rewrites, or rewrite benchmark timings have been produced.**
-The machine-readable [status receipt](ministral_14b_blind_pass1.status.json) records
-the observed blocker without AWS credentials or account identifiers. Do not read
+Inference subsequently succeeded on November 21, 2026 UTC, and the streaming
+rewrite/benchmark pass started. Each candidate is saved before execution; results
+are persisted before requesting another candidate. The live
+[comparison CSV](ministral_14b_blind_pass1.csv) contains attempted entries, and
+the [summary](ministral_14b_blind_pass1.summary.json) records completed counts
+and its update time. The [status receipt](ministral_14b_blind_pass1.status.json)
+preserves the initial access failure and records its resolution. Do not read
 the completed original-query baseline as rewrite results.
 
 ## Model selection
@@ -119,14 +123,25 @@ No correctness or execution feedback returns to the model, including after a
 candidate fails. Exact response files are reused on resume; generation settings
 and prepared-input hashes are checked before reusing them.
 
-## Benchmarking the frozen rewrites
+## Benchmarking immediately after each rewrite
 
-Generation completes before the full benchmark starts. Each valid candidate is
-run locally against the same database and fixture setup as its indexed baseline,
+`stream_blind_rewrites.py` requests exactly one candidate for a distinct input,
+saves its raw response and per-index SQL file, then runs it locally before
+requesting the next candidate. Exact duplicate inputs share the candidate but
+each index is benchmarked separately. Each valid candidate runs against the
+same database and fixture setup as its indexed baseline,
 using pinned **DuckDB 1.4.3** and the existing read-only/external-access controls.
 The rewrite's path is outside the compatibility map, so there is no automatic
 post-generation SQL fix. Failed generations are reported as generation errors,
 without a fabricated query runtime.
+
+The rewritten SQL is stored verbatim at
+`benchmarks/results/ministral-14b-blind-pass1/sql/<query_index padded to six digits>.sql`.
+The comparison CSV also contains the full `input_sql`, `rewritten_sql`, and
+`rewritten_sql_path`. It is appended and flushed after each initial attempt;
+retry results replace the corresponding deferred row. An append-only attempt
+journal preserves both attempts and rebuilds the CSV on resume. Prepared inputs,
+response checksums, runner code, baseline, and budgets must match on resume.
 
 The execution policy is one worker, automatic engine threads, practically
 unbounded memory/spill, one execution without warmup. Untouched candidates get a
@@ -166,38 +181,37 @@ Prepare a fresh directory once:
 uv run scripts/blind_rewrite_pass.py prepare
 ```
 
-After AWS account verification clears, generate a smoke test with the selected
-model, then continue the same command without `--limit`:
+Run or resume the streaming pass with the selected model:
 
 ```sh
-uv run scripts/blind_rewrite_pass.py generate \
-  --model-id mistral.ministral-3-14b-instruct --region us-east-1 --limit 3
-
-uv run scripts/blind_rewrite_pass.py generate \
+uv run scripts/stream_blind_rewrites.py \
   --model-id mistral.ministral-3-14b-instruct --region us-east-1
 ```
 
-Then benchmark all frozen responses:
+For a smoke test, select a separate benchmark directory and CSV:
 
 ```sh
-uv run scripts/benchmark_blind_rewrites.py
+uv run scripts/stream_blind_rewrites.py --limit 3 \
+  --work-dir benchmarks/results/ministral-14b-blind-pass1-smoke \
+  --output benchmarks/ministral_14b_blind_smoke.csv
 ```
 
-For a benchmark smoke test, use `--limit 3 --work-dir` with a new directory and
-`--output` with a separate CSV path. `--resume` continues an interrupted benchmark
-with matching inputs/configuration. Each command runs from the repository root.
+Repeat the same streaming command to resume. It reuses existing responses and
+skips completed executions; a timeout retries only after all first attempts.
+No failed query is sent back for a second rewrite. Each command runs from the
+repository root. The older `benchmark_blind_rewrites.py` remains available for
+benchmarking a complete, already-generated response set separately.
 
 Local artifacts:
 
 - `benchmarks/results/ministral-14b-blind-pass1/`: prepared requests, internal
   input/task mapping, raw responses, per-index SQL files and generation journal.
-- `benchmarks/results/ministral-14b-blind-pass1-benchmark/`: attempt journal,
+- `benchmarks/results/ministral-14b-blind-pass1-stream/`: attempt journal,
   full profiling/resource sidecars and live progress.
-- `benchmarks/ministral_14b_blind_pass1.csv`: comparison export, once actual
-  generations and benchmarks exist; it has not been produced while inference
-  is blocked.
+- `benchmarks/ministral_14b_blind_pass1.csv`: live comparison export, including
+  full rewritten SQL and per-query resource metrics.
 - [ministral_14b_blind_pass1.status.json](ministral_14b_blind_pass1.status.json):
-  public receipt of the current blocked state.
+  public receipt of model selection, the initial blocker and its resolution.
 
 Large local artifacts are Git-ignored. Source code, this methodology, the public
 status receipt, completed original-query baseline CSVs and compact summaries are

@@ -46,6 +46,37 @@ def comparison(input_row,generation,baseline,outcome):
     return record
 
 
+def run_attempt(directory,shared,task,stage,budget,heartbeat=None):
+    index=task['query_index'];context=mp.get_context('spawn')
+    attempt_root=directory/'attempts'/f'{index:06d}-{stage}-{uuid.uuid4().hex[:8]}'
+    scratch=attempt_root/'scratch';scratch.mkdir(parents=True)
+    (attempt_root/'databases').symlink_to(shared,target_is_directory=True)
+    settings=dict(threads=None,memory=UNLIMITED_MEMORY,spill='-1',profile=True,scratch=scratch,
+                  timeout=budget,setup_timeout=budget,case_timeout=budget)
+    channel=context.Queue();process=context.Process(target=child,args=(channel,task,settings))
+    start=time.monotonic();process.start();current={'query_index':index,'stage':stage,'pid':process.pid,'budget_seconds':budget}
+    save(directory/'running.json',current);received=None
+    while received is None:
+        try:received=channel.get_nowait()
+        except queue.Empty:pass
+        if received is not None:break
+        if time.monotonic()-start>=budget:
+            received={'status':'timeout','query_status':'unknown','phase':'worker','error':f'{stage} deadline exceeded'};break
+        if not process.is_alive():
+            try:received=channel.get(timeout=.25)
+            except queue.Empty:received={'status':'error','phase':'worker','error':f'Worker exit {process.exitcode}'}
+            break
+        if heartbeat is not None:heartbeat(current)
+        time.sleep(.02)
+    if received.get('phase')!='worker':process.join(1)
+    stop(process);channel.close()
+    artifact=attempt_root/'queries'/f'{index:06d}';artifact.mkdir(parents=True,exist_ok=True)
+    if received.get('phase')=='worker':received.update(recover_diagnostics(artifact))
+    received.update(case_wall_ms=(time.monotonic()-start)*1000,diagnostics_path=str(artifact))
+    shutil.rmtree(scratch,ignore_errors=True)
+    return received,artifact
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rewrite-run',type=Path,default=BASE/'results/ministral-14b-blind-pass1')
@@ -118,40 +149,15 @@ def main():
                  'csv_sha256':checksum(args.output),'equivalence_status':'not_checked'}
         save(args.output.with_suffix('.summary.json'),summary);save(directory/'progress.json',summary)
         if finished:save(directory/'completion.json',summary)
-    context=mp.get_context('spawn');publish()
+    publish()
     with journal.open('a') as output:
         while item:=policy.pop():
             stage,index=item;budget=args.slice_seconds if stage=='first' else args.retry_seconds
-            attempt_root=directory/'attempts'/f'{index:06d}-{stage}-{uuid.uuid4().hex[:8]}'
-            scratch=attempt_root/'scratch';scratch.mkdir(parents=True)
-            (attempt_root/'databases').symlink_to(shared,target_is_directory=True)
-            settings=dict(threads=None,memory=UNLIMITED_MEMORY,spill='-1',profile=True,scratch=scratch,
-                          timeout=budget,setup_timeout=budget,case_timeout=budget)
-            channel=context.Queue();process=context.Process(target=child,args=(channel,tasks[index],settings))
-            start=time.monotonic();process.start();current={'query_index':index,'stage':stage,'pid':process.pid,'budget_seconds':budget}
-            save(directory/'running.json',current);received=None
-            while received is None:
-                try:received=channel.get_nowait()
-                except queue.Empty:pass
-                if received is not None:break
-                if time.monotonic()-start>=budget:
-                    received={'status':'timeout','query_status':'unknown','phase':'worker','error':f'{stage} deadline exceeded'};break
-                if not process.is_alive():
-                    try:received=channel.get(timeout=.25)
-                    except queue.Empty:received={'status':'error','phase':'worker','error':f'Worker exit {process.exitcode}'}
-                    break
-                if time.monotonic()-last_export>10:publish();last_export=time.monotonic()
-                time.sleep(.02)
-            if received.get('phase')!='worker':process.join(1)
-            stop(process);channel.close()
-            artifact=attempt_root/'queries'/f'{index:06d}';artifact.mkdir(parents=True,exist_ok=True)
-            if received.get('phase')=='worker':received.update(recover_diagnostics(artifact))
-            received.update(case_wall_ms=(time.monotonic()-start)*1000,diagnostics_path=str(artifact))
+            received,artifact=run_attempt(directory,shared,tasks[index],stage,budget)
             observed[index]=policy.finish(stage,index,received)
             attempt={'query_index':index,'stage':stage,'budget_seconds':budget,'result':received,
                      'queue_status':observed[index]['status'],'finished_utc':datetime.now(timezone.utc).isoformat()}
             output.write(json.dumps(attempt)+'\n');output.flush();save(artifact/'outcome.json',attempt)
-            shutil.rmtree(scratch,ignore_errors=True)
             print(f'{index}: {observed[index]["status"]}',flush=True);current=None
     publish(finished=True)
 

@@ -1,0 +1,2171 @@
+query_index,dataset,query_id,role,request_key,generation_status,generation_ms,model_id,rewritten_status,baseline_status,equivalence_status,optimization_verified,error,diagnostics_path,metrics_partial,input_sql,rewritten_sql,baseline_execution_ms,rewritten_execution_ms,baseline_case_wall_ms,rewritten_case_wall_ms,baseline_cpu_user_seconds,rewritten_cpu_user_seconds,baseline_cpu_system_seconds,rewritten_cpu_system_seconds,baseline_cpu_utilization_percent,rewritten_cpu_utilization_percent,baseline_peak_rss_bytes,rewritten_peak_rss_bytes,baseline_disk_read_bytes,rewritten_disk_read_bytes,baseline_disk_write_bytes,rewritten_disk_write_bytes,baseline_duckdb_peak_buffer_memory_bytes,rewritten_duckdb_peak_buffer_memory_bytes,baseline_duckdb_peak_temp_dir_bytes,rewritten_duckdb_peak_temp_dir_bytes,baseline_runtime_ms,rewritten_runtime_ms,baseline_setup_ms,rewritten_setup_ms,baseline_cpu_utilization_machine_percent,rewritten_cpu_utilization_machine_percent,baseline_duckdb_cpu_time_seconds,rewritten_duckdb_cpu_time_seconds,baseline_duckdb_latency_seconds,rewritten_duckdb_latency_seconds,baseline_duckdb_bytes_read,rewritten_duckdb_bytes_read,baseline_duckdb_bytes_written,rewritten_duckdb_bytes_written,execution_ratio_baseline_over_rewrite,rewritten_sql_path
+1,dsb,agg_queries/query013.tpl,original,95a6a8d2ec4a907c8a082c4e6b7925be681cdfa16a3700dd82f8b28de7b5060b,generated,9591.774750006152,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000001-first-23990c38/queries/000001,False,"
+select avg(ss_quantity)
+,avg(ss_ext_sales_price)
+,avg(ss_ext_wholesale_cost)
+,sum(ss_ext_wholesale_cost)
+from store_sales
+   ,store
+   ,customer_demographics
+   ,household_demographics
+   ,customer_address
+   ,date_dim
+where s_store_sk = ss_store_sk
+and  ss_sold_date_sk = d_date_sk and d_year = 2001
+and((ss_hdemo_sk=hd_demo_sk
+and cd_demo_sk = ss_cdemo_sk
+and cd_marital_status = 'S'
+and cd_education_status = 'Primary'
+and ss_sales_price between 100.00 and 150.00
+and hd_dep_count = 3
+   )or
+   (ss_hdemo_sk=hd_demo_sk
+and cd_demo_sk = ss_cdemo_sk
+and cd_marital_status = 'W'
+and cd_education_status = 'Primary'
+and ss_sales_price between 50.00 and 100.00
+and hd_dep_count = 1
+   ) or
+   (ss_hdemo_sk=hd_demo_sk
+and cd_demo_sk = ss_cdemo_sk
+and cd_marital_status = 'M'
+and cd_education_status = 'Advanced Degree'
+and ss_sales_price between 150.00 and 200.00
+and hd_dep_count = 1
+   ))
+and((ss_addr_sk = ca_address_sk
+and ca_country = 'United States'
+and ca_state in ('KY', 'MI', 'TX')
+and ss_net_profit between 100 and 200
+   ) or
+   (ss_addr_sk = ca_address_sk
+and ca_country = 'United States'
+and ca_state in ('MS', 'OH', 'TX')
+and ss_net_profit between 150 and 300
+   ) or
+   (ss_addr_sk = ca_address_sk
+and ca_country = 'United States'
+and ca_state in ('IA', 'IN', 'WI')
+and ss_net_profit between 50 and 250
+   ))
+;
+
+
+","WITH
+-- Filtered customer demographics
+filtered_cd AS (
+    SELECT *
+    FROM customer_demographics
+    WHERE cd_marital_status IN ('S', 'W', 'M')
+    AND cd_education_status IN ('Primary', 'Advanced Degree')
+),
+
+-- Filtered household demographics
+filtered_hd AS (
+    SELECT *
+    FROM household_demographics
+    WHERE hd_dep_count IN (1, 3)
+),
+
+-- Filtered customer address
+filtered_ca AS (
+    SELECT *
+    FROM customer_address
+    WHERE ca_country = 'United States'
+    AND ca_state IN ('KY', 'MI', 'TX', 'MS', 'OH', 'IA', 'IN', 'WI')
+),
+
+-- Filtered date dimension
+filtered_d AS (
+    SELECT *
+    FROM date_dim
+    WHERE d_year = 2001
+),
+
+-- Combined price and profit conditions
+price_profit_conditions AS (
+    SELECT
+        ss_store_sk,
+        ss_sold_date_sk,
+        ss_cdemo_sk,
+        ss_hdemo_sk,
+        ss_addr_sk,
+        ss_quantity,
+        ss_ext_sales_price,
+        ss_ext_wholesale_cost,
+        ss_net_profit,
+        ss_sales_price,
+        CASE
+            WHEN cd_marital_status = 'S' AND cd_education_status = 'Primary' AND ss_sales_price BETWEEN 100.00 AND 150.00 AND hd_dep_count = 3 THEN 1
+            WHEN cd_marital_status = 'W' AND cd_education_status = 'Primary' AND ss_sales_price BETWEEN 50.00 AND 100.00 AND hd_dep_count = 1 THEN 1
+            WHEN cd_marital_status = 'M' AND cd_education_status = 'Advanced Degree' AND ss_sales_price BETWEEN 150.00 AND 200.00 AND hd_dep_count = 1 THEN 1
+            ELSE 0
+        END AS meets_customer_condition,
+        CASE
+            WHEN ca_state IN ('KY', 'MI', 'TX') AND ss_net_profit BETWEEN 100 AND 200 THEN 1
+            WHEN ca_state IN ('MS', 'OH', 'TX') AND ss_net_profit BETWEEN 150 AND 300 THEN 1
+            WHEN ca_state IN ('IA', 'IN', 'WI') AND ss_net_profit BETWEEN 50 AND 250 THEN 1
+            ELSE 0
+        END AS meets_address_condition
+    FROM store_sales
+    JOIN filtered_cd ON ss_cdemo_sk = cd_demo_sk
+    JOIN filtered_hd ON ss_hdemo_sk = hd_demo_sk
+    JOIN filtered_ca ON ss_addr_sk = ca_address_sk
+    JOIN filtered_d ON ss_sold_date_sk = d_date_sk
+)
+
+SELECT
+    AVG(ss_quantity) AS avg_ss_quantity,
+    AVG(ss_ext_sales_price) AS avg_ss_ext_sales_price,
+    AVG(ss_ext_wholesale_cost) AS avg_ss_ext_wholesale_cost,
+    SUM(ss_ext_wholesale_cost) AS sum_ss_ext_wholesale_cost
+FROM price_profit_conditions
+WHERE meets_customer_condition = 1 AND meets_address_condition = 1;",13.71504200506024,18.15887501288671,190.91195899818558,471.56983299646527,0.05345,0.06270200000000001,0.0046720000000000025,0.005328000000000013,423.78287998356524,374.63774573987394,399802368,395214848,3489792,3244032,45056,65536,335372288,379871232,0,0,17.893958996864967,23.381208011414856,0,0,38.5257163621423,34.05797688544308,0.040478261999999994,0.057715112,0.012905959,0.016881666,0,0,0,0,0.7552803791714608,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000001.sql
+2,dsb,agg_queries/query018.tpl,original,4e0f1f615f49efba3823c27513384a75a0e15d93d2166ae268aade8e8f4f2b0e,generated,2836.9639170123264,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000002-first-02233878/queries/000002,False,"
+select  i_item_id,
+        ca_country,
+        ca_state,
+        ca_county,
+        avg( cast(cs_quantity as decimal(12,2))) agg1,
+        avg( cast(cs_list_price as decimal(12,2))) agg2,
+        avg( cast(cs_coupon_amt as decimal(12,2))) agg3,
+        avg( cast(cs_sales_price as decimal(12,2))) agg4,
+        avg( cast(cs_net_profit as decimal(12,2))) agg5,
+        avg( cast(c_birth_year as decimal(12,2))) agg6
+from catalog_sales, customer_demographics, customer, customer_address, date_dim, item
+where cs_sold_date_sk = d_date_sk and
+      cs_item_sk = i_item_sk and
+      cs_bill_cdemo_sk = cd_demo_sk and
+      cs_bill_customer_sk = c_customer_sk and
+      cd_gender = 'M' and
+      cd_education_status = 'Unknown' and
+      c_current_addr_sk = ca_address_sk and
+      d_year = 1999 and
+      c_birth_month = 3 and
+      ca_state in ('MS', 'OH', 'TX')
+      and cs_wholesale_cost BETWEEN 84 AND 89
+      AND i_category = 'Electronics'
+ group by rollup (i_item_id, ca_country, ca_state, ca_county)
+ order by ca_country,
+        ca_state,
+        ca_county,
+	i_item_id
+ limit 100;
+
+
+","WITH filtered_data AS (
+    SELECT
+        i_item_id,
+        ca_country,
+        ca_state,
+        ca_county,
+        cs_quantity,
+        cs_list_price,
+        cs_coupon_amt,
+        cs_sales_price,
+        cs_net_profit,
+        c_birth_year
+    FROM catalog_sales
+    JOIN date_dim ON cs_sold_date_sk = d_date_sk
+    JOIN item ON cs_item_sk = i_item_sk
+    JOIN customer_demographics ON cs_bill_cdemo_sk = cd_demo_sk
+    JOIN customer ON cs_bill_customer_sk = c_customer_sk
+    JOIN customer_address ON c_current_addr_sk = ca_address_sk
+    WHERE d_year = 1999
+      AND c_birth_month = 3
+      AND cd_gender = 'M'
+      AND cd_education_status = 'Unknown'
+      AND ca_state IN ('MS', 'OH', 'TX')
+      AND cs_wholesale_cost BETWEEN 84 AND 89
+      AND i_category = 'Electronics'
+)
+SELECT
+    i_item_id,
+    ca_country,
+    ca_state,
+    ca_county,
+    AVG(CAST(cs_quantity AS DECIMAL(12,2))) agg1,
+    AVG(CAST(cs_list_price AS DECIMAL(12,2))) agg2,
+    AVG(CAST(cs_coupon_amt AS DECIMAL(12,2))) agg3,
+    AVG(CAST(cs_sales_price AS DECIMAL(12,2))) agg4,
+    AVG(CAST(cs_net_profit AS DECIMAL(12,2))) agg5,
+    AVG(CAST(c_birth_year AS DECIMAL(12,2))) agg6
+FROM filtered_data
+GROUP BY ROLLUP (i_item_id, ca_country, ca_state, ca_county)
+ORDER BY ca_country, ca_state, ca_county, i_item_id
+LIMIT 100;",12.656083010369912,14.12700000219047,101.89554099633824,157.5484160130145,0.02854899999999999,0.03459599999999999,0.006008999999999999,0.008747000000000001,273.0544669443499,306.80965522247766,100106240,101908480,1802240,1802240,40960,40960,54573056,55693312,0,0,15.843583998503163,17.7910840138793,0,0,24.823133358577262,27.89178683840706,0.02096436,0.029901604999999998,0.011909084,0.013212334,0,0,0,0,0.8958790265737605,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000002.sql
+3,dsb,agg_queries/query019.tpl,original,22f9b1e3b42410304b0be924ca82c9dd3ca821631fe8c9d78a8f3b1acbd9ae7e,generated,2587.4405829963507,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Referenced column \""brand_id\"" not found in FROM clause!\nCandidate bindings: \""i_brand_id\"", \""i_brand\"", \""i_manufact_id\"""",""candidates"":""i_brand_id,i_brand,i_manufact_id"",""position"":""909"",""error_subtype"":""COLUMN_NOT_FOUND"",""name"":""brand_id""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000003-first-2e4931dc/queries/000003,False,"
+select  i_brand_id brand_id, i_brand brand, i_manufact_id, i_manufact,
+ 	sum(ss_ext_sales_price) ext_price
+  from date_dim, store_sales, item,customer,customer_address,store
+  where  d_date_sk = ss_sold_date_sk
+    and ss_item_sk = i_item_sk
+    and ss_customer_sk = c_customer_sk
+    and c_current_addr_sk = ca_address_sk
+    and ss_store_sk = s_store_sk
+    AND i_category  = 'Sports'
+    and d_year=2001
+    and d_moy = 2
+    and substring(ca_zip,1,5) <> substring(s_zip,1,5)
+    and ca_state  = 'WI'
+    and c_birth_month = 9
+    and ss_wholesale_cost BETWEEN 73 AND 93
+ group by i_brand
+      ,i_brand_id
+      ,i_manufact_id
+      ,i_manufact
+ order by ext_price desc
+         ,i_brand
+         ,i_brand_id
+         ,i_manufact_id
+         ,i_manufact
+limit 100 ;
+
+
+","WITH filtered_data AS (
+    SELECT
+        i_brand_id,
+        i_brand,
+        i_manufact_id,
+        i_manufact,
+        ss_ext_sales_price
+    FROM
+        date_dim d
+    JOIN
+        store_sales ss ON d.d_date_sk = ss.ss_sold_date_sk
+    JOIN
+        item i ON ss.ss_item_sk = i.i_item_sk
+    JOIN
+        customer c ON ss.ss_customer_sk = c.c_customer_sk
+    JOIN
+        customer_address ca ON c.c_current_addr_sk = ca.ca_address_sk
+    JOIN
+        store s ON ss.ss_store_sk = s.s_store_sk
+    WHERE
+        i.i_category = 'Sports'
+        AND d.d_year = 2001
+        AND d.d_moy = 2
+        AND substring(ca.ca_zip, 1, 5) <> substring(s.s_zip, 1, 5)
+        AND ca.ca_state = 'WI'
+        AND c.c_birth_month = 9
+        AND ss.ss_wholesale_cost BETWEEN 73 AND 93
+)
+SELECT
+    brand_id,
+    brand,
+    i_manufact_id,
+    i_manufact,
+    SUM(ext_price) AS ext_price
+FROM
+    filtered_data
+GROUP BY
+    brand_id,
+    brand,
+    i_manufact_id,
+    i_manufact
+ORDER BY
+    ext_price DESC,
+    brand,
+    brand_id,
+    i_manufact_id,
+    i_manufact
+LIMIT 100;",12.144374995841645,0.618750011199154,100.78383299696725,128.22720799886156,0.043331,0.0005300000000000027,0.011438999999999998,9.99999999999994e-05,450.99068514232965,101.81817997530946,118095872,53411840,8077312,0,45056,0,87949312,,0,,15.614957999787293,2.5912499986588955,0,0,40.99915319475724,9.256198179573587,0.062631117,,0.011397292,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000003.sql
+4,dsb,agg_queries/query025.tpl,original,4a02703b39f82b2b08b61eac16e1395a82ae02e8bb522aded22177967e555707,generated,4371.272707998287,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""column \""ss_store_sk\"" must appear in the GROUP BY clause or must be part of an aggregate function.\nEither add it to the GROUP BY list, or use \""ANY_VALUE(ss_store_sk)\"" if the exact value of \""ss_store_sk\"" is not important."",""position"":""39""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000004-first-d1e5281f/queries/000004,False,"
+select 
+ i_item_id
+ ,i_item_desc
+ ,s_store_id
+ ,s_store_name
+ ,stddev_samp(ss_net_profit) as store_sales_profit
+ ,stddev_samp(sr_net_loss) as store_returns_loss
+ ,stddev_samp(cs_net_profit) as catalog_sales_profit
+ from
+ store_sales
+ ,store_returns
+ ,catalog_sales
+ ,date_dim d1
+ ,date_dim d2
+ ,date_dim d3
+ ,store
+ ,item
+ where
+ d1.d_moy = 7
+ and d1.d_year = 1998
+ and d1.d_date_sk = ss_sold_date_sk
+ and i_item_sk = ss_item_sk
+ and s_store_sk = ss_store_sk
+ and ss_customer_sk = sr_customer_sk
+ and ss_item_sk = sr_item_sk
+ and ss_ticket_number = sr_ticket_number
+ and sr_returned_date_sk = d2.d_date_sk
+ and d2.d_moy               between 7 and  7 + 2
+ and d2.d_year              = 1998
+ and sr_customer_sk = cs_bill_customer_sk
+ and sr_item_sk = cs_item_sk
+ and cs_sold_date_sk = d3.d_date_sk
+ and d3.d_moy               between 7 and  7 + 2
+ and d3.d_year              = 1998
+ group by
+ i_item_id
+ ,i_item_desc
+ ,s_store_id
+ ,s_store_name
+ order by
+ i_item_id
+ ,i_item_desc
+ ,s_store_id
+ ,s_store_name
+ limit 100;
+
+
+","WITH
+ss_profit AS (
+    SELECT
+        ss_store_sk,
+        ss_item_sk,
+        ss_customer_sk,
+        ss_ticket_number,
+        ss_sold_date_sk,
+        stddev_samp(ss_net_profit) AS store_sales_profit
+    FROM store_sales
+    JOIN date_dim d1 ON d1.d_moy = 7 AND d1.d_year = 1998 AND d1.d_date_sk = ss_sold_date_sk
+),
+sr_loss AS (
+    SELECT
+        sr_customer_sk,
+        sr_item_sk,
+        sr_ticket_number,
+        sr_returned_date_sk,
+        stddev_samp(sr_net_loss) AS store_returns_loss
+    FROM store_returns
+    JOIN date_dim d2 ON d2.d_moy BETWEEN 7 AND 9 AND d2.d_year = 1998 AND d2.d_date_sk = sr_returned_date_sk
+),
+cs_profit AS (
+    SELECT
+        cs_bill_customer_sk,
+        cs_item_sk,
+        cs_sold_date_sk,
+        stddev_samp(cs_net_profit) AS catalog_sales_profit
+    FROM catalog_sales
+    JOIN date_dim d3 ON d3.d_moy BETWEEN 7 AND 9 AND d3.d_year = 1998 AND d3.d_date_sk = cs_sold_date_sk
+)
+SELECT
+    i_item_id,
+    i_item_desc,
+    s_store_id,
+    s_store_name,
+    ss_profit.store_sales_profit,
+    sr_loss.store_returns_loss,
+    cs_profit.catalog_sales_profit
+FROM ss_profit
+JOIN store_returns ON ss_profit.ss_customer_sk = store_returns.sr_customer_sk
+                 AND ss_profit.ss_item_sk = store_returns.sr_item_sk
+                 AND ss_profit.ss_ticket_number = store_returns.sr_ticket_number
+JOIN sr_loss ON store_returns.sr_customer_sk = sr_loss.sr_customer_sk
+            AND store_returns.sr_item_sk = sr_loss.sr_item_sk
+            AND store_returns.sr_ticket_number = sr_loss.sr_ticket_number
+JOIN cs_profit ON store_returns.sr_customer_sk = cs_profit.cs_bill_customer_sk
+              AND store_returns.sr_item_sk = cs_profit.cs_item_sk
+JOIN store ON ss_profit.ss_store_sk = store.s_store_sk
+JOIN item ON ss_profit.ss_item_sk = item.i_item_sk
+GROUP BY
+    i_item_id,
+    i_item_desc,
+    s_store_id,
+    s_store_name,
+    ss_profit.store_sales_profit,
+    sr_loss.store_returns_loss,
+    cs_profit.catalog_sales_profit
+ORDER BY
+    i_item_id,
+    i_item_desc,
+    s_store_id,
+    s_store_name
+LIMIT 100;",8.953167009167373,0.4700419958680868,100.60020801029168,125.04620899562724,0.016659,0.00038300000000000833,0.003755999999999999,9.89999999999984e-05,228.01987251099604,102.54402888189502,76054528,53788672,262144,0,57344,0,28188672,,0,,13.332834001630545,2.3357089958153665,0,0,20.72907931918146,9.322184443808638,0.005235757999999999,,0.008182166,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000004.sql
+5,dsb,agg_queries/query027.tpl,original,7716534bd9e6bb81ecb912a8f05f8ce25135f27a1aaf99e6714bd49d1c9c177e,generated,2018.145124995499,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000005-first-56a34685/queries/000005,False,"
+select  i_item_id,
+        s_state, grouping(s_state) g_state,
+        avg(ss_quantity) agg1,
+        avg(ss_list_price) agg2,
+        avg(ss_coupon_amt) agg3,
+        avg(ss_sales_price) agg4
+from store_sales, customer_demographics, date_dim, store, item
+where ss_sold_date_sk = d_date_sk and
+      ss_item_sk = i_item_sk and
+      ss_store_sk = s_store_sk and
+      ss_cdemo_sk = cd_demo_sk and
+      cd_gender = 'F' and
+      cd_marital_status = 'D' and
+      cd_education_status = 'College' and
+      d_year = 2001 and
+      s_state = 'IN' and
+     i_category  = 'Electronics'
+ group by rollup (i_item_id, s_state)
+ order by i_item_id
+         ,s_state
+ limit 100;
+
+
+","WITH filtered_data AS (
+    SELECT
+        i_item_id,
+        s_state,
+        ss_quantity,
+        ss_list_price,
+        ss_coupon_amt,
+        ss_sales_price
+    FROM store_sales
+    JOIN date_dim ON ss_sold_date_sk = d_date_sk
+    JOIN item ON ss_item_sk = i_item_sk
+    JOIN store ON ss_store_sk = s_store_sk
+    JOIN customer_demographics ON ss_cdemo_sk = cd_demo_sk
+    WHERE cd_gender = 'F'
+      AND cd_marital_status = 'D'
+      AND cd_education_status = 'College'
+      AND d_year = 2001
+      AND s_state = 'IN'
+      AND i_category = 'Electronics'
+)
+SELECT
+    i_item_id,
+    s_state,
+    grouping(s_state) AS g_state,
+    avg(ss_quantity) AS agg1,
+    avg(ss_list_price) AS agg2,
+    avg(ss_coupon_amt) AS agg3,
+    avg(ss_sales_price) AS agg4
+FROM filtered_data
+GROUP BY ROLLUP (i_item_id, s_state)
+ORDER BY i_item_id, s_state
+LIMIT 100;",9.70299998880364,13.366916988161393,100.65166700223926,141.61012500699144,0.032136000000000005,0.038756,0.006968999999999998,0.010360000000000001,403.0196850986657,367.4444903301211,97943552,97697792,229376,229376,32768,32768,72835072,72818688,0,0,12.48999999370426,17.435874993680045,0,0,36.63815319078779,33.404044575465555,0.025620612999999993,0.032927885000000004,0.008932125,0.012247792,0,0,0,0,0.7258966295217697,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000005.sql
+6,dsb,agg_queries/query040.tpl,original,95780fd07f10a051511a80b1d0055bf8f7e337f70bcabe22ced9ab1cbb060ef9,generated,2533.548083010828,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Referenced column \""d_date_sk\"" not found in FROM clause!\nCandidate bindings: \""d_date\"", \""i_item_sk\"", \""cs_item_sk\"", \""cr_item_sk\"", \""cs_sold_date_sk\"""",""candidates"":""d_date,i_item_sk,cs_item_sk,cr_item_sk,cs_sold_date_sk"",""position"":""950"",""error_subtype"":""COLUMN_NOT_FOUND"",""name"":""d_date_sk""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000006-first-70972790/queries/000006,False,"
+select 
+   w_state
+  ,i_item_id
+  ,sum(case when (cast(d_date as date) < cast ('2001-05-21' as date))
+ 		then cs_sales_price - coalesce(cr_refunded_cash,0) else 0 end) as sales_before
+  ,sum(case when (cast(d_date as date) >= cast ('2001-05-21' as date))
+ 		then cs_sales_price - coalesce(cr_refunded_cash,0) else 0 end) as sales_after
+ from
+   catalog_sales left outer join catalog_returns on
+       (cs_order_number = cr_order_number
+        and cs_item_sk = cr_item_sk)
+  ,warehouse
+  ,item
+  ,date_dim
+ where
+ i_item_sk          = cs_item_sk
+ and cs_warehouse_sk    = w_warehouse_sk
+ and cs_sold_date_sk    = d_date_sk
+ and d_date between  (cast ('2001-05-21' as date) - interval '30 day')
+                and (cast ('2001-05-21' as date) + interval '30 day') 
+ and i_category  = 'Sports'
+ and i_manager_id between 61 and 100
+ and cs_wholesale_cost between 81 and 100
+ and cr_reason_sk = 5
+ group by
+    w_state,i_item_id
+ order by w_state,i_item_id
+limit 100;
+
+
+","WITH date_filter AS (
+    SELECT d_date
+    FROM date_dim
+    WHERE d_date BETWEEN (CAST('2001-05-21' AS DATE) - INTERVAL '30 day')
+                     AND (CAST('2001-05-21' AS DATE) + INTERVAL '30 day')
+),
+sales_data AS (
+    SELECT
+        w_state,
+        i_item_id,
+        SUM(CASE WHEN d_date < CAST('2001-05-21' AS DATE)
+                 THEN cs_sales_price - COALESCE(cr_refunded_cash, 0)
+                 ELSE 0 END) AS sales_before,
+        SUM(CASE WHEN d_date >= CAST('2001-05-21' AS DATE)
+                 THEN cs_sales_price - COALESCE(cr_refunded_cash, 0)
+                 ELSE 0 END) AS sales_after
+    FROM catalog_sales
+    LEFT OUTER JOIN catalog_returns ON
+        (cs_order_number = cr_order_number AND cs_item_sk = cr_item_sk)
+    JOIN warehouse ON cs_warehouse_sk = w_warehouse_sk
+    JOIN item ON i_item_sk = cs_item_sk AND i_category = 'Sports' AND i_manager_id BETWEEN 61 AND 100
+    JOIN date_filter ON cs_sold_date_sk = d_date_sk
+    WHERE cs_wholesale_cost BETWEEN 81 AND 100
+      AND cr_reason_sk = 5
+    GROUP BY w_state, i_item_id
+)
+SELECT * FROM sales_data ORDER BY w_state, i_item_id LIMIT 100;",7.248208989039995,0.5647910002153367,100.6866249954328,127.07791601133067,0.024223,0.0004689999999999972,0.008896000000000001,0.00010000000000000286,456.92667043788595,100.74523138347789,95846400,52740096,0,0,32768,0,70549504,,0,,10.342916997615248,2.3684170009801164,0,0,41.53878822162599,9.15865739849799,0.02451209100000001,,0.006495917,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000006.sql
+7,dsb,agg_queries/query050.tpl,original,dec578e1a592ed3674496765f1b56e343540e777510277d61d6a6d996bb00749,generated,18483.262458990794,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""No function matches the given name and argument types '-(INTEGER, INTERVAL)'. You might need to add explicit type casts.\n\tCandidate functions:\n\t-(TINYINT) -> TINYINT\n\t-(TINYINT, TINYINT) -> TINYINT\n\t-(SMALLINT) -> SMALLINT\n\t-(SMALLINT, SMALLINT) -> SMALLINT\n\t-(INTEGER) -> INTEGER\n\t-(INTEGER, INTEGER) -> INTEGER\n\t-(BIGINT) -> BIGINT\n\t-(BIGINT, BIGINT) -> BIGINT\n\t-(HUGEINT) -> HUGEINT\n\t-(HUGEINT, HUGEINT) -> HUGEINT\n\t-(FLOAT) -> FLOAT\n\t-(FLOAT, FLOAT) -> FLOAT\n\t-(DOUBLE) -> DOUBLE\n\t-(DOUBLE, DOUBLE) -> DOUBLE\n\t-(DECIMAL) -> DECIMAL\n\t-(DECIMAL, DECIMAL) -> DECIMAL\n\t-(UTINYINT) -> UTINYINT\n\t-(UTINYINT, UTINYINT) -> UTINYINT\n\t-(USMALLINT) -> USMALLINT\n\t-(USMALLINT, USMALLINT) -> USMALLINT\n\t-(UINTEGER) -> UINTEGER\n\t-(UINTEGER, UINTEGER) -> UINTEGER\n\t-(UBIGINT) -> UBIGINT\n\t-(UBIGINT, UBIGINT) -> UBIGINT\n\t-(UHUGEINT) -> UHUGEINT\n\t-(UHUGEINT, UHUGEINT) -> UHUGEINT\n\t-(BIGNUM) -> BIGNUM\n\t-(BIGNUM, BIGNUM) -> BIGNUM\n\t-(DATE, DATE) -> BIGINT\n\t-(DATE, INTEGER) -> DATE\n\t-(TIMESTAMP, TIMESTAMP) -> INTERVAL\n\t-(INTERVAL, INTERVAL) -> INTERVAL\n\t-(DATE, INTERVAL) -> TIMESTAMP\n\t-(TIME, INTERVAL) -> TIME\n\t-(TIMESTAMP, INTERVAL) -> TIMESTAMP\n\t-(TIME WITH TIME ZONE, INTERVAL) -> TIME WITH TIME ZONE\n\t-(INTERVAL) -> INTERVAL\n\t-(TIMESTAMP WITH TIME ZONE, INTERVAL) -> TIMESTAMP WITH TIME ZONE\n\t-(TIMESTAMP WITH TIME ZONE, TIMESTAMP WITH TIME ZONE) -> INTERVAL\n"",""catalog"":""system"",""candidates"":""-(TINYINT) -> TINYINT,-(TINYINT, TINYINT) -> TINYINT,-(SMALLINT) -> SMALLINT,-(SMALLINT, SMALLINT) -> SMALLINT,-(INTEGER) -> INTEGER,-(INTEGER, INTEGER) -> INTEGER,-(BIGINT) -> BIGINT,-(BIGINT, BIGINT) -> BIGINT,-(HUGEINT) -> HUGEINT,-(HUGEINT, HUGEINT) -> HUGEINT,-(FLOAT) -> FLOAT,-(FLOAT, FLOAT) -> FLOAT,-(DOUBLE) -> DOUBLE,-(DOUBLE, DOUBLE) -> DOUBLE,-(DECIMAL) -> DECIMAL,-(DECIMAL, DECIMAL) -> DECIMAL,-(UTINYINT) -> UTINYINT,-(UTINYINT, UTINYINT) -> UTINYINT,-(USMALLINT) -> USMALLINT,-(USMALLINT, USMALLINT) -> USMALLINT,-(UINTEGER) -> UINTEGER,-(UINTEGER, UINTEGER) -> UINTEGER,-(UBIGINT) -> UBIGINT,-(UBIGINT, UBIGINT) -> UBIGINT,-(UHUGEINT) -> UHUGEINT,-(UHUGEINT, UHUGEINT) -> UHUGEINT,-(BIGNUM) -> BIGNUM,-(BIGNUM, BIGNUM) -> BIGNUM,-(DATE, DATE) -> BIGINT,-(DATE, INTEGER) -> DATE,-(TIMESTAMP, TIMESTAMP) -> INTERVAL,-(INTERVAL, INTERVAL) -> INTERVAL,-(DATE, INTERVAL) -> TIMESTAMP,-(TIME, INTERVAL) -> TIME,-(TIMESTAMP, INTERVAL) -> TIMESTAMP,-(TIME WITH TIME ZONE, INTERVAL) -> TIME WITH TIME ZONE,-(INTERVAL) -> INTERVAL,-(TIMESTAMP WITH TIME ZONE, INTERVAL) -> TIMESTAMP WITH TIME ZONE,-(TIMESTAMP WITH TIME ZONE, TIMESTAMP WITH TIME ZONE) -> INTERVAL"",""call"":""-(INTEGER, INTERVAL)"",""error_subtype"":""NO_MATCHING_FUNCTION"",""position"":""643"",""schema"":""main"",""name"":""-""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000007-first-eca867a4/queries/000007,False,"
+select 
+   s_store_name
+  ,s_company_id
+  ,s_street_number
+  ,s_street_name
+  ,s_street_type
+  ,s_suite_number
+  ,s_city
+  ,s_county
+  ,s_state
+  ,s_zip
+  ,sum(case when (sr_returned_date_sk - ss_sold_date_sk <= 30 ) then 1 else 0 end)  as ""30 days""
+  ,sum(case when (sr_returned_date_sk - ss_sold_date_sk > 30) and
+                 (sr_returned_date_sk - ss_sold_date_sk <= 60) then 1 else 0 end )  as ""31-60 days""
+  ,sum(case when (sr_returned_date_sk - ss_sold_date_sk > 60) and
+                 (sr_returned_date_sk - ss_sold_date_sk <= 90) then 1 else 0 end)  as ""61-90 days""
+  ,sum(case when (sr_returned_date_sk - ss_sold_date_sk > 90) and
+                 (sr_returned_date_sk - ss_sold_date_sk <= 120) then 1 else 0 end)  as ""91-120 days""
+  ,sum(case when (sr_returned_date_sk - ss_sold_date_sk  > 120) then 1 else 0 end)  as "">120 days""
+from
+   store_sales
+  ,store_returns
+  ,store
+  ,date_dim d1
+  ,date_dim d2
+where
+    d2.d_year = 1999
+and d2.d_moy  = 4
+and ss_ticket_number = sr_ticket_number
+and ss_item_sk = sr_item_sk
+and ss_sold_date_sk   = d1.d_date_sk
+and sr_returned_date_sk   = d2.d_date_sk
+and ss_customer_sk = sr_customer_sk
+and ss_store_sk = s_store_sk
+and d1.d_date between (d2.d_date - interval '120 day')
+               and d2.d_date
+group by
+   s_store_name
+  ,s_company_id
+  ,s_street_number
+  ,s_street_name
+  ,s_street_type
+  ,s_suite_number
+  ,s_city
+  ,s_county
+  ,s_state
+  ,s_zip
+order by s_store_name
+        ,s_company_id
+        ,s_street_number
+        ,s_street_name
+        ,s_street_type
+        ,s_suite_number
+        ,s_city
+        ,s_county
+        ,s_state
+        ,s_zip
+limit 100;
+
+
+","WITH filtered_returns AS (
+    SELECT
+        sr_ticket_number,
+        sr_item_sk,
+        sr_customer_sk,
+        sr_returned_date_sk
+    FROM store_returns
+    JOIN date_dim d2 ON sr_returned_date_sk = d2.d_date_sk
+    WHERE d2.d_year = 1999 AND d2.d_moy = 4
+),
+filtered_sales AS (
+    SELECT
+        ss_ticket_number,
+        ss_item_sk,
+        ss_customer_sk,
+        ss_sold_date_sk,
+        ss_store_sk
+    FROM store_sales
+    JOIN date_dim d1 ON ss_sold_date_sk = d1.d_date_sk
+    WHERE d1.d_date BETWEEN (SELECT d_date FROM date_dim WHERE d_date_sk = (
+        SELECT d_date_sk FROM date_dim WHERE d_year = 1999 AND d_moy = 4
+    ) - INTERVAL '120 day') AND (
+        SELECT d_date FROM date_dim WHERE d_date_sk = (
+            SELECT d_date_sk FROM date_dim WHERE d_year = 1999 AND d_moy = 4
+        )
+    )
+),
+joined_data AS (
+    SELECT
+        s_store_name,
+        s_company_id,
+        s_street_number,
+        s_street_name,
+        s_street_type,
+        s_suite_number,
+        s_city,
+        s_county,
+        s_state,
+        s_zip,
+        CASE WHEN (sr_returned_date_sk - ss_sold_date_sk <= 30) THEN 1 ELSE 0 END AS ""30 days flag"",
+        CASE WHEN (sr_returned_date_sk - ss_sold_date_sk > 30) AND (sr_returned_date_sk - ss_sold_date_sk <= 60) THEN 1 ELSE 0 END AS ""31-60 days flag"",
+        CASE WHEN (sr_returned_date_sk - ss_sold_date_sk > 60) AND (sr_returned_date_sk - ss_sold_date_sk <= 90) THEN 1 ELSE 0 END AS ""61-90 days flag"",
+        CASE WHEN (sr_returned_date_sk - ss_sold_date_sk > 90) AND (sr_returned_date_sk - ss_sold_date_sk <= 120) THEN 1 ELSE 0 END AS ""91-120 days flag"",
+        CASE WHEN (sr_returned_date_sk - ss_sold_date_sk > 120) THEN 1 ELSE 0 END AS "">120 days flag""
+    FROM store
+    JOIN joined_data ON ss_store_sk = s_store_sk
+    JOIN filtered_sales ON ss_ticket_number = filtered_sales.ss_ticket_number
+                        AND ss_item_sk = filtered_sales.ss_item_sk
+                        AND ss_customer_sk = filtered_sales.ss_customer_sk
+                        AND ss_sold_date_sk = filtered_sales.ss_sold_date_sk
+    JOIN filtered_returns ON sr_ticket_number = filtered_returns.sr_ticket_number
+                        AND sr_item_sk = filtered_returns.sr_item_sk
+                        AND sr_customer_sk = filtered_returns.sr_customer_sk
+                        AND sr_returned_date_sk = filtered_returns.sr_returned_date_sk
+)
+SELECT
+    s_store_name,
+    s_company_id,
+    s_street_number,
+    s_street_name,
+    s_street_type,
+    s_suite_number,
+    s_city,
+    s_county,
+    s_state,
+    s_zip,
+    SUM(""30 days flag"") AS ""30 days"",
+    SUM(""31-60 days flag"") AS ""31-60 days"",
+    SUM(""61-90 days flag"") AS ""61-90 days"",
+    SUM(""91-120 days flag"") AS ""91-120 days"",
+    SUM("">120 days flag"") AS "">120 days""
+FROM joined_data
+GROUP BY
+    s_store_name,
+    s_company_id,
+    s_street_number,
+    s_street_name,
+    s_street_type,
+    s_suite_number,
+    s_city,
+    s_county,
+    s_state,
+    s_zip
+ORDER BY
+    s_store_name,
+    s_company_id,
+    s_street_number,
+    s_street_name,
+    s_street_type,
+    s_suite_number,
+    s_city,
+    s_county,
+    s_state,
+    s_zip
+LIMIT 100;",8.442874997854233,1.0727920016506687,100.71349999634549,130.4926660086494,0.01995999999999999,0.0008179999999999993,0.005485999999999998,0.00022100000000000244,301.3902255625853,96.85008821852956,88866816,53886976,4096,0,40960,0,71735296,,0,,11.901791003765538,4.295374994399026,0,0,27.399111414780478,8.804553474411778,0.009805968,,0.007517917,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000007.sql
+8,dsb,agg_queries/query072.tpl,original,94264e60ce182965af50338ad4ec2c160cc5d6c1737549d42568f1f438fc6a52,generated,13141.448207999929,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Referenced table \""d1\"" not found!\nCandidate tables: \""filtered_sales\"""",""position"":""2042""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000008-first-82b5e0b5/queries/000008,False,"
+select  i_item_desc
+      ,w_warehouse_name
+      ,d1.d_week_seq
+      ,sum(case when p_promo_sk is null then 1 else 0 end) no_promo
+      ,sum(case when p_promo_sk is not null then 1 else 0 end) promo
+      ,count(*) total_cnt
+from catalog_sales
+join inventory on (cs_item_sk = inv_item_sk)
+join warehouse on (w_warehouse_sk=inv_warehouse_sk)
+join item on (i_item_sk = cs_item_sk)
+join customer_demographics on (cs_bill_cdemo_sk = cd_demo_sk)
+join household_demographics on (cs_bill_hdemo_sk = hd_demo_sk)
+join date_dim d1 on (cs_sold_date_sk = d1.d_date_sk)
+join date_dim d2 on (inv_date_sk = d2.d_date_sk)
+join date_dim d3 on (cs_ship_date_sk = d3.d_date_sk)
+left outer join promotion on (cs_promo_sk=p_promo_sk)
+left outer join catalog_returns on (cr_item_sk = cs_item_sk and cr_order_number = cs_order_number)
+where d1.d_week_seq = d2.d_week_seq
+  and inv_quantity_on_hand < cs_quantity
+  and d3.d_date > d1.d_date + interval '3 day'
+  and hd_buy_potential = '501-1000'
+  and d1.d_year = 2002
+  and cd_marital_status = 'W'
+  and cd_dep_count between 3 and 5
+  and i_category IN ('Home', 'Sports', 'Women')
+  and cs_wholesale_cost BETWEEN 73 AND 93
+group by i_item_desc,w_warehouse_name,d1.d_week_seq
+order by total_cnt desc, i_item_desc, w_warehouse_name, d1.d_week_seq
+limit 100;
+
+
+","WITH filtered_sales AS (
+    SELECT
+        cs_item_sk,
+        cs_order_number,
+        cs_quantity,
+        cs_wholesale_cost,
+        cs_promo_sk,
+        cs_sold_date_sk,
+        cs_ship_date_sk,
+        cs_bill_cdemo_sk,
+        cs_bill_hdemo_sk,
+        inv_item_sk,
+        inv_warehouse_sk,
+        inv_quantity_on_hand,
+        inv_date_sk,
+        i_item_sk,
+        i_item_desc,
+        w_warehouse_sk,
+        w_warehouse_name,
+        d1.d_week_seq,
+        d1.d_date,
+        d2.d_date AS inv_date,
+        d3.d_date AS ship_date,
+        p_promo_sk,
+        cr_item_sk AS cr_return_item_sk,
+        cr_order_number AS cr_return_order_number
+    FROM catalog_sales
+    JOIN inventory ON (cs_item_sk = inv_item_sk)
+    JOIN warehouse ON (w_warehouse_sk = inv_warehouse_sk)
+    JOIN item ON (i_item_sk = cs_item_sk)
+    JOIN customer_demographics ON (cs_bill_cdemo_sk = cd_demo_sk)
+    JOIN household_demographics ON (cs_bill_hdemo_sk = hd_demo_sk)
+    JOIN date_dim d1 ON (cs_sold_date_sk = d1.d_date_sk)
+    JOIN date_dim d2 ON (inv_date_sk = d2.d_date_sk)
+    JOIN date_dim d3 ON (cs_ship_date_sk = d3.d_date_sk)
+    LEFT OUTER JOIN promotion ON (cs_promo_sk = p_promo_sk)
+    LEFT OUTER JOIN catalog_returns ON (cr_item_sk = cs_item_sk AND cr_order_number = cs_order_number)
+    WHERE
+        d1.d_week_seq = d2.d_week_seq
+        AND inv_quantity_on_hand < cs_quantity
+        AND d3.d_date > d1.d_date + INTERVAL '3 day'
+        AND hd_buy_potential = '501-1000'
+        AND d1.d_year = 2002
+        AND cd_marital_status = 'W'
+        AND cd_dep_count BETWEEN 3 AND 5
+        AND i_category IN ('Home', 'Sports', 'Women')
+        AND cs_wholesale_cost BETWEEN 73 AND 93
+),
+aggregated_results AS (
+    SELECT
+        i_item_desc,
+        w_warehouse_name,
+        d1.d_week_seq,
+        SUM(CASE WHEN p_promo_sk IS NULL THEN 1 ELSE 0 END) AS no_promo,
+        SUM(CASE WHEN p_promo_sk IS NOT NULL THEN 1 ELSE 0 END) AS promo,
+        COUNT(*) AS total_cnt
+    FROM filtered_sales
+    GROUP BY i_item_desc, w_warehouse_name, d1.d_week_seq
+)
+SELECT
+    i_item_desc,
+    w_warehouse_name,
+    d_week_seq,
+    no_promo,
+    promo,
+    total_cnt
+FROM aggregated_results
+ORDER BY total_cnt DESC, i_item_desc, w_warehouse_name, d_week_seq
+LIMIT 100;",16.319333008141257,0.781624999945052,102.77366600348614,118.73212500358932,0.047411999999999996,0.000687000000000007,0.009545,0.0001010000000000004,349.01548961336687,100.81560851500447,99106816,53182464,0,0,86016,0,53780480,,0,,22.77275000233203,3.0138330039335415,0,0,31.72868087394244,9.16505531954586,0.03104611300000001,,0.015443875,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000008.sql
+9,dsb,agg_queries/query084.tpl,original,cf4c91fe3ce5306cb083d3128c950c6ac28db94a8df393ba1dc54a34c7066643,generated,7243.833417000133,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000009-first-3e92b61e/queries/000009,False,"
+select  c_customer_id as customer_id
+       , coalesce(c_last_name,'') || ', ' || coalesce(c_first_name,'') as customername
+ from customer
+     ,customer_address
+     ,customer_demographics
+     ,household_demographics
+     ,income_band
+     ,store_returns
+ where ca_city	        =  'Marion'
+   and c_current_addr_sk = ca_address_sk
+   and ib_lower_bound   >=  26340
+   and ib_upper_bound   <=  26340 + 50000
+   and ib_income_band_sk = hd_income_band_sk
+   and cd_demo_sk = c_current_cdemo_sk
+   and hd_demo_sk = c_current_hdemo_sk
+   and sr_cdemo_sk = cd_demo_sk
+ order by c_customer_id
+ limit 100;
+
+
+","WITH filtered_customers AS (
+    SELECT
+        c_customer_id,
+        c_last_name,
+        c_first_name,
+        c_current_addr_sk,
+        c_current_cdemo_sk,
+        c_current_hdemo_sk
+    FROM customer
+    WHERE EXISTS (
+        SELECT 1
+        FROM customer_address ca
+        WHERE ca_address_sk = c_current_addr_sk
+        AND ca_city = 'Marion'
+    )
+    AND EXISTS (
+        SELECT 1
+        FROM customer_demographics cd
+        WHERE cd_demo_sk = c_current_cdemo_sk
+        AND EXISTS (
+            SELECT 1
+            FROM household_demographics hd
+            WHERE hd_demo_sk = c_current_hdemo_sk
+            AND EXISTS (
+                SELECT 1
+                FROM income_band ib
+                WHERE ib_income_band_sk = hd_income_band_sk
+                AND ib_lower_bound >= 26340
+                AND ib_upper_bound <= 26340 + 50000
+            )
+        )
+        AND EXISTS (
+            SELECT 1
+            FROM store_returns sr
+            WHERE sr_cdemo_sk = cd_demo_sk
+        )
+    )
+)
+SELECT
+    customer_id,
+    COALESCE(c_last_name, '') || ', ' || COALESCE(c_first_name, '') AS customername
+FROM (
+    SELECT
+        c_customer_id AS customer_id,
+        c_last_name,
+        c_first_name
+    FROM filtered_customers
+    ORDER BY c_customer_id
+    LIMIT 100
+);",9.744249997311272,16.704041001503356,100.73991600074805,140.12383299996145,0.018287000000000005,0.041943999999999995,0.0032849999999999997,0.008871999999999998,221.38184063373126,304.213812666208,72220672,96698368,1785856,4800512,24576,77824,35987456,64241664,0,0,12.487083993619308,20.81204199930653,0,0,20.12562187579375,27.655801151473455,0.010319885,0.030715981,0.009075625,0.01568175,0,0,0,0,0.5833468677689605,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000009.sql
+10,dsb,agg_queries/query085.tpl,original,e9e5d63214c6ac0efba6a276bfb8f568474d570e9e859580e17c0b1d464d8490,generated,4901.745416995254,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Referenced column \""ws_net_profit\"" not found in FROM clause!\nCandidate bindings: \""wr_net_loss\"", \""wr_return_ship_cost\"", \""wr_return_amt\"", \""wr_return_tax\"", \""ca_gmt_offset\"""",""candidates"":""wr_net_loss,wr_return_ship_cost,wr_return_amt,wr_return_tax,ca_gmt_offset"",""position"":""1318"",""error_subtype"":""COLUMN_NOT_FOUND"",""name"":""ws_net_profit""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000010-first-faae6c35/queries/000010,False,"
+select  substring(r_reason_desc,1,20)
+       ,avg(ws_quantity)
+       ,avg(wr_refunded_cash)
+       ,avg(wr_fee)
+ from web_sales, web_returns, web_page, customer_demographics cd1,
+      customer_demographics cd2, customer_address, date_dim, reason
+ where ws_web_page_sk = wp_web_page_sk
+   and ws_item_sk = wr_item_sk
+   and ws_order_number = wr_order_number
+   and ws_sold_date_sk = d_date_sk and d_year = 2002
+   and cd1.cd_demo_sk = wr_refunded_cdemo_sk
+   and cd2.cd_demo_sk = wr_returning_cdemo_sk
+   and ca_address_sk = wr_refunded_addr_sk
+   and r_reason_sk = wr_reason_sk
+   and
+   (
+    (
+     cd1.cd_marital_status = 'M'
+     and
+     cd1.cd_marital_status = cd2.cd_marital_status
+     and
+     cd1.cd_education_status = 'Primary'
+     and
+     cd1.cd_education_status = cd2.cd_education_status
+     and
+     ws_sales_price between 100.00 and 150.00
+    )
+   or
+    (
+     cd1.cd_marital_status = 'S'
+     and
+     cd1.cd_marital_status = cd2.cd_marital_status
+     and
+     cd1.cd_education_status = 'Advanced Degree'
+     and
+     cd1.cd_education_status = cd2.cd_education_status
+     and
+     ws_sales_price between 50.00 and 100.00
+    )
+   or
+    (
+     cd1.cd_marital_status = 'U'
+     and
+     cd1.cd_marital_status = cd2.cd_marital_status
+     and
+     cd1.cd_education_status = '2 yr Degree'
+     and
+     cd1.cd_education_status = cd2.cd_education_status
+     and
+     ws_sales_price between 150.00 and 200.00
+    )
+   )
+   and
+   (
+    (
+     ca_country = 'United States'
+     and
+     ca_state in ('KY', 'MI', 'TX')
+     and ws_net_profit between 100 and 200
+    )
+    or
+    (
+     ca_country = 'United States'
+     and
+     ca_state in ('MS', 'OH', 'TX')
+     and ws_net_profit between 150 and 300
+    )
+    or
+    (
+     ca_country = 'United States'
+     and
+     ca_state in ('IN', 'MS', 'WI')
+     and ws_net_profit between 50 and 250
+    )
+   )
+group by r_reason_desc
+order by substring(r_reason_desc,1,20)
+        ,avg(ws_quantity)
+        ,avg(wr_refunded_cash)
+        ,avg(wr_fee)
+limit 100;
+
+
+","WITH filtered_web_sales AS (
+    SELECT *
+    FROM web_sales ws
+    JOIN web_page wp ON ws.ws_web_page_sk = wp.wp_web_page_sk
+    JOIN date_dim d ON ws.ws_sold_date_sk = d.d_date_sk AND d.d_year = 2002
+    WHERE ws_sales_price BETWEEN 50.00 AND 200.00
+),
+filtered_web_returns AS (
+    SELECT wr.*, cd1.*, cd2.*, ca.*
+    FROM web_returns wr
+    JOIN customer_demographics cd1 ON wr.wr_refunded_cdemo_sk = cd1.cd_demo_sk
+    JOIN customer_demographics cd2 ON wr.wr_returning_cdemo_sk = cd2.cd_demo_sk
+    JOIN customer_address ca ON wr.wr_refunded_addr_sk = ca.ca_address_sk
+    JOIN reason r ON wr.wr_reason_sk = r.r_reason_sk
+    WHERE (
+        (cd1.cd_marital_status = 'M' AND cd1.cd_marital_status = cd2.cd_marital_status AND cd1.cd_education_status = 'Primary' AND cd1.cd_education_status = cd2.cd_education_status)
+        OR
+        (cd1.cd_marital_status = 'S' AND cd1.cd_marital_status = cd2.cd_marital_status AND cd1.cd_education_status = 'Advanced Degree' AND cd1.cd_education_status = cd2.cd_education_status)
+        OR
+        (cd1.cd_marital_status = 'U' AND cd1.cd_marital_status = cd2.cd_marital_status AND cd1.cd_education_status = '2 yr Degree' AND cd1.cd_education_status = cd2.cd_education_status)
+    )
+    AND (
+        (ca.ca_country = 'United States' AND ca.ca_state IN ('KY', 'MI', 'TX') AND ws_net_profit BETWEEN 100 AND 200)
+        OR
+        (ca.ca_country = 'United States' AND ca.ca_state IN ('MS', 'OH', 'TX') AND ws_net_profit BETWEEN 150 AND 300)
+        OR
+        (ca.ca_country = 'United States' AND ca.ca_state IN ('IN', 'MS', 'WI') AND ws_net_profit BETWEEN 50 AND 250)
+    )
+),
+joined_data AS (
+    SELECT
+        r.r_reason_desc,
+        substring(r.r_reason_desc, 1, 20) AS reason_prefix,
+        ws.ws_quantity,
+        wr.wr_refunded_cash,
+        wr.wr_fee
+    FROM filtered_web_sales ws
+    JOIN filtered_web_returns wr ON ws.ws_item_sk = wr.wr_item_sk AND ws.ws_order_number = wr.wr_order_number
+)
+SELECT
+    reason_prefix,
+    AVG(ws_quantity) AS avg_ws_quantity,
+    AVG(wr_refunded_cash) AS avg_wr_refunded_cash,
+    AVG(wr_fee) AS avg_wr_fee
+FROM joined_data
+GROUP BY reason_prefix, r_reason_desc
+ORDER BY reason_prefix, avg_ws_quantity, avg_wr_refunded_cash, avg_wr_fee
+LIMIT 100;",11.763832997530699,1.2018749985145405,95.16500000609085,135.98266600456554,0.030917999999999994,0.0009279999999999983,0.005925,0.00018699999999999967,313.18873710408474,92.77171098309591,91619328,54067200,0,0,73728,0,40935424,,0,,16.501874997629784,4.13262500660494,0,0,28.471703373098613,8.433791907554173,0.015791293000000005,,0.0109425,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000010.sql
+11,dsb,agg_queries/query091.tpl,original,12faaf41f1febef574670759cfd7b549ebb7dd46c940e97a39db1b00d1dbd75a,generated,2684.4773330085445,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Referenced column \""cr_returning_customer_sk\"" not found in FROM clause!\nCandidate bindings: \""c_current_hdemo_sk\"", \""c_current_cdemo_sk\"", \""c_customer_sk\"", \""c_current_addr_sk\"", \""cr_call_center_sk\"""",""candidates"":""c_current_hdemo_sk,c_current_cdemo_sk,c_customer_sk,c_current_addr_sk,cr_call_center_sk"",""position"":""1040"",""error_subtype"":""COLUMN_NOT_FOUND"",""name"":""cr_returning_customer_sk""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000011-first-7496c55c/queries/000011,False,"
+select  
+        cc_call_center_id Call_Center,
+        cc_name Call_Center_Name,
+        cc_manager Manager,
+        sum(cr_net_loss) Returns_Loss
+from
+        call_center,
+        catalog_returns,
+        date_dim,
+        customer,
+        customer_address,
+        customer_demographics,
+        household_demographics
+where
+        cr_call_center_sk       = cc_call_center_sk
+and     cr_returned_date_sk     = d_date_sk
+and     cr_returning_customer_sk= c_customer_sk
+and     cd_demo_sk              = c_current_cdemo_sk
+and     hd_demo_sk              = c_current_hdemo_sk
+and     ca_address_sk           = c_current_addr_sk
+and     d_year                  = 2000 
+and     d_moy                   = 3
+and     ( (cd_marital_status       = 'M' and cd_education_status     = 'Unknown')
+        or(cd_marital_status       = 'W' and cd_education_status     = 'Advanced Degree'))
+and     hd_buy_potential like '501-1000%'
+and     ca_gmt_offset           = -7
+group by cc_call_center_id,cc_name,cc_manager,cd_marital_status,cd_education_status
+order by sum(cr_net_loss) desc;
+
+
+","WITH filtered_returns AS (
+    SELECT
+        cr_call_center_sk,
+        cr_net_loss
+    FROM catalog_returns
+    JOIN date_dim ON cr_returned_date_sk = d_date_sk
+    WHERE d_year = 2000
+      AND d_moy = 3
+),
+filtered_customers AS (
+    SELECT
+        c_customer_sk,
+        c_current_cdemo_sk,
+        c_current_hdemo_sk,
+        c_current_addr_sk
+    FROM customer
+    JOIN customer_demographics ON cd_demo_sk = c_current_cdemo_sk
+    JOIN household_demographics ON hd_demo_sk = c_current_hdemo_sk
+    JOIN customer_address ON ca_address_sk = c_current_addr_sk
+    WHERE (cd_marital_status = 'M' AND cd_education_status = 'Unknown')
+       OR (cd_marital_status = 'W' AND cd_education_status = 'Advanced Degree')
+      AND hd_buy_potential LIKE '501-1000%'
+      AND ca_gmt_offset = -7
+)
+SELECT
+    cc_call_center_id AS Call_Center,
+    cc_name AS Call_Center_Name,
+    cc_manager AS Manager,
+    SUM(cr_net_loss) AS Returns_Loss
+FROM call_center
+JOIN filtered_returns ON cc_call_center_sk = cr_call_center_sk
+JOIN filtered_customers ON cr_returning_customer_sk = c_customer_sk
+GROUP BY cc_call_center_id, cc_name, cc_manager
+ORDER BY Returns_Loss DESC;",8.532166000804864,0.7654999935766682,100.72858299827203,159.80145800858736,0.028342999999999993,0.0006119999999999876,0.004211999999999999,0.00017,381.5561018963882,102.15545480885321,76496896,53723136,0,0,61440,0,27525120,,0,,12.051957994117402,3.013000008650124,0,0,34.68691835421711,9.286859528077564,0.020404735999999993,,0.007759583,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000011.sql
+12,dsb,agg_queries/query099.tpl,original,3c9888a06438f189fd58345229c47fdec161871d07a74e5f7c217ed7a676abd4,generated,7145.843916005106,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000012-first-66cc11fa/queries/000012,False,"
+select 
+   substring(w_warehouse_name,1,20)
+  ,sm_type
+  ,cc_name
+  ,sum(case when (cs_ship_date_sk - cs_sold_date_sk <= 30 ) then 1 else 0 end)  as ""30 days""
+  ,sum(case when (cs_ship_date_sk - cs_sold_date_sk > 30) and
+                 (cs_ship_date_sk - cs_sold_date_sk <= 60) then 1 else 0 end )  as ""31-60 days""
+  ,sum(case when (cs_ship_date_sk - cs_sold_date_sk > 60) and
+                 (cs_ship_date_sk - cs_sold_date_sk <= 90) then 1 else 0 end)  as ""61-90 days""
+  ,sum(case when (cs_ship_date_sk - cs_sold_date_sk > 90) and
+                 (cs_ship_date_sk - cs_sold_date_sk <= 120) then 1 else 0 end)  as ""91-120 days""
+  ,sum(case when (cs_ship_date_sk - cs_sold_date_sk  > 120) then 1 else 0 end)  as "">120 days""
+from
+   catalog_sales
+  ,warehouse
+  ,ship_mode
+  ,call_center
+  ,date_dim
+where
+d_month_seq between 1201 and 1201 + 23
+and cs_ship_date_sk   = d_date_sk
+and cs_warehouse_sk   = w_warehouse_sk
+and cs_ship_mode_sk   = sm_ship_mode_sk
+and cs_call_center_sk = cc_call_center_sk
+and cs_list_price between 248 and 277
+and sm_type = 'NEXT DAY'
+and cc_class = 'large'
+and w_gmt_offset = -5
+group by
+   substring(w_warehouse_name,1,20)
+  ,sm_type
+  ,cc_name
+order by substring(w_warehouse_name,1,20)
+        ,sm_type
+        ,cc_name
+limit 100;
+
+
+","WITH filtered_sales AS (
+    SELECT
+        cs_warehouse_sk,
+        cs_ship_mode_sk,
+        cs_call_center_sk,
+        cs_ship_date_sk,
+        cs_sold_date_sk,
+        cs_list_price
+    FROM catalog_sales
+    WHERE cs_list_price BETWEEN 248 AND 277
+),
+joined_data AS (
+    SELECT
+        substring(w_warehouse_name, 1, 20) AS warehouse_prefix,
+        sm_type,
+        cc_name,
+        fs.cs_ship_date_sk,
+        fs.cs_sold_date_sk
+    FROM filtered_sales fs
+    JOIN warehouse w ON fs.cs_warehouse_sk = w.w_warehouse_sk AND w.w_gmt_offset = -5
+    JOIN ship_mode sm ON fs.cs_ship_mode_sk = sm.sm_ship_mode_sk AND sm.sm_type = 'NEXT DAY'
+    JOIN call_center cc ON fs.cs_call_center_sk = cc.cc_call_center_sk AND cc.cc_class = 'large'
+    JOIN date_dim d ON fs.cs_ship_date_sk = d.d_date_sk AND d.d_month_seq BETWEEN 1201 AND 1224
+)
+SELECT
+    warehouse_prefix,
+    sm_type,
+    cc_name,
+    SUM(CASE WHEN (cs_ship_date_sk - cs_sold_date_sk <= 30) THEN 1 ELSE 0 END) AS ""30 days"",
+    SUM(CASE WHEN (cs_ship_date_sk - cs_sold_date_sk > 30) AND (cs_ship_date_sk - cs_sold_date_sk <= 60) THEN 1 ELSE 0 END) AS ""31-60 days"",
+    SUM(CASE WHEN (cs_ship_date_sk - cs_sold_date_sk > 60) AND (cs_ship_date_sk - cs_sold_date_sk <= 90) THEN 1 ELSE 0 END) AS ""61-90 days"",
+    SUM(CASE WHEN (cs_ship_date_sk - cs_sold_date_sk > 90) AND (cs_ship_date_sk - cs_sold_date_sk <= 120) THEN 1 ELSE 0 END) AS ""91-120 days"",
+    SUM(CASE WHEN (cs_ship_date_sk - cs_sold_date_sk > 120) THEN 1 ELSE 0 END) AS "">120 days""
+FROM joined_data
+GROUP BY
+    warehouse_prefix,
+    sm_type,
+    cc_name
+ORDER BY
+    warehouse_prefix,
+    sm_type,
+    cc_name
+LIMIT 100;",5.387874989537522,7.797457990818657,100.70504200120922,152.31579200190026,0.014599000000000008,0.011838000000000001,0.0066799999999999984,0.006429000000000001,394.9423481673343,234.26865552221008,91340800,92553216,0,8355840,36864,40960,41607168,39624704,0,0,8.722457991098054,11.541875006514601,0,0,35.90384983339403,21.297150502019097,0.008927951,0.016252333000000008,0.004620208,0.00689425,0,0,0,0,0.6909783926866463,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000012.sql
+13,dsb,agg_queries/query100.tpl,original,29e8c1b3a3bb173560726d587ba291cae6d7fd6ac01aeff8d5b4fe7520553b16,generated,5851.657499995781,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000013-first-c834bccd/queries/000013,False,"
+select  item1.i_item_sk, item2.i_item_sk, count(*) as cnt
+FROM item AS item1,
+item AS item2,
+store_sales AS s1,
+store_sales AS s2,
+date_dim,
+customer,
+customer_address,
+customer_demographics
+WHERE
+item1.i_item_sk < item2.i_item_sk
+AND s1.ss_ticket_number = s2.ss_ticket_number
+AND s1.ss_item_sk = item1.i_item_sk and s2.ss_item_sk = item2.i_item_sk
+AND s1.ss_customer_sk = c_customer_sk
+and c_current_addr_sk = ca_address_sk
+and c_current_cdemo_sk = cd_demo_sk
+AND d_year between 2000 and 2000 + 1
+and d_date_sk = s1.ss_sold_date_sk
+and item1.i_category in ('Books', 'Shoes')
+and item2.i_manager_id between 48 and 67
+and cd_marital_status = 'M'
+and cd_education_status = 'College'
+and s1.ss_list_price between 80 and 94
+and s2.ss_list_price between 80 and 94
+GROUP BY item1.i_item_sk, item2.i_item_sk
+ORDER BY cnt
+;
+
+
+","WITH
+filtered_items AS (
+    SELECT i_item_sk
+    FROM item
+    WHERE i_category IN ('Books', 'Shoes')
+),
+filtered_customers AS (
+    SELECT c_customer_sk
+    FROM customer
+    JOIN customer_address ON c_current_addr_sk = ca_address_sk
+    JOIN customer_demographics ON c_current_cdemo_sk = cd_demo_sk
+    WHERE cd_marital_status = 'M'
+    AND cd_education_status = 'College'
+),
+filtered_dates AS (
+    SELECT d_date_sk
+    FROM date_dim
+    WHERE d_year BETWEEN 2000 AND 2001
+),
+sales_pairs AS (
+    SELECT
+        s1.ss_ticket_number,
+        s1.ss_item_sk AS item1_sk,
+        s2.ss_item_sk AS item2_sk
+    FROM store_sales AS s1
+    JOIN store_sales AS s2 ON s1.ss_ticket_number = s2.ss_ticket_number
+    JOIN filtered_items i1 ON s1.ss_item_sk = i1.i_item_sk
+    JOIN filtered_items i2 ON s2.ss_item_sk = i2.i_item_sk
+    WHERE s1.ss_list_price BETWEEN 80 AND 94
+    AND s2.ss_list_price BETWEEN 80 AND 94
+    AND s1.ss_customer_sk IN (SELECT c_customer_sk FROM filtered_customers)
+    AND s1.ss_sold_date_sk IN (SELECT d_date_sk FROM filtered_dates)
+)
+SELECT
+    item1.i_item_sk,
+    item2.i_item_sk,
+    COUNT(*) AS cnt
+FROM sales_pairs
+JOIN item AS item1 ON item1.i_item_sk = sales_pairs.item1_sk
+JOIN item AS item2 ON item2.i_item_sk = sales_pairs.item2_sk
+WHERE item1.i_item_sk < item2.i_item_sk
+AND item2.i_manager_id BETWEEN 48 AND 67
+GROUP BY item1.i_item_sk, item2.i_item_sk
+ORDER BY cnt;",13.89224999002181,17.734417007886805,96.96854099456687,144.66537500265986,0.047307999999999996,0.053516999999999995,0.010040999999999998,0.013411,412.8128995748799,377.3904717038961,101187584,105381888,540672,8175616,61440,90112,126779392,104783872,0,0,17.87500000500586,23.139667013310827,0,0,37.528445415898176,34.30822470035419,0.042368827000000005,0.054859055,0.01304525,0.016649833,0,0,0,0,0.7833496857462912,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000013.sql
+14,dsb,agg_queries/query101.tpl,original,0effc3ff9330d2d485c69d92279db37af94c71d507b1ee187a9a7fbb893a7775,generated,4223.815083008958,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Referenced table \""w\"" not found!\nCandidate tables: \""ws\"""",""position"":""924""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000014-first-7e0223e4/queries/000014,False,"
+select  c_customer_sk, c_first_name, c_last_name, count(*) as cnt
+FROM
+store_sales,
+store_returns,
+web_sales,
+date_dim d1,
+date_dim d2,
+item,
+customer,
+customer_address,
+household_demographics
+WHERE
+ss_ticket_number = sr_ticket_number
+AND ss_customer_sk = ws_bill_customer_sk
+AND ss_customer_sk = c_customer_sk
+AND c_current_addr_sk = ca_address_sk
+AND c_current_hdemo_sk = hd_demo_sk
+AND ss_item_sk = sr_item_sk
+AND sr_item_sk = ws_item_sk
+AND i_item_sk = ss_item_sk
+AND i_category IN ('Books', 'Home', 'Jewelry')
+AND sr_returned_date_sk = d1.d_date_sk
+AND ws_sold_date_sk = d2.d_date_sk
+AND d2.d_date between d1.d_date AND (d1.d_date + interval '90 day')
+AND ca_state in ('KY', 'MI', 'MS', 'OH', 'TX')
+AND d1.d_year = 1999
+AND hd_income_band_sk BETWEEN 2 AND 8
+AND hd_buy_potential = '1001-5000'
+AND ss_sales_price / ss_list_price BETWEEN 73 * 0.01 AND 93 * 0.01
+GROUP BY c_customer_sk, c_first_name, c_last_name
+ORDER BY cnt
+;
+
+
+","WITH
+ss_sr AS (
+    SELECT
+        ss_ticket_number,
+        ss_customer_sk,
+        ss_item_sk,
+        ss_sales_price,
+        ss_list_price
+    FROM store_sales
+    WHERE EXISTS (
+        SELECT 1 FROM store_returns sr
+        WHERE sr_ticket_number = store_sales.ss_ticket_number
+    )
+),
+ws AS (
+    SELECT
+        ws_bill_customer_sk,
+        ws_item_sk,
+        ws_sold_date_sk
+    FROM web_sales
+),
+date_filter AS (
+    SELECT
+        d_date_sk,
+        d_date,
+        d_year
+    FROM date_dim
+    WHERE d_year = 1999
+),
+item_filter AS (
+    SELECT i_item_sk
+    FROM item
+    WHERE i_category IN ('Books', 'Home', 'Jewelry')
+),
+price_filter AS (
+    SELECT
+        ss_customer_sk,
+        ss_item_sk,
+        ss_sales_price,
+        ss_list_price
+    FROM ss_sr
+    WHERE (ss_sales_price / ss_list_price) BETWEEN 0.73 AND 0.93
+),
+joined_data AS (
+    SELECT
+        p.ss_customer_sk,
+        p.ss_item_sk,
+        w.ws_sold_date_sk,
+        d1.d_date_sk,
+        d2.d_date_sk
+    FROM price_filter p
+    JOIN ws ON p.ss_customer_sk = ws.ws_bill_customer_sk AND p.ss_item_sk = ws.ws_item_sk
+    JOIN date_filter d1 ON EXISTS (
+        SELECT 1 FROM store_returns sr
+        WHERE sr_ticket_number = (
+            SELECT ss_ticket_number
+            FROM ss_sr
+            WHERE ss_customer_sk = p.ss_customer_sk AND ss_item_sk = p.ss_item_sk
+            LIMIT 1
+        )
+        AND sr_returned_date_sk = d1.d_date_sk
+    )
+    JOIN date_filter d2 ON d2.d_date BETWEEN d1.d_date AND (d1.d_date + interval '90 day')
+)
+SELECT
+    c_customer_sk,
+    c_first_name,
+    c_last_name,
+    COUNT(*) AS cnt
+FROM joined_data jd
+JOIN customer c ON jd.ss_customer_sk = c.c_customer_sk
+JOIN customer_address ca ON c.c_current_addr_sk = ca.ca_address_sk
+JOIN household_demographics hd ON c.c_current_hdemo_sk = hd.hd_demo_sk
+JOIN item_filter i ON jd.ss_item_sk = i.i_item_sk
+WHERE ca.ca_state IN ('KY', 'MI', 'MS', 'OH', 'TX')
+AND hd.hd_income_band_sk BETWEEN 2 AND 8
+AND hd.hd_buy_potential = '1001-5000'
+GROUP BY c_customer_sk, c_first_name, c_last_name
+ORDER BY cnt;",18.579208001028746,0.8776250033406541,103.42770800343715,124.43395800073631,0.044886,0.000785999999999995,0.006601000000000001,9.89999999999984e-05,277.12160818237857,100.84033575060722,86605824,53624832,327680,0,98304,0,53927936,,0,,25.33150000090245,3.0845829896861687,0,0,25.192873471125324,9.167303250055202,0.031117517,,0.017719,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000014.sql
+15,dsb,agg_queries/query102.tpl,original,ef7a4850e7a1ea3a911e29f642bab4f86d899584d9ab6d6a7e109cea4d18b92d,generated,4738.591125002131,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Referenced column \""fi_item_sk\"" not found in FROM clause!\nCandidate bindings: \""i_item_sk\"", \""ss_item_sk\"", \""ss_cdemo_sk\"", \""ss_hdemo_sk\"", \""ss_store_sk\"""",""candidates"":""i_item_sk,ss_item_sk,ss_cdemo_sk,ss_hdemo_sk,ss_store_sk"",""position"":""1082"",""error_subtype"":""COLUMN_NOT_FOUND"",""name"":""fi_item_sk""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000015-first-84afbf67/queries/000015,False,"
+select 
+    cd_gender,
+    cd_marital_status,
+    cd_education_status,
+    hd_vehicle_count,
+    count(*) as cnt
+from
+    store_sales,
+    web_sales,
+    date_dim d1,
+    date_dim d2,
+    customer,
+    inventory,
+    store,
+    warehouse,
+    item,
+    customer_demographics,
+    household_demographics,
+    customer_address
+    where
+      ss_item_sk = i_item_sk
+      and ws_item_sk = ss_item_sk
+      and ss_sold_date_sk = d1.d_date_sk
+      and ws_sold_date_sk = d2.d_date_sk
+			and d2.d_date between d1.d_date and (d1.d_date + interval '30 day')
+      and ss_customer_sk = c_customer_sk
+      and ws_bill_customer_sk = c_customer_sk
+      and ws_warehouse_sk = inv_warehouse_sk
+      and ws_warehouse_sk = w_warehouse_sk
+      and inv_item_sk = ss_item_sk
+      and inv_date_sk = ss_sold_date_sk
+      and inv_quantity_on_hand >= ss_quantity
+      and s_state = w_state
+      AND i_category IN ('Home', 'Sports', 'Women')
+      and i_manager_id IN (8, 9, 14, 18, 40, 55, 57, 78, 80, 95)
+      and c_current_cdemo_sk = cd_demo_sk
+      and c_current_hdemo_sk = hd_demo_sk
+      and c_current_addr_sk = ca_address_sk
+      and ca_state in ('GA', 'KY', 'MI', 'NC', 'NV')
+      and d1.d_year = 1999
+      and ws_wholesale_cost BETWEEN 73 AND 93
+    group by cd_gender, cd_marital_status, cd_education_status, hd_vehicle_count
+    order by cnt
+    ;
+
+
+","WITH
+-- Pre-filter and join the most selective tables first
+filtered_items AS (
+    SELECT i_item_sk
+    FROM item
+    WHERE i_category IN ('Home', 'Sports', 'Women')
+      AND i_manager_id IN (8, 9, 14, 18, 40, 55, 57, 78, 80, 95)
+),
+filtered_customers AS (
+    SELECT c_customer_sk, c_current_cdemo_sk, c_current_hdemo_sk, c_current_addr_sk
+    FROM customer
+    JOIN customer_demographics cd ON c_current_cdemo_sk = cd_demo_sk
+    JOIN household_demographics hd ON c_current_hdemo_sk = hd_demo_sk
+    JOIN customer_address ca ON c_current_addr_sk = ca_address_sk
+    WHERE ca_state IN ('GA', 'KY', 'MI', 'NC', 'NV')
+),
+filtered_dates AS (
+    SELECT d1.d_date_sk, d1.d_date
+    FROM date_dim d1
+    WHERE d1.d_year = 1999
+),
+filtered_inventory AS (
+    SELECT inv_item_sk, inv_warehouse_sk, inv_date_sk
+    FROM inventory
+    JOIN warehouse w ON inv_warehouse_sk = w_warehouse_sk
+    JOIN store s ON w_state = s_state
+),
+filtered_store_sales AS (
+    SELECT ss_item_sk, ss_customer_sk, ss_sold_date_sk, ss_quantity
+    FROM store_sales
+    JOIN filtered_items fi ON ss_item_sk = fi_item_sk
+    JOIN filtered_dates fd ON ss_sold_date_sk = fd_d_date_sk
+),
+filtered_web_sales AS (
+    SELECT ws_item_sk, ws_bill_customer_sk, ws_warehouse_sk, ws_sold_date_sk, ws_wholesale_cost
+    FROM web_sales
+    JOIN filtered_items fi ON ws_item_sk = fi_item_sk
+    JOIN filtered_dates fd ON ws_sold_date_sk = fd_d_date_sk
+    WHERE ws_wholesale_cost BETWEEN 73 AND 93
+)
+-- Final join and aggregation
+SELECT
+    cd_gender,
+    cd_marital_status,
+    cd_education_status,
+    hd_vehicle_count,
+    COUNT(*) AS cnt
+FROM filtered_store_sales fss
+JOIN filtered_web_sales fws ON fss.ss_item_sk = fws.ws_item_sk
+JOIN filtered_customers fc ON fss.ss_customer_sk = fc.c_customer_sk
+JOIN filtered_inventory fi ON fss.ss_item_sk = fi.inv_item_sk
+JOIN date_dim d2 ON fws.ws_sold_date_sk = d2.d_date_sk
+WHERE d2.d_date BETWEEN (
+    SELECT d_date FROM date_dim WHERE d_date_sk = fss.ss_sold_date_sk
+) AND (
+    SELECT d_date FROM date_dim WHERE d_date_sk = fss.ss_sold_date_sk + INTERVAL '30 day'
+)
+  AND fi.inv_date_sk = fss.ss_sold_date_sk
+  AND fi.inv_quantity_on_hand >= fss.ss_quantity
+GROUP BY cd_gender, cd_marital_status, cd_education_status, hd_vehicle_count
+ORDER BY cnt;",19.68358299927786,0.9617500036256388,102.89100000227336,128.76620900351554,0.06914199999999998,0.0007520000000000027,0.008749999999999999,0.00023799999999999863,395.72063685182536,102.93735339411123,99614720,54607872,0,0,110592,0,41869312,,0,,24.508125003194436,3.4330000053159893,0,0,35.97460335016594,9.357941217646475,0.048427998,,0.018754792,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000015.sql
+16,dsb,multi_block_queries/query001.tpl,original,3d814f514c1b03ac3dd6ca937ce91f5be5a0992134f242e79607644b442f0d64,generated,3346.073166001588,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000016-first-db5ce25f/queries/000016,False,"
+with customer_total_return as
+(select sr_customer_sk as ctr_customer_sk
+,sr_store_sk as ctr_store_sk
+,sr_reason_sk as ctr_reason_sk
+,sum(SR_RETURN_AMT_INC_TAX) as ctr_total_return
+from store_returns
+,date_dim
+where sr_returned_date_sk = d_date_sk
+and d_year =1999
+and sr_return_amt / sr_return_quantity between 80 and 139
+group by sr_customer_sk
+,sr_store_sk, sr_reason_sk)
+ select  c_customer_id
+from customer_total_return ctr1
+,store
+,customer
+,customer_demographics
+where ctr1.ctr_total_return > (select avg(ctr_total_return)*1.2
+from customer_total_return ctr2
+where ctr1.ctr_store_sk = ctr2.ctr_store_sk
+)
+and ctr1.ctr_reason_sk BETWEEN 72 AND 75
+and s_store_sk = ctr1.ctr_store_sk
+and s_state IN ('IA', 'KS', 'NC')
+and ctr1.ctr_customer_sk = c_customer_sk
+and c_current_cdemo_sk = cd_demo_sk
+and cd_marital_status IN ('U', 'D')
+and cd_education_status IN ('2 yr Degree', 'College')
+and cd_gender = 'F'
+and c_birth_month = 8
+and c_birth_year BETWEEN 1987 AND 1993
+order by c_customer_id
+limit 100;
+
+
+","WITH customer_total_return AS (
+    SELECT
+        sr_customer_sk AS ctr_customer_sk,
+        sr_store_sk AS ctr_store_sk,
+        sr_reason_sk AS ctr_reason_sk,
+        SUM(SR_RETURN_AMT_INC_TAX) AS ctr_total_return
+    FROM store_returns
+    JOIN date_dim ON sr_returned_date_sk = d_date_sk
+    WHERE d_year = 1999
+      AND (sr_return_amt / sr_return_quantity) BETWEEN 80 AND 139
+    GROUP BY sr_customer_sk, sr_store_sk, sr_reason_sk
+),
+store_avg AS (
+    SELECT
+        ctr_store_sk,
+        AVG(ctr_total_return) * 1.2 AS avg_return_threshold
+    FROM customer_total_return
+    GROUP BY ctr_store_sk
+)
+SELECT
+    c_customer_id
+FROM customer_total_return ctr1
+JOIN store_avg sa ON ctr1.ctr_store_sk = sa.ctr_store_sk
+JOIN store s ON s_store_sk = ctr1.ctr_store_sk
+JOIN customer c ON ctr1.ctr_customer_sk = c_customer_sk
+JOIN customer_demographics cd ON c_current_cdemo_sk = cd_demo_sk
+WHERE ctr1.ctr_total_return > sa.avg_return_threshold
+  AND ctr1.ctr_reason_sk BETWEEN 72 AND 75
+  AND s_state IN ('IA', 'KS', 'NC')
+  AND cd_marital_status IN ('U', 'D')
+  AND cd_education_status IN ('2 yr Degree', 'College')
+  AND cd_gender = 'F'
+  AND c_birth_month = 8
+  AND c_birth_year BETWEEN 1987 AND 1993
+ORDER BY c_customer_id
+LIMIT 100;",7.745249997242354,10.743458013166673,97.4181669880636,134.26241600245703,0.017175000000000003,0.022678000000000004,0.005131999999999998,0.006423999999999999,288.0087796771216,270.88112565185224,73891840,80166912,278528,2326528,69632,57344,20594688,22577152,0,0,11.309207999147475,15.100916003575549,0,0,26.182616334283782,24.625556877441113,0.007311791999999998,0.013326336000000001,0.006862959,0.009699792,0,0,0,0,0.7209270970063961,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000016.sql
+17,dsb,multi_block_queries/query010.tpl,original,5f4573a1aaebf7985f07dc9ca1d70f50fe308077893e8d1e7f552f6ffbef96ff,generated,6579.374374996405,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000017-first-d6af8889/queries/000017,False,"
+select 
+  cd_gender,
+  cd_marital_status,
+  cd_education_status,
+  count(*) cnt1,
+  cd_purchase_estimate,
+  count(*) cnt2,
+  cd_credit_rating,
+  count(*) cnt3,
+  cd_dep_count,
+  count(*) cnt4,
+  cd_dep_employed_count,
+  count(*) cnt5,
+  cd_dep_college_count,
+  count(*) cnt6
+ from
+  customer c,customer_address ca,customer_demographics
+ where
+  c.c_current_addr_sk = ca.ca_address_sk and
+  ca_county in ('Charleston County','Cherokee County','Giles County','Morgan County','Wayne County') and
+  c.c_birth_month in (3, 7) and
+  cd_demo_sk = c.c_current_cdemo_sk
+  and cd_marital_status in ('W', 'W', 'S')
+  and cd_education_status in ('College', 'College', 'College')
+  and cd_gender = 'F' and
+  exists (select *
+          from store_sales,date_dim, item
+          where c.c_customer_sk = ss_customer_sk and
+                ss_sold_date_sk = d_date_sk and
+                d_year = 2002 and
+                d_moy between 8 and 8+3 and
+                ss_item_sk = i_item_sk and
+                i_category in ('Books', 'Home', 'Jewelry')
+                and ss_sales_price / ss_list_price BETWEEN 77 * 0.01 AND 87 * 0.01
+                and i_manager_id BETWEEN 91 and 100
+                ) and
+   (exists (select *
+            from web_sales,date_dim, item
+            where c.c_customer_sk = ws_bill_customer_sk and
+                  ws_sold_date_sk = d_date_sk and
+                  d_year = 2002 and
+                  d_moy between 8 ANd 8+3 and
+                  ws_item_sk = i_item_sk and
+                  i_category in ('Books', 'Home', 'Jewelry')
+                  and i_manager_id BETWEEN 91 and 100
+                  and ws_sales_price / ws_list_price BETWEEN 77 * 0.01 AND 87 * 0.01
+                  ) or
+    exists (select *
+            from catalog_sales,date_dim, item
+            where c.c_customer_sk = cs_ship_customer_sk and
+                  cs_sold_date_sk = d_date_sk and
+                  d_year = 2002 and
+                  d_moy between 8 and 8+3 and
+                  cs_item_sk = i_item_sk and
+                  i_category in ('Books', 'Home', 'Jewelry')
+                  and i_manager_id BETWEEN 91 and 100
+                  and cs_sales_price / cs_list_price BETWEEN 77 * 0.01 AND 87 * 0.01
+                  ))
+ group by cd_gender,
+          cd_marital_status,
+          cd_education_status,
+          cd_purchase_estimate,
+          cd_credit_rating,
+          cd_dep_count,
+          cd_dep_employed_count,
+          cd_dep_college_count
+ order by cd_gender,
+          cd_marital_status,
+          cd_education_status,
+          cd_purchase_estimate,
+          cd_credit_rating,
+          cd_dep_count,
+          cd_dep_employed_count,
+          cd_dep_college_count
+limit 100;
+
+
+","WITH
+store_sales_filtered AS (
+    SELECT DISTINCT ss_customer_sk
+    FROM store_sales, date_dim, item
+    WHERE ss_sold_date_sk = d_date_sk
+      AND d_year = 2002
+      AND d_moy BETWEEN 8 AND 11
+      AND ss_item_sk = i_item_sk
+      AND i_category IN ('Books', 'Home', 'Jewelry')
+      AND i_manager_id BETWEEN 91 AND 100
+      AND ss_sales_price / ss_list_price BETWEEN 0.77 AND 0.87
+),
+web_sales_filtered AS (
+    SELECT DISTINCT ws_bill_customer_sk
+    FROM web_sales, date_dim, item
+    WHERE ws_sold_date_sk = d_date_sk
+      AND d_year = 2002
+      AND d_moy BETWEEN 8 AND 11
+      AND ws_item_sk = i_item_sk
+      AND i_category IN ('Books', 'Home', 'Jewelry')
+      AND i_manager_id BETWEEN 91 AND 100
+      AND ws_sales_price / ws_list_price BETWEEN 0.77 AND 0.87
+),
+catalog_sales_filtered AS (
+    SELECT DISTINCT cs_ship_customer_sk
+    FROM catalog_sales, date_dim, item
+    WHERE cs_sold_date_sk = d_date_sk
+      AND d_year = 2002
+      AND d_moy BETWEEN 8 AND 11
+      AND cs_item_sk = i_item_sk
+      AND i_category IN ('Books', 'Home', 'Jewelry')
+      AND i_manager_id BETWEEN 91 AND 100
+      AND cs_sales_price / cs_list_price BETWEEN 0.77 AND 0.87
+),
+customer_filtered AS (
+    SELECT
+        c.c_customer_sk,
+        c.c_current_addr_sk,
+        c.c_current_cdemo_sk,
+        c.c_birth_month
+    FROM customer c
+    WHERE c.c_birth_month IN (3, 7)
+),
+address_filtered AS (
+    SELECT
+        ca.ca_address_sk,
+        ca.ca_county
+    FROM customer_address ca
+    WHERE ca_county IN ('Charleston County', 'Cherokee County', 'Giles County', 'Morgan County', 'Wayne County')
+),
+demographics_filtered AS (
+    SELECT
+        cd_demo_sk,
+        cd_gender,
+        cd_marital_status,
+        cd_education_status,
+        cd_purchase_estimate,
+        cd_credit_rating,
+        cd_dep_count,
+        cd_dep_employed_count,
+        cd_dep_college_count
+    FROM customer_demographics
+    WHERE cd_marital_status IN ('W', 'S')
+      AND cd_education_status = 'College'
+      AND cd_gender = 'F'
+)
+SELECT
+    cd_gender,
+    cd_marital_status,
+    cd_education_status,
+    COUNT(*) AS cnt1,
+    cd_purchase_estimate,
+    COUNT(*) AS cnt2,
+    cd_credit_rating,
+    COUNT(*) AS cnt3,
+    cd_dep_count,
+    COUNT(*) AS cnt4,
+    cd_dep_employed_count,
+    COUNT(*) AS cnt5,
+    cd_dep_college_count,
+    COUNT(*) AS cnt6
+FROM (
+    SELECT
+        cf.c_customer_sk,
+        df.*
+    FROM customer_filtered cf
+    JOIN address_filtered af ON cf.c_current_addr_sk = af.ca_address_sk
+    JOIN demographics_filtered df ON cf.c_current_cdemo_sk = df.cd_demo_sk
+    WHERE EXISTS (
+        SELECT 1
+        FROM store_sales_filtered ssf
+        WHERE cf.c_customer_sk = ssf.ss_customer_sk
+    )
+    AND (
+        EXISTS (
+            SELECT 1
+            FROM web_sales_filtered wsf
+            WHERE cf.c_customer_sk = wsf.ws_bill_customer_sk
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM catalog_sales_filtered csf
+            WHERE cf.c_customer_sk = csf.cs_ship_customer_sk
+        )
+    )
+) AS filtered_customers
+GROUP BY
+    cd_gender,
+    cd_marital_status,
+    cd_education_status,
+    cd_purchase_estimate,
+    cd_credit_rating,
+    cd_dep_count,
+    cd_dep_employed_count,
+    cd_dep_college_count
+ORDER BY
+    cd_gender,
+    cd_marital_status,
+    cd_education_status,
+    cd_purchase_estimate,
+    cd_credit_rating,
+    cd_dep_count,
+    cd_dep_employed_count,
+    cd_dep_college_count
+LIMIT 100;",17.704292011330836,21.033208002336323,103.42450000462122,149.90308300184552,0.058228999999999996,0.06720000000000001,0.009969,0.014406000000000002,385.20602776068614,387.986464028385,102907904,107937792,245760,10305536,208896,258048,45891584,88973312,0,0,24.609707994386554,29.686750000109896,0,0,35.018729796426015,35.27149672985318,0.042580041000000006,0.06832217900000001,0.016579708,0.018708833,0,0,0,0,0.8417304678090133,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000017.sql
+18,dsb,multi_block_queries/query014.tpl,original,914b5a69780ab834a16c8bf25ffd3d4d577ff44b60c0362ab00ec6d16c829bb2,generated,9507.270833011717,mistral.ministral-3-14b-instruct,error,ok,not_checked,False,"Binder Error: {""exception_type"":""Binder"",""exception_message"":""Ambiguous reference to column name \""ss_item_sk\"" (use: \""store_sales.ss_item_sk\"" or \""ci.ss_item_sk\"")""}",/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000018-first-3a2243d6/queries/000018,False,"
+with  cross_items as
+ (select i_item_sk ss_item_sk
+ from item,
+ (select iss.i_brand_id brand_id
+     ,iss.i_class_id class_id
+     ,iss.i_category_id category_id
+ from store_sales
+     ,item iss
+     ,date_dim d1
+ where ss_item_sk = iss.i_item_sk
+   and ss_sold_date_sk = d1.d_date_sk
+   and d1.d_year between 2000 AND 2000 + 2
+   and i_category IN ('Shoes', 'Sports', 'Women')
+   and i_manager_id BETWEEN 91 and 100
+   and ss_wholesale_cost BETWEEN 73 AND 93
+intersect
+ select ics.i_brand_id
+     ,ics.i_class_id
+     ,ics.i_category_id
+ from catalog_sales
+     ,item ics
+     ,date_dim d2
+ where cs_item_sk = ics.i_item_sk
+   and cs_sold_date_sk = d2.d_date_sk
+   and d2.d_year between 2000 AND 2000 + 2
+   and i_category IN ('Shoes', 'Sports', 'Women')
+   and i_manager_id BETWEEN 91 and 100
+   and cs_wholesale_cost BETWEEN 73 AND 93
+intersect
+ select iws.i_brand_id
+     ,iws.i_class_id
+     ,iws.i_category_id
+ from web_sales
+     ,item iws
+     ,date_dim d3
+ where ws_item_sk = iws.i_item_sk
+   and ws_sold_date_sk = d3.d_date_sk
+   and ws_wholesale_cost BETWEEN 73 AND 93
+   and d3.d_year between 2000 AND 2000 + 2) x
+ where i_brand_id = brand_id
+      and i_class_id = class_id
+      and i_category_id = category_id
+      and i_category IN ('Shoes', 'Sports', 'Women')
+      and i_manager_id BETWEEN 91 and 100
+),
+ avg_sales as
+(select avg(quantity*list_price) average_sales
+  from (select ss_quantity quantity
+             ,ss_list_price list_price
+       from store_sales
+           ,date_dim
+       where ss_sold_date_sk = d_date_sk
+         and d_year between 2000 and 2000 + 2
+         and ss_wholesale_cost BETWEEN 73 AND 93
+       union all
+       select cs_quantity quantity
+             ,cs_list_price list_price
+       from catalog_sales
+           ,date_dim
+       where cs_sold_date_sk = d_date_sk
+         and d_year between 2000 and 2000 + 2
+         and cs_wholesale_cost BETWEEN 73 AND 93
+       union all
+       select ws_quantity quantity
+             ,ws_list_price list_price
+       from web_sales
+           ,date_dim
+       where ws_sold_date_sk = d_date_sk
+        and ws_wholesale_cost BETWEEN 73 AND 93
+         and d_year between 2000 and 2000 + 2) x)
+  select  this_year.channel ty_channel
+                           ,this_year.i_brand_id ty_brand
+                           ,this_year.i_class_id ty_class
+                           ,this_year.i_category_id ty_category
+                           ,this_year.sales ty_sales
+                           ,this_year.number_sales ty_number_sales
+                           ,last_year.channel ly_channel
+                           ,last_year.i_brand_id ly_brand
+                           ,last_year.i_class_id ly_class
+                           ,last_year.i_category_id ly_category
+                           ,last_year.sales ly_sales
+                           ,last_year.number_sales ly_number_sales
+ from
+ (select 'store' channel, i_brand_id,i_class_id,i_category_id
+        ,sum(ss_quantity*ss_list_price) sales, count(*) number_sales
+ from store_sales
+     ,item
+     ,date_dim
+ where ss_item_sk in (select ss_item_sk from cross_items)
+   and ss_item_sk = i_item_sk
+   and ss_sold_date_sk = d_date_sk
+   and d_week_seq = (select d_week_seq
+                     from date_dim
+                     where d_year = 2000 + 1
+                       and d_moy = 12
+                       and d_dom = 11)
+   and i_category IN ('Shoes', 'Sports', 'Women')
+   and i_manager_id BETWEEN 91 and 100
+   and ss_wholesale_cost BETWEEN 73 AND 93
+ group by i_brand_id,i_class_id,i_category_id
+ having sum(ss_quantity*ss_list_price) > (select average_sales from avg_sales)) this_year,
+ (select 'store' channel, i_brand_id,i_class_id
+        ,i_category_id, sum(ss_quantity*ss_list_price) sales, count(*) number_sales
+ from store_sales
+     ,item
+     ,date_dim
+ where ss_item_sk in (select ss_item_sk from cross_items)
+   and ss_item_sk = i_item_sk
+   and ss_sold_date_sk = d_date_sk
+   and d_week_seq = (select d_week_seq
+                     from date_dim
+                     where d_year = 2000
+                       and d_moy = 12
+                       and d_dom = 11)
+   and i_category IN ('Shoes', 'Sports', 'Women')
+   and ss_wholesale_cost BETWEEN 73 AND 93
+   and i_manager_id BETWEEN 91 and 100
+group by i_brand_id,i_class_id,i_category_id
+ having sum(ss_quantity*ss_list_price) > (select average_sales from avg_sales)) last_year
+ where this_year.i_brand_id= last_year.i_brand_id
+   and this_year.i_class_id = last_year.i_class_id
+   and this_year.i_category_id = last_year.i_category_id
+ order by this_year.channel, this_year.i_brand_id, this_year.i_class_id, this_year.i_category_id
+ limit 100;
+
+
+","WITH
+cross_items AS (
+    SELECT DISTINCT i_item_sk AS ss_item_sk
+    FROM item
+    WHERE EXISTS (
+        SELECT 1
+        FROM store_sales ss
+        JOIN date_dim d1 ON ss.ss_sold_date_sk = d1.d_date_sk
+        JOIN item iss ON ss.ss_item_sk = iss.i_item_sk
+        WHERE d1.d_year BETWEEN 2000 AND 2002
+          AND iss.i_category IN ('Shoes', 'Sports', 'Women')
+          AND iss.i_manager_id BETWEEN 91 AND 100
+          AND ss.ss_wholesale_cost BETWEEN 73 AND 93
+    )
+    AND EXISTS (
+        SELECT 1
+        FROM catalog_sales cs
+        JOIN date_dim d2 ON cs.cs_sold_date_sk = d2.d_date_sk
+        JOIN item ics ON cs.cs_item_sk = ics.i_item_sk
+        WHERE d2.d_year BETWEEN 2000 AND 2002
+          AND ics.i_category IN ('Shoes', 'Sports', 'Women')
+          AND ics.i_manager_id BETWEEN 91 AND 100
+          AND ics.i_brand_id = item.i_brand_id
+          AND ics.i_class_id = item.i_class_id
+          AND ics.i_category_id = item.i_category_id
+          AND cs.cs_wholesale_cost BETWEEN 73 AND 93
+    )
+    AND EXISTS (
+        SELECT 1
+        FROM web_sales ws
+        JOIN date_dim d3 ON ws.ws_sold_date_sk = d3.d_date_sk
+        JOIN item iws ON ws.ws_item_sk = iws.i_item_sk
+        WHERE d3.d_year BETWEEN 2000 AND 2002
+          AND iws.i_brand_id = item.i_brand_id
+          AND iws.i_class_id = item.i_class_id
+          AND iws.i_category_id = item.i_category_id
+          AND ws.ws_wholesale_cost BETWEEN 73 AND 93
+    )
+    AND item.i_category IN ('Shoes', 'Sports', 'Women')
+    AND item.i_manager_id BETWEEN 91 AND 100
+),
+
+avg_sales AS (
+    SELECT AVG(quantity * list_price) AS average_sales
+    FROM (
+        SELECT ss_quantity AS quantity, ss_list_price AS list_price
+        FROM store_sales
+        JOIN date_dim ON ss_sold_date_sk = d_date_sk
+        WHERE d_year BETWEEN 2000 AND 2002
+          AND ss_wholesale_cost BETWEEN 73 AND 93
+
+        UNION ALL
+
+        SELECT cs_quantity AS quantity, cs_list_price AS list_price
+        FROM catalog_sales
+        JOIN date_dim ON cs_sold_date_sk = d_date_sk
+        WHERE d_year BETWEEN 2000 AND 2002
+          AND cs_wholesale_cost BETWEEN 73 AND 93
+
+        UNION ALL
+
+        SELECT ws_quantity AS quantity, ws_list_price AS list_price
+        FROM web_sales
+        JOIN date_dim ON ws_sold_date_sk = d_date_sk
+        WHERE d_year BETWEEN 2000 AND 2002
+          AND ws_wholesale_cost BETWEEN 73 AND 93
+    ) x
+),
+
+this_year_store AS (
+    SELECT
+        'store' AS channel,
+        i_brand_id,
+        i_class_id,
+        i_category_id,
+        SUM(ss_quantity * ss_list_price) AS sales,
+        COUNT(*) AS number_sales
+    FROM store_sales
+    JOIN item ON ss_item_sk = i_item_sk
+    JOIN date_dim ON ss_sold_date_sk = d_date_sk
+    JOIN cross_items ci ON ss_item_sk = ci.ss_item_sk
+    WHERE d_week_seq = (
+        SELECT d_week_seq
+        FROM date_dim
+        WHERE d_year = 2001
+          AND d_moy = 12
+          AND d_dom = 11
+    )
+      AND i_category IN ('Shoes', 'Sports', 'Women')
+      AND i_manager_id BETWEEN 91 AND 100
+      AND ss_wholesale_cost BETWEEN 73 AND 93
+    GROUP BY i_brand_id, i_class_id, i_category_id
+    HAVING SUM(ss_quantity * ss_list_price) > (SELECT average_sales FROM avg_sales)
+),
+
+last_year_store AS (
+    SELECT
+        'store' AS channel,
+        i_brand_id,
+        i_class_id,
+        i_category_id,
+        SUM(ss_quantity * ss_list_price) AS sales,
+        COUNT(*) AS number_sales
+    FROM store_sales
+    JOIN item ON ss_item_sk = i_item_sk
+    JOIN date_dim ON ss_sold_date_sk = d_date_sk
+    JOIN cross_items ci ON ss_item_sk = ci.ss_item_sk
+    WHERE d_week_seq = (
+        SELECT d_week_seq
+        FROM date_dim
+        WHERE d_year = 2000
+          AND d_moy = 12
+          AND d_dom = 11
+    )
+      AND i_category IN ('Shoes', 'Sports', 'Women')
+      AND i_manager_id BETWEEN 91 AND 100
+      AND ss_wholesale_cost BETWEEN 73 AND 93
+    GROUP BY i_brand_id, i_class_id, i_category_id
+    HAVING SUM(ss_quantity * ss_list_price) > (SELECT average_sales FROM avg_sales)
+)
+
+SELECT
+    this_year_store.channel AS ty_channel,
+    this_year_store.i_brand_id AS ty_brand,
+    this_year_store.i_class_id AS ty_class,
+    this_year_store.i_category_id AS ty_category,
+    this_year_store.sales AS ty_sales,
+    this_year_store.number_sales AS ty_number_sales,
+    last_year_store.channel AS ly_channel,
+    last_year_store.i_brand_id AS ly_brand,
+    last_year_store.i_class_id AS ly_class,
+    last_year_store.i_category_id AS ly_category,
+    last_year_store.sales AS ly_sales,
+    last_year_store.number_sales AS ly_number_sales
+FROM this_year_store
+JOIN last_year_store
+    ON this_year_store.i_brand_id = last_year_store.i_brand_id
+    AND this_year_store.i_class_id = last_year_store.i_class_id
+    AND this_year_store.i_category_id = last_year_store.i_category_id
+ORDER BY this_year_store.channel, this_year_store.i_brand_id, this_year_store.i_class_id, this_year_store.i_category_id
+LIMIT 100;",18.6420419922797,1.2511250097304583,107.24970800220035,137.55574999959208,0.09288199999999999,0.001120999999999997,0.01943,0.00015899999999999942,602.4661893075457,102.30792207373099,140165120,54509568,49152,0,253952,0,158171136,,0,,26.919042007648386,6.419665995053947,0,0,54.76965357341325,9.300720188521,0.080174078,,0.017349417,,0,,0,,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000018.sql
+19,dsb,multi_block_queries/query023.tpl,original,40d2abeefb54e4d730fb741665672f90f57784af1f977cf3378cc6ca7c969ba6,generated,4537.932583989459,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000019-first-49129d9d/queries/000019,False,"
+with frequent_ss_items as
+ (select substring(i_item_desc,1,30) itemdesc,i_item_sk item_sk,d_date solddate,count(*) cnt
+  from store_sales
+      ,date_dim
+      ,item
+  where ss_sold_date_sk = d_date_sk
+    and ss_item_sk = i_item_sk
+    and d_year = 2000
+    and i_manager_id BETWEEN 48 and 67
+     AND i_category IN ('Electronics', 'Home', 'Women')
+  group by substring(i_item_desc,1,30),i_item_sk,d_date
+  having count(*) >4),
+ max_store_sales as
+ (select max(csales) tpcds_cmax
+  from (select c_customer_sk,sum(ss_quantity*ss_sales_price) csales
+        from store_sales
+            ,customer
+            ,date_dim
+        where ss_customer_sk = c_customer_sk
+         and ss_sold_date_sk = d_date_sk
+         and d_year = 2000
+         and ss_wholesale_cost BETWEEN 85 AND 95
+        group by c_customer_sk) tmp1),
+ best_ss_customer as
+ (select c_customer_sk,sum(ss_quantity*ss_sales_price) ssales
+  from store_sales
+      ,customer
+  where ss_customer_sk = c_customer_sk
+  and c_birth_year BETWEEN 1965 AND 1971
+  group by c_customer_sk
+  having sum(ss_quantity*ss_sales_price) > (95/100.0) * (select
+  *
+from
+ max_store_sales))
+  select  sum(sales)
+ from (select cs_quantity*cs_list_price sales
+       from catalog_sales
+           ,date_dim
+       where d_year = 2000
+         and d_moy = 11
+         and cs_sold_date_sk = d_date_sk
+         and cs_item_sk in (select item_sk from frequent_ss_items)
+         and cs_bill_customer_sk in (select c_customer_sk from best_ss_customer)
+         and cs_wholesale_cost BETWEEN 85 AND 95
+      union all
+      select ws_quantity*ws_list_price sales
+       from web_sales
+           ,date_dim
+       where d_year = 2000
+         and d_moy = 11
+         and ws_sold_date_sk = d_date_sk
+         and ws_item_sk in (select item_sk from frequent_ss_items)
+         and ws_bill_customer_sk in (select c_customer_sk from best_ss_customer)
+         and ws_wholesale_cost BETWEEN 85 AND 95) tmp2
+ limit 100;
+
+
+","WITH
+frequent_ss_items AS (
+    SELECT
+        SUBSTRING(i_item_desc, 1, 30) AS itemdesc,
+        i_item_sk AS item_sk,
+        d_date AS solddate,
+        COUNT(*) AS cnt
+    FROM store_sales
+    JOIN date_dim ON ss_sold_date_sk = d_date_sk
+    JOIN item ON ss_item_sk = i_item_sk
+    WHERE d_year = 2000
+      AND i_manager_id BETWEEN 48 AND 67
+      AND i_category IN ('Electronics', 'Home', 'Women')
+    GROUP BY SUBSTRING(i_item_desc, 1, 30), i_item_sk, d_date
+    HAVING COUNT(*) > 4
+),
+max_store_sales AS (
+    SELECT MAX(csales) AS tpcds_cmax
+    FROM (
+        SELECT
+            c_customer_sk,
+            SUM(ss_quantity * ss_sales_price) AS csales
+        FROM store_sales
+        JOIN customer ON ss_customer_sk = c_customer_sk
+        JOIN date_dim ON ss_sold_date_sk = d_date_sk
+        WHERE d_year = 2000
+          AND ss_wholesale_cost BETWEEN 85 AND 95
+        GROUP BY c_customer_sk
+    ) tmp1
+),
+best_ss_customer AS (
+    SELECT
+        c_customer_sk,
+        SUM(ss_quantity * ss_sales_price) AS ssales
+    FROM store_sales
+    JOIN customer ON ss_customer_sk = c_customer_sk
+    WHERE c_birth_year BETWEEN 1965 AND 1971
+    GROUP BY c_customer_sk
+    HAVING SUM(ss_quantity * ss_sales_price) > (95/100.0) * (SELECT tpcds_cmax FROM max_store_sales)
+),
+customer_filter AS (
+    SELECT c_customer_sk FROM best_ss_customer
+),
+item_filter AS (
+    SELECT item_sk FROM frequent_ss_items
+),
+sales_data AS (
+    SELECT
+        cs_quantity * cs_list_price AS sales
+    FROM catalog_sales
+    JOIN date_dim ON cs_sold_date_sk = d_date_sk
+    WHERE d_year = 2000
+      AND d_moy = 11
+      AND cs_item_sk IN (SELECT item_sk FROM item_filter)
+      AND cs_bill_customer_sk IN (SELECT c_customer_sk FROM customer_filter)
+      AND cs_wholesale_cost BETWEEN 85 AND 95
+
+    UNION ALL
+
+    SELECT
+        ws_quantity * ws_list_price AS sales
+    FROM web_sales
+    JOIN date_dim ON ws_sold_date_sk = d_date_sk
+    WHERE d_year = 2000
+      AND d_moy = 11
+      AND ws_item_sk IN (SELECT item_sk FROM item_filter)
+      AND ws_bill_customer_sk IN (SELECT c_customer_sk FROM customer_filter)
+      AND ws_wholesale_cost BETWEEN 85 AND 95
+)
+SELECT SUM(sales)
+FROM sales_data
+LIMIT 100;",20.489000002271496,32.74962501018308,106.99899999599438,180.03237499215174,0.117538,0.141172,0.018502,0.027357,663.9660304793696,514.5982585986802,136822784,142737408,278528,19972096,159744,159744,239632384,241668096,0,0,27.242833995842375,40.70229199714959,0,0,60.36054822539723,46.78165987260729,0.10492790500000002,0.171342675,0.01943575,0.031229958,0,0,0,0,0.6256254841360993,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000019.sql
+20,dsb,multi_block_queries/query030.tpl,original,a715913806a6ee9180fbbfbe65fa945afac6a5862637c61eb4b47b28604b60b4,generated,3746.9410839985358,mistral.ministral-3-14b-instruct,ok,ok,not_checked,False,,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1-stream/attempts/000020-first-52a53d6e/queries/000020,False,"
+with customer_total_return as
+ (select wr_returning_customer_sk as ctr_customer_sk
+ ,ca_state as ctr_state
+,wr_reason_sk as ctr_reason_sk
+,sum(wr_return_amt) as ctr_total_return
+ from web_returns
+     ,date_dim
+     ,customer_address
+     ,item
+ where wr_returned_date_sk = d_date_sk
+   and d_year =2000
+   and wr_returning_addr_sk = ca_address_sk
+   and wr_item_sk = i_item_sk
+   and i_manager_id BETWEEN 91 and 100
+   and wr_return_amt / wr_return_quantity between 271 and 300
+ group by wr_returning_customer_sk
+         ,ca_state, wr_reason_sk)
+  select  c_customer_id,c_salutation,c_first_name,c_last_name,c_preferred_cust_flag
+       ,c_birth_day,c_birth_month,c_birth_year,c_birth_country,c_login,c_email_address
+       ,CAST(c_last_review_date AS INTEGER) AS c_last_review_date_sk,ctr_total_return
+ from customer_total_return ctr1
+     ,customer_address
+     ,customer
+ where ctr1.ctr_total_return > (select avg(ctr_total_return)*1.2
+ 			  from customer_total_return ctr2
+                  	  where ctr1.ctr_state = ctr2.ctr_state)
+       and ca_address_sk = c_current_addr_sk
+       and ca_state in ('AR', 'GA', 'IL', 'TX')
+       and ctr1.ctr_customer_sk = c_customer_sk
+       and ctr1.ctr_reason_sk in (15, 50)
+      and c_birth_year BETWEEN 1987 AND 1993
+ order by c_customer_id,c_salutation,c_first_name,c_last_name,c_preferred_cust_flag
+                  ,c_birth_day,c_birth_month,c_birth_year,c_birth_country,c_login,c_email_address
+                  ,c_last_review_date_sk,ctr_total_return
+limit 100;
+
+
+","WITH customer_total_return AS (
+    SELECT
+        wr_returning_customer_sk AS ctr_customer_sk,
+        ca_state AS ctr_state,
+        wr_reason_sk AS ctr_reason_sk,
+        SUM(wr_return_amt) AS ctr_total_return
+    FROM web_returns wr
+    JOIN date_dim d ON wr.wr_returned_date_sk = d.d_date_sk
+    JOIN customer_address ca ON wr.wr_returning_addr_sk = ca.ca_address_sk
+    JOIN item i ON wr.wr_item_sk = i.i_item_sk
+    WHERE d.d_year = 2000
+      AND i.i_manager_id BETWEEN 91 AND 100
+      AND wr.wr_return_amt / wr.wr_return_quantity BETWEEN 271 AND 300
+    GROUP BY wr_returning_customer_sk, ca_state, wr_reason_sk
+),
+state_avg AS (
+    SELECT
+        ctr_state,
+        AVG(ctr_total_return) * 1.2 AS state_threshold
+    FROM customer_total_return
+    GROUP BY ctr_state
+)
+SELECT
+    c.c_customer_id,
+    c.c_salutation,
+    c.c_first_name,
+    c.c_last_name,
+    c.c_preferred_cust_flag,
+    c.c_birth_day,
+    c.c_birth_month,
+    c.c_birth_year,
+    c.c_birth_country,
+    c.c_login,
+    c.c_email_address,
+    CAST(c.c_last_review_date AS INTEGER) AS c_last_review_date_sk,
+    ctr.ctr_total_return
+FROM customer_total_return ctr
+JOIN customer c ON ctr.ctr_customer_sk = c.c_customer_sk
+JOIN customer_address ca ON c.c_current_addr_sk = ca.ca_address_sk
+JOIN state_avg sa ON ctr.ctr_state = sa.ctr_state
+WHERE ctr.ctr_total_return > sa.state_threshold
+  AND ca.ca_state IN ('AR', 'GA', 'IL', 'TX')
+  AND ctr.ctr_reason_sk IN (15, 50)
+  AND c.c_birth_year BETWEEN 1987 AND 1993
+ORDER BY
+    c.c_customer_id,
+    c.c_salutation,
+    c.c_first_name,
+    c.c_last_name,
+    c.c_preferred_cust_flag,
+    c.c_birth_day,
+    c.c_birth_month,
+    c.c_birth_year,
+    c.c_birth_country,
+    c.c_login,
+    c.c_email_address,
+    c_last_review_date_sk,
+    ctr_total_return
+LIMIT 100;",7.886833001975901,10.191042005317286,100.18824999860954,153.01604200794827,0.011616999999999995,0.012074000000000001,0.0039010000000000017,0.0036019999999999976,196.75831853054638,153.8213657820356,74072064,74448896,491520,3473408,77824,57344,19046400,17899520,0,0,11.637499992502853,14.44774999981746,0,0,17.887119866413308,13.9837605256396,0.004532916,0.005466703,0.007061708,0.009237708,0,0,0,0,0.7738985864115624,/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-blind-pass1/sql/000020.sql
