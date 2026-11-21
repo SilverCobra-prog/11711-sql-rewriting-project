@@ -1,0 +1,70 @@
+{
+  "complete": true,
+  "updated_utc": "2026-11-20T15:31:12.300906+00:00",
+  "started_utc": "2026-11-20T02:20:18.616850+00:00",
+  "duckdb_version": "1.4.3",
+  "workers_max": 2,
+  "warmup": 0,
+  "repeats": 1,
+  "note": "Coverage retest; independent serial workers may overlap. Main-run observations take precedence on duplicates. Pending rows contain no reused measurements. Retest selection predates MusicBrainz exclusion; selected indices are unchanged. Historical CSV is preserved.",
+  "runs": [
+    {
+      "work_dir": "benchmarks/results/error-retest-409",
+      "duckdb_version": "1.4.3",
+      "python_version": "3.13.9",
+      "platform": "macOS-14.4-arm64-arm-64bit-Mach-O",
+      "catalog_sha256": "bb248e8b5069564769a4d5a380413bb2e89343f3ad20616ad964333d35eb4a25",
+      "runner_sha256": "4061eb921db096b6f2d1ea3fad7f778b142f84efddca0751438b3569b217cfe0",
+      "settings": {
+        "threads": null,
+        "memory": "1000000TB",
+        "spill": "-1",
+        "timeout": null,
+        "setup_timeout": null,
+        "scratch": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/error-retest-409/scratch"
+      },
+      "compatibility_sha256": "c81facaaa1c48e6d06c7f5c2d472e77794f979df29457fc6abeb0030432ea61c",
+      "selection": {
+        "path": "benchmarks/error_retest_409.indices.json",
+        "sha256": "48d05b35e5da77db212c55eed281481a81f32a7766d1accd57fec3d61f20d7e0"
+      },
+      "query_indices_sha256": "830a44e43ed3d3279e6856df2f93ee8439991632db900ca6dff309e5c03bd807",
+      "queries": 409,
+      "workers": 1,
+      "warmup": 0,
+      "repeats": 1,
+      "note": "Concurrent execution-coverage sweep; runtimes are not warmed or isolated benchmark measurements.",
+      "started_utc": "2026-11-20T02:20:18.616850+00:00"
+    },
+    {
+      "work_dir": "benchmarks/results/error-retest-409-tail",
+      "duckdb_version": "1.4.3",
+      "python_version": "3.13.9",
+      "platform": "macOS-14.4-arm64-arm-64bit-Mach-O",
+      "catalog_sha256": "03a8eff79dc1502dcf6c168cb49982c8a16a212b7bbd5f05562456fa5d45b7b6",
+      "runner_sha256": "605ffbaf1e2c59e72b33367e47ff4ffb101c8fa174cd7328147c98aa1504c05b",
+      "settings": {
+        "threads": null,
+        "memory": "1000000TB",
+        "spill": "-1",
+        "timeout": null,
+        "setup_timeout": null,
+        "scratch": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/error-retest-409-tail/scratch"
+      },
+      "compatibility_sha256": "c81facaaa1c48e6d06c7f5c2d472e77794f979df29457fc6abeb0030432ea61c",
+      "selection": {
+        "path": "benchmarks/results/error-retest-409/tail.indices.json",
+        "sha256": "046c705588063932c5d7d1cdebf36464ada36567df8a76da7fe2ea232732bfd5"
+      },
+      "query_indices_sha256": "132be3bb932cd547f1867c7a91143c365a26bfbc6396083ffdd8bbc88cf2a8fb",
+      "queries": 286,
+      "workers": 1,
+      "warmup": 0,
+      "repeats": 1,
+      "note": "Concurrent execution-coverage sweep; runtimes are not warmed or isolated benchmark measurements.",
+      "started_utc": "2026-11-20T02:32:38.613807+00:00"
+    }
+  ],
+  "duplicate_observations": [],
+  "finished_utc": "2026-11-20T15:31:12.300906+00:00"
+}

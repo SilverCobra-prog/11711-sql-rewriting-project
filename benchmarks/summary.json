@@ -4,13 +4,16 @@
     "duckdb": 500,
     "effi_sql": 300,
     "job": 113,
-    "musicbrainz": 13,
-    "sqlstorm": 5000,
+    "sqlstorm": 4998,
     "tpcds": 99,
     "tpch": 22
   },
-  "total_entries": 6084,
-  "unique_exact_query_texts": 5910,
+  "total_entries": 6069,
+  "excluded_counts": {
+    "musicbrainz": 13,
+    "sqlstorm": 2
+  },
+  "unique_exact_query_texts": 5898,
   "duckdb": {
     "definitions": 1283,
     "eligible_read_workloads": 1046,

@@ -3,6 +3,8 @@
 Data is stored beside the queries in `benchmarks/<query-set>/data/`. Large archives,
 databases, generated tables, and build products are ignored by Git. Download
 sources, checksums, generation scripts, and inventories remain in the repository.
+MusicBrainz is excluded from the active benchmark set; its listed data is retained
+locally for historical reproducibility. DSB remains active.
 
 ## What is available
 

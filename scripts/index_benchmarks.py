@@ -127,11 +127,32 @@ def main():
                               requires_benchmark_setup=True))
     records.sort(key=lambda r:(r['dataset'],r['id']))
     assert len({(r['dataset'],r['id']) for r in records}) == len(records)
+    # Assign the original execution indices before excluding archived datasets.
+    # References occupy their own slots; remaining queries keep historical IDs.
+    index=1
+    for row in records:
+        row['query_index']=index;index+=1
+        if row.get('reference_path'):
+            row['reference_query_index']=index;index+=1
+    exclusions=json.loads((BASE/'query_exclusions.json').read_text())['queries']
+    exclusions={r['query_index']:r for r in exclusions}
+    excluded=[];active=[]
+    for row in records:
+        rule=exclusions.get(row['query_index'])
+        if rule:
+            assert all(rule[key]==row[key] for key in ('dataset','id','sha256')),row['query_index']
+            excluded.append({**row,'exclusion_reason':rule['reason']})
+        elif row['dataset']=='musicbrainz':excluded.append({**row,'exclusion_reason':'removed_by_user'})
+        else:active.append(row)
+    assert set(exclusions)<={r['query_index'] for r in excluded}
+    records=active
+    (BASE/'catalog.excluded.jsonl').write_text(''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in excluded))
     counts = Counter(r['dataset'] for r in records)
-    for name, count in dict(tpch=22,tpcds=99,job=113,dsb=37,sqlstorm=5000,effi_sql=300,duckdb=500).items():
+    for name, count in dict(tpch=22,tpcds=99,job=113,dsb=37,sqlstorm=4998,effi_sql=300,duckdb=500).items():
         assert counts[name] == count, (name,counts[name])
     (BASE / 'catalog.jsonl').write_text(''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in records))
     summary = {'counts':dict(sorted(counts.items())), 'total_entries':len(records),
+               'excluded_counts':dict(Counter(r['dataset'] for r in excluded)),
                'unique_exact_query_texts':len({r['sha256'] for r in records if r['kind']=='query'}),
                'duckdb':{'definitions':sum(x['kind']=='definition' for x in LOCK['files']),
                          'eligible_read_workloads':len(duckdb_candidates),'selected':500,

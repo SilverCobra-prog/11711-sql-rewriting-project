@@ -1,0 +1,3688 @@
+{
+  "dsb/queries/sf1-seed997/query072.sql": {
+    "source_sha256": "081f0ba8ca0bc2919e4ebc8eb0ae93dd1e367dc53a9ae6a640c3b6de247aa7c1",
+    "notes": [
+      "Qualify ORDER BY with the selected date alias"
+    ],
+    "edits": [
+      {
+        "start": 1262,
+        "before": "d_week_seq",
+        "after": "d1.d_week_seq"
+      }
+    ]
+  },
+  "dsb/queries/sf1-seed997/query030.sql": {
+    "source_sha256": "7a1acf315cb7ded159da9eec2a0dc1e1a37ac24983d96848431f7d7a9c821f85",
+    "notes": [
+      "Project the loaded review-date key under the template column name"
+    ],
+    "edits": [
+      {
+        "start": 728,
+        "before": "c_last_review_date_sk",
+        "after": "CAST(c_last_review_date AS INTEGER) AS c_last_review_date_sk"
+      }
+    ]
+  },
+  "dsb/queries/sf1-seed997/query058.sql": {
+    "source_sha256": "ab1da77acc6b81e428374be68b6d0f091cfdb6798b935e03d43790553d3bde08",
+    "notes": [
+      "Qualify ORDER BY with the selected item and birth-year relation"
+    ],
+    "edits": [
+      {
+        "start": 3055,
+        "before": "order by item_id, birth_year",
+        "after": "order by ss_items.item_id, ss_items.birth_year"
+      }
+    ]
+  },
+  "effi_sql/queries/081.sql": {
+    "source_sha256": "4941c6b125a25e61c40dbfcf04e0e5034f3899a834c48271c5d9589a23694acd",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 329,
+        "before": "TO_CHAR(fl.l_shipdate, 'Mon')",
+        "after": "strftime(fl.l_shipdate, '%b')"
+      },
+      {
+        "start": 702,
+        "before": "TO_CHAR(fl.l_shipdate, 'Mon')",
+        "after": "strftime(fl.l_shipdate, '%b')"
+      }
+    ]
+  },
+  "effi_sql/references/081.sql": {
+    "source_sha256": "8faa0e7fd5f048654159c41685082d0ac0d79fae90f605cdf7235ffb837d9bbd",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 63,
+        "before": "TO_CHAR(l.l_shipdate, 'Mon')",
+        "after": "strftime(l.l_shipdate, '%b')"
+      },
+      {
+        "start": 515,
+        "before": "TO_CHAR(l.l_shipdate, 'Mon')",
+        "after": "strftime(l.l_shipdate, '%b')"
+      }
+    ]
+  },
+  "effi_sql/queries/086.sql": {
+    "source_sha256": "af10ed994f9b908db6b942cc53a5b93bc90b2d0c00275199f6c1bd7084adb766",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 37,
+        "before": "TO_CHAR(o_orderdate, 'YYYY-MM')",
+        "after": "strftime(o_orderdate, '%Y-%m')"
+      }
+    ]
+  },
+  "effi_sql/queries/108.sql": {
+    "source_sha256": "69d3f2e8d29ddcca9802eeca4c1021fef10f91f4e07fd538fbd084aaeaf8f8f3",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 88,
+        "before": "",
+        "after": "(el)"
+      }
+    ]
+  },
+  "effi_sql/references/108.sql": {
+    "source_sha256": "7d401a408058c457aa998e2698d1a5feea299e1c1ddff2946e7a564eceb287b9",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 90,
+        "before": "",
+        "after": "(el)"
+      }
+    ]
+  },
+  "effi_sql/queries/122.sql": {
+    "source_sha256": "5424d0419690804e64e9cefa7b4d661901324d93807b05cf5cb5d72896ab663b",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 75,
+        "before": "TO_CHAR(o_orderdate, 'YYYY-MM')",
+        "after": "strftime(o_orderdate, '%Y-%m')"
+      },
+      {
+        "start": 160,
+        "before": "TO_CHAR(o_orderdate, 'YYYY-MM')",
+        "after": "strftime(o_orderdate, '%Y-%m')"
+      }
+    ]
+  },
+  "effi_sql/references/122.sql": {
+    "source_sha256": "bd4e1692edf2ecbdce74b8f554f33d951a7d11fb3cc8681be03e44e4aaae65d2",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 7,
+        "before": "TO_CHAR(o_orderdate, 'YYYY-MM')",
+        "after": "strftime(o_orderdate, '%Y-%m')"
+      }
+    ]
+  },
+  "effi_sql/queries/177.sql": {
+    "source_sha256": "5f62c7db43c59f1f9dadd79081c7adfe81cace1295f2a6e753a6661f2c33afcc",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 39,
+        "before": "TO_CHAR(l_shipdate, 'Day')",
+        "after": "rpad(strftime(l_shipdate, '%A'), 9, ' ')"
+      },
+      {
+        "start": 81,
+        "before": "TO_CHAR(l_shipdate, 'Day')",
+        "after": "rpad(strftime(l_shipdate, '%A'), 9, ' ')"
+      },
+      {
+        "start": 160,
+        "before": "TO_CHAR(l_shipdate, 'Day')",
+        "after": "rpad(strftime(l_shipdate, '%A'), 9, ' ')"
+      }
+    ]
+  },
+  "effi_sql/references/177.sql": {
+    "source_sha256": "c5db7cd41210253ef696b0b956527bb875b8e9bbd64a3184d7d429470f8c5e6c",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 241,
+        "before": "TO_CHAR(l_shipdate, 'Day')",
+        "after": "rpad(strftime(l_shipdate, '%A'), 9, ' ')"
+      }
+    ]
+  },
+  "effi_sql/queries/189.sql": {
+    "source_sha256": "7cf5fad791f38a230d211b33ef604e2135506d36c2addaf672f5cc1fccd386f5",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 61,
+        "before": "TO_CHAR(O_ORDERDATE, 'YYYYMM')",
+        "after": "strftime(O_ORDERDATE, '%Y%m')"
+      },
+      {
+        "start": 166,
+        "before": "TO_CHAR(O_ORDERDATE, 'YYYYMM')",
+        "after": "strftime(O_ORDERDATE, '%Y%m')"
+      },
+      {
+        "start": 271,
+        "before": "TO_CHAR(O_ORDERDATE, 'YYYYMM')",
+        "after": "strftime(O_ORDERDATE, '%Y%m')"
+      }
+    ]
+  },
+  "effi_sql/queries/211.sql": {
+    "source_sha256": "edfcab1a4d1daddd862f6d1d23d263e9e1a5f47f183c79a67d3211003b793232",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 143,
+        "before": "to_char(l_shipdate, 'TMDay')",
+        "after": "strftime(l_shipdate, '%A')"
+      }
+    ]
+  },
+  "effi_sql/references/211.sql": {
+    "source_sha256": "c6ea33126cd1675b40a8fbc592499e862bf3a4ddb53f8eb02199d4ff060f6fc9",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 277,
+        "before": "to_char(l_shipdate, 'TMDay')",
+        "after": "strftime(l_shipdate, '%A')"
+      }
+    ]
+  },
+  "effi_sql/queries/257.sql": {
+    "source_sha256": "dcebfeea98ba9bb63d7f297fc1b4cf321930cffbcd23171025b8889a69b7a85a",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 152,
+        "before": "",
+        "after": "(id)"
+      }
+    ]
+  },
+  "effi_sql/references/257.sql": {
+    "source_sha256": "9e00e5035b2a43f0e7c73a3a97bc93ab205bcd26e09be90cc2ad0b39bc77fed1",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 139,
+        "before": "",
+        "after": "(id)"
+      }
+    ]
+  },
+  "effi_sql/queries/262.sql": {
+    "source_sha256": "0866134bfce3fdd39744a5430663c3d9b6131d39a742c69c4bd068a08896f564",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 7,
+        "before": "TO_CHAR(\"LAST_maint_date\", 'HH12:MI AM')",
+        "after": "strftime(\"LAST_maint_date\", '%I:%M %p')"
+      }
+    ]
+  },
+  "effi_sql/references/262.sql": {
+    "source_sha256": "05d1089e2a024117a56adeaa843c8251f57d07e17941b2357bd92560649a875c",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 137,
+        "before": "TO_CHAR(\"LAST_maint_date\", 'HH12:MI AM')",
+        "after": "strftime(\"LAST_maint_date\", '%I:%M %p')"
+      }
+    ]
+  },
+  "effi_sql/queries/284.sql": {
+    "source_sha256": "20338aa1c1b471d61e754734a6e23562d7f3994c7adcc0ee8aa661dec8a1c0e6",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 27,
+        "before": "TO_CHAR(rects, 'YYYY-MM')",
+        "after": "strftime(rects, '%Y-%m')"
+      },
+      {
+        "start": 218,
+        "before": "TO_CHAR(rects, 'YYYY-MM')",
+        "after": "strftime(rects, '%Y-%m')"
+      }
+    ]
+  },
+  "effi_sql/queries/289.sql": {
+    "source_sha256": "9bec759c42789f21ce84854db8cc42d87a5b1cb5167875f9280bf569b9dee058",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 11,
+        "before": "TO_CHAR(snapts, 'YYYY-MM')",
+        "after": "strftime(snapts, '%Y-%m')"
+      },
+      {
+        "start": 166,
+        "before": "TO_CHAR(snapts, 'YYYY-MM')",
+        "after": "strftime(snapts, '%Y-%m')"
+      }
+    ]
+  },
+  "effi_sql/references/289.sql": {
+    "source_sha256": "f60dec65a85e62b02e597f6619ee778b7676b8c91924631334ab245ce3ed8d6a",
+    "notes": [
+      "Translate the exact PostgreSQL date-format patterns; preserve Day padding"
+    ],
+    "edits": [
+      {
+        "start": 203,
+        "before": "TO_CHAR(month_start, 'YYYY-MM')",
+        "after": "strftime(month_start, '%Y-%m')"
+      }
+    ]
+  },
+  "job/queries/15a.sql": {
+    "source_sha256": "c332055a7b8e19fcbdf3eac68f6797432ffd67d87a10267a5241d0769f0a8a0d",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 93,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 519,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 690,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 754,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 786,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "job/queries/15b.sql": {
+    "source_sha256": "ad3c98ba9ba0798ac5a061038d5a2a49158a196575377a21858c8b8189e551ba",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 92,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 559,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 730,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 794,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 826,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "job/queries/15c.sql": {
+    "source_sha256": "875e39117606a49cdb45e2ebb57261efe38ed9f786f8cae345cf620b33dd8ca1",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 109,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 534,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 705,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 769,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 801,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "job/queries/15d.sql": {
+    "source_sha256": "d052c7260a0fe10db83e108f25bc7a7488f82fa64d1963b9210af5799e2c36b4",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 11,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 97,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 426,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 597,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 661,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 693,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/20344.sql": {
+    "source_sha256": "de9331c2bc36aa2831e9dbd55f375d69fbbd2415c8fa3aeb101eeccb697a0496",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 88,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 148,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 176,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 242,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 264,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/20501.sql": {
+    "source_sha256": "58da8ec85a0f3275d45a242f3b435ab5e2d24027dc6b470136cf5665f3cef7c9",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 311,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 366,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 442,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 469,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/20960.sql": {
+    "source_sha256": "a21a5fb0c7fbb63ac27569c40a685c0e26e7245510d456a5b0bc31b1aa9f0160",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 61,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 121,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 149,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 174,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 250,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 296,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 394,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 747,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 765,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 843,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 933,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 970,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1082,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1112,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1162,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1169,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1179,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/21163.sql": {
+    "source_sha256": "b51718bba72a54a25cdf5b253ec118cd10f49ad2894130b446ac1367476bece6",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 385,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 403,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 431,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 521,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 541,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 708,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 735,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 807,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 897,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 917,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/21431.sql": {
+    "source_sha256": "7805d68ada454ef5fed4e14a6dcfbc9a4aeeab478eb9f3e801242dc055436fb2",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 61,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 121,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 149,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 399,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 436,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 568,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 613,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 667,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 677,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/22115.sql": {
+    "source_sha256": "baf5260cbf5d11965c327a0d27a6dfd21a068269b203139dfc79055b6a0c7d26",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 350,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 369,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 504,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 531,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/22170.sql": {
+    "source_sha256": "5825925c8850b863a56e2f8db567bd8e93fad3093943e89e1c939c6e9b664a76",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 603,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 655,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 681,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 718,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 788,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 848,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 868,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 911,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1431,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1437,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1472,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1515,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1531,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1582,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/2265.sql": {
+    "source_sha256": "a511134e5e5726cc1156b1e7424093228ed54856079de1fc4e34daa022723657",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 41,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 68,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 86,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 249,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 353,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 395,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 464,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 512,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 519,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 529,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/23167.sql": {
+    "source_sha256": "7f4948597d7a9043dfb45e98b448a089b3470620cb63580cf2ce3edc8ed9992b",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 44,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 63,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 123,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 151,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 206,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 270,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 292,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1376,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1400,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1409,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/2329.sql": {
+    "source_sha256": "9d33247647e0ffca82ac3a74786ca65e6ce3d659e0c5d6e912e709cec2101b23",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 44,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 77,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 312,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 368,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 459,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 508,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 515,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 525,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/23336.sql": {
+    "source_sha256": "30fea4d4384658196fc0d43ce4012faf0ac8ef16f6f9379bb3b2196953e77f13",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 265,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 365,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 392,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/2335.sql": {
+    "source_sha256": "ef4a091387b1c5896a240eb1cb57e8e8400ccd1deb0db40dd41b36a801d6631b",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 88,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 148,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 176,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 228,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 250,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/24191.sql": {
+    "source_sha256": "e27149b06f05e6d7428dd0772aae08e48fe0f70a7f54544636611dde68d7b67b",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 57,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 89,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 112,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 177,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 205,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 264,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 294,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/24211.sql": {
+    "source_sha256": "b323e8ebc5416d5339b6372bbe88c4364ac65889412a225bd16d87b452b22345",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 88,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 148,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 176,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 201,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 260,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 324,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 346,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/25786.sql": {
+    "source_sha256": "d71005ed3f88e5fcd370323492761774b373e588c259934b0caf72375d30f0a4",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 961,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 992,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1023,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1036,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1252,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1469,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1496,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/25847.sql": {
+    "source_sha256": "6b71b6b9bc35e838657a4901757b69affca048c0acdd5c55f2983d2e5136af76",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 88,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 148,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 176,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 228,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 250,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/26175.sql": {
+    "source_sha256": "e05f1fd58ed6266a8d207ee7ff2d6817cccfd0d2d3ba713fa6a406bbac2721d0",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 45,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 78,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 169,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 235,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 272,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 372,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/26300.sql": {
+    "source_sha256": "998c43b1bdd4ad6400796ce43aa8610df1c2b8e7671a18becc1e67152eaf10a8",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 103,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 262,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 303,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 462,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 469,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 479,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/26329.sql": {
+    "source_sha256": "247698f12bae4d9e01627ebd1ad7cde643708c3206c06e03d371827ee44122dc",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 645,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 678,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 790,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 948,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 968,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1008,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/26713.sql": {
+    "source_sha256": "bbc72a5d744817fb98f6b94645f1324c82268c0f9e75a22f5b4b222f7caee3c8",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 103,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 252,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 335,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 377,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 482,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 531,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 538,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 548,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/26886.sql": {
+    "source_sha256": "b0fa39a8886375fef0a3ff82d83b065525c90fcb725e92b86f3ed0840ad1b068",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 88,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 148,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 176,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 245,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 266,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/27717.sql": {
+    "source_sha256": "559825753631c19daa06b8d7aa2e0bcb0dda5c03bdbf3af4e08584157ca73bbc",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 76,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 233,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 332,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 364,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 422,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 528,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/27916.sql": {
+    "source_sha256": "a740aeb4e1101d26ffffd5890fd7a09c67e173c6fbce28d8d24712ba7ab8b8f0",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 42,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 75,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 204,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 272,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 311,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 412,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/28193.sql": {
+    "source_sha256": "0cc4563c6d24f6a265b52771325f74c395a2e939e57f5ed4f263ed0e722fc0ad",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 97,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 130,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 158,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 232,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 391,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 411,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/28445.sql": {
+    "source_sha256": "2d3b32b94a6914a747657cb6c406da2fe295a65e69e91cff9418d80f3925967b",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 496,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 514,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 712,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 760,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 819,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 890,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 953,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 992,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1041,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1051,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/2942.sql": {
+    "source_sha256": "954f450bdb72c3377888c0cfb6a82215d45583016073a16917c35efc2fae0514",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 44,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 95,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 155,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 183,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 254,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 306,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 349,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 452,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/29565.sql": {
+    "source_sha256": "5a458703003f9f05ae7e5bdb1132877946499a47c8ef91a6112bacae06a91fbf",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 44,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 77,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 168,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 215,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 261,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 298,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 398,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/29604.sql": {
+    "source_sha256": "22131461e478c6381fb6965eafbd053216d8759c2d94d44c04d6a341e09a6cdf",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 88,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 148,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 176,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 228,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 250,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/29841.sql": {
+    "source_sha256": "80563f51d326b50d7f724c2a935afc3ca32dc3f922010810078a29351644c62f",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 76,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 250,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 316,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 348,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 462,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 555,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 604,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 611,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 621,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/30354.sql": {
+    "source_sha256": "f5c1de2d6f24d14833097221629299f14a2a7c889769d4a5a12b489bb41bdd41",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 529,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 562,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 637,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 802,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 822,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/30637.sql": {
+    "source_sha256": "08d9bad6dfcec7556bc8ab11e3481f08dad2807de85f85f7580bfa8be568ab52",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB",
+      "Include the primary-key-dependent kind_id in GROUP BY"
+    ],
+    "edits": [
+      {
+        "start": 321,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 339,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 367,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 460,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 487,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1262,
+        "before": "m.id, m.title, c.first_actor, m.production_year",
+        "after": "m.id, m.title, c.first_actor, m.production_year, m.kind_id"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/30945.sql": {
+    "source_sha256": "baa8236a34df8c65d217e2faa49a2def048494429095a3b0f0bf14e5e2ee2233",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 288,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 315,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 333,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 436,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 478,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/31240.sql": {
+    "source_sha256": "7a5bc1164308a327a80c15ea3c98271036aed0dd6169a693bdce6c615fa92ef1",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 334,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 352,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 453,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 480,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/3189.sql": {
+    "source_sha256": "22b547318a84a8888e425f075512513f61cb1e36ac407b3e0bc0237be00cccf9",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 44,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 62,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 174,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 273,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 315,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 360,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 444,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 454,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/31945.sql": {
+    "source_sha256": "af577bdbf57d8348926549c31a1b6a2503665727d6b0e93fa509dec9452b650f",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 1371,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1418,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1438,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1548,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1568,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1696,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/32037.sql": {
+    "source_sha256": "1728fee73c6d456c5be32d1d860091502f441d28ebf400c2721d0891ece02e06",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 109,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 213,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 240,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 423,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 601,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 628,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/32057.sql": {
+    "source_sha256": "23154fd12fc54910182cc4d72202b8e7a55353593ae1a28d9f4d2e39106d9e88",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 245,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 266,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 284,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 306,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 370,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 413,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/32155.sql": {
+    "source_sha256": "519bac4e5951df5d980f74f8bb9498a5a76de70e57b9bb38d89b198e613c2210",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 338,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 356,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 432,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 525,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 551,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/32203.sql": {
+    "source_sha256": "1eb50fa99b8c938a3d76d0d695b7d133d026b543c09da0b38fc45a3bb52e7e6e",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 356,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 374,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 509,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 536,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/32551.sql": {
+    "source_sha256": "1158e5e62ca8f736cc1f2409082855518b68d5f3723e1c03e508234a271f7fba",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 403,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 436,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 579,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 606,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 711,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/32594.sql": {
+    "source_sha256": "9b25803233ee06e3168a5319fc4c025d365733d4a12e20bab9c04b65687f211f",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 278,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 297,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 403,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 429,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/32938.sql": {
+    "source_sha256": "3cf00ff6498c7120b647c3c10afc1d72d277ba6da786a6373277efe47bf13fe3",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 318,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 336,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 364,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 457,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 484,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/33311.sql": {
+    "source_sha256": "77fd6f67faa3fc1d4a29f55dacff4cf9cfbfce53933a8be4d06a9476bfcb06fa",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 925,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 991,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1378,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1398,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1673,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/3338.sql": {
+    "source_sha256": "8c66b637fc5829334035002cf288012d5722beaa23341d95f7033098bb7fe825",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 983,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1002,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1021,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1054,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1111,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1125,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1158,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1198,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1228,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/33380.sql": {
+    "source_sha256": "0469638c829995b0910ad54eef2a6bc0e89ae6b3fcc16021e9a7c58b10455422",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 279,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 297,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 398,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 425,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/33625.sql": {
+    "source_sha256": "78c37e6c94cf1d5d757bb0082552391589744f07c8e13f5b840fffcbf22de5c9",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 601,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1116,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1154,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1525,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1662,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1714,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/33726.sql": {
+    "source_sha256": "54a4877811e0626bacf8039762519e98ae53bfb389b99377a6d25b04e5beac35",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 298,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 316,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 426,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 453,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 712,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 732,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1195,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1215,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1283,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/33774.sql": {
+    "source_sha256": "5b75a6f86e2c14b94acaac8e0c412bc150ad4c47846d4f1f63411e686d45bf14",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 292,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 310,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 476,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 503,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/33968.sql": {
+    "source_sha256": "5b7f7c1b4465718a614e4abc078685bdb2845213e3f109df6299e70d06276984",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 305,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 396,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 423,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/34128.sql": {
+    "source_sha256": "cd544969ecc76cbe29f5e9b076920cc8cecad7e481e9a776c9fa90e05bf320f4",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 1034,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1054,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1117,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1138,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/34392.sql": {
+    "source_sha256": "119710073dfdc6d24f39ab885b70aeaf2ebde74ddd8f0444fd738ca18f12d296",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 297,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 315,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 343,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 427,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 454,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/34439.sql": {
+    "source_sha256": "e483cb9e3e2efb127892a16906d142ea173b9f696adcfe865bb14adf98eaefb5",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 291,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 309,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 407,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 434,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/34585.sql": {
+    "source_sha256": "43a9700d458e694e00b2a8e48c945db0743bf717a5755ddfdeff5912e1907ad4",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 367,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 394,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 508,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 535,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/3741.sql": {
+    "source_sha256": "5feb23fceb3dd0330c58979d347967c97ba21854cc19a7d09eb5c7cbfbf33d04",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 839,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 869,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 925,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1152,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1172,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/3899.sql": {
+    "source_sha256": "7309b60f92a8a647498eab58260f16eb0d30178968499646686418c3b149ac0e",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 70,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 88,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 148,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 176,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 235,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 257,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/4428.sql": {
+    "source_sha256": "0cacc8b931f6f7b7224cb547e4b8904307f72807bfd050f1dcde59c2f489bee2",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 44,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 62,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 165,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 256,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 301,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 343,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 353,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/4675.sql": {
+    "source_sha256": "a3255505a67f1f931874d49e783964597a688845b9237b7f313d1c582151c405",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 1045,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1065,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/538.sql": {
+    "source_sha256": "4fff6eb720f5b2b8f6e001d1793ca29800561c87a5918d50d023e7a0dc956af1",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 44,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 63,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 155,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 183,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 258,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 324,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 361,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 399,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/672.sql": {
+    "source_sha256": "602303fb5493c29662b4ffe1ba9c94860a0141d1c32488364ffea5f0efe0e269",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 61,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 121,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 141,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 202,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 224,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/7892.sql": {
+    "source_sha256": "62fce787d97902112b4cb14394faaa2f521beb2d285f45df5b1bd379a645e5b2",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 61,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 177,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 277,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 320,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 359,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 408,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 415,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 425,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 516,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 549,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 734,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 754,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/791.sql": {
+    "source_sha256": "ec4c8f110460e0e42844682b558d467c29aa5c78f5728fd02f1d900bf0054656",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 42,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 75,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 302,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 412,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 451,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 560,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 657,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 719,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 729,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/8483.sql": {
+    "source_sha256": "780d64091e9c4f728b826b4f471dbdbdd5ea0097ea17c9ffd240f56b51f81dc5",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 39,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 278,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 297,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 341,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 449,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 535,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 614,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/9220.sql": {
+    "source_sha256": "3613f76fdb55f806ec3fb069b584cf1700a0e1aba1662db97682e8977d96b43d",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 40,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 69,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 353,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 373,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 415,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 587,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 730,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 808,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 818,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 870,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/9678.sql": {
+    "source_sha256": "e0e98cfaa7afab907cc1721a334545cec0d36b56743f15b4e1341e0e2677fdd0",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 43,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 61,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 279,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 320,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 436,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 558,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 654,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 703,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 713,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/9819.sql": {
+    "source_sha256": "d683758293191fe903ef547c84aba75b40033b64042187d7a1891cc70498b6ed",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 884,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 903,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 917,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1001,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1038,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1075,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1108,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 1133,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/job/queries/9936.sql": {
+    "source_sha256": "5c1801e8d4cd638db910b1a15abd346790e5cb7384eef0ff42e4ca6924e207c6",
+    "notes": [
+      "Quote the PostgreSQL table alias at for DuckDB"
+    ],
+    "edits": [
+      {
+        "start": 39,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 68,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 226,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 245,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 287,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 339,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 465,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 548,
+        "before": "at",
+        "after": "\"at\""
+      },
+      {
+        "start": 558,
+        "before": "at",
+        "after": "\"at\""
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/11293.sql": {
+    "source_sha256": "8082fdf0b7e4ebda917010ef2a4815b46e7dd57db3ba9e3fdcf9ecf56585174f",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 391,
+        "before": "",
+        "after": "(tag_name)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/11573.sql": {
+    "source_sha256": "068fe44fbc42c52f057ff573380dcac181dd0a72174bf9b74f7415bbc18a9713",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 652,
+        "before": "",
+        "after": "(tag_name)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/21341.sql": {
+    "source_sha256": "2fec3a3f5be8200bc4ad65e6d3dd59b73630ad47362a75e08106b92a5aa49628",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 692,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/25559.sql": {
+    "source_sha256": "7a0e609b2b9babe4ac53e4bc0f620bf6f818ece819612d80a440a84fe0283dd9",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias",
+      "Include the primary-key-dependent OwnerUserId in GROUP BY"
+    ],
+    "edits": [
+      {
+        "start": 808,
+        "before": "",
+        "after": "(value)"
+      },
+      {
+        "start": 888,
+        "before": "p.Id, p.Title, p.Body, p.CreationDate, U.DisplayName",
+        "after": "p.Id, p.Title, p.Body, p.CreationDate, U.DisplayName, p.OwnerUserId"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/26169.sql": {
+    "source_sha256": "343fa174b05f043cf6de9cf411dd4305f616f8f40042460915072b3aa9b70fb9",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 226,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/26628.sql": {
+    "source_sha256": "a704b765c9448708ce5f101f8a69e6400df666775a24e848d4f7f437d5f9ae44",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 1640,
+        "before": "",
+        "after": "(tag_name)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/26863.sql": {
+    "source_sha256": "fb3aff9c1a66d310c189364791fc2a523f820c1d7437c0b5b440e23c131a42b2",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 921,
+        "before": "",
+        "after": "(tag_names)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/2756.sql": {
+    "source_sha256": "c335c7938d8d4b9ca33eabaf1e43a22fede3b070b479fed476773a0fd304c953",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 634,
+        "before": "",
+        "after": "(Tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/28118.sql": {
+    "source_sha256": "3f699cda728c8a8129f7defffca2358621bab3231d06e2a138ae7dbd44478aa3",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 959,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/28614.sql": {
+    "source_sha256": "be4156ac244c2002ab4e5c243e6c6611a11f14f550f166b278896ec004700f31",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 487,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/28677.sql": {
+    "source_sha256": "9cc2e465dddfb5c1b4eae69dcc9c75c4880a2675d2296053dab649afcf3befe1",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias",
+      "Use list membership in the positive outer-join predicate instead of an ANY subquery"
+    ],
+    "edits": [
+      {
+        "start": 539,
+        "before": "",
+        "after": "(tag)"
+      },
+      {
+        "start": 864,
+        "before": "",
+        "after": "(tag)"
+      },
+      {
+        "start": 1508,
+        "before": "pt.TagName = ANY(rp.Tags)",
+        "after": "list_contains(rp.Tags, pt.TagName)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/29595.sql": {
+    "source_sha256": "867bd20da2de01106026658d506c4db91dddc4b389e5b2e4a84b09101b8ded03",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 445,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/29816.sql": {
+    "source_sha256": "e97319ceab8a53b0f33f759ecb4ab0eaf5b0633386383d4307951b8523fc977b",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 1263,
+        "before": "",
+        "after": "(tag_arr)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/34172.sql": {
+    "source_sha256": "1226f95cb0c0ad72c41553a3362ae1e4ae0e5a65c4870afd768762d56649ae04",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 370,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/34576.sql": {
+    "source_sha256": "4ecb757bc6e55a9e2b1d82fe379c130bfc9b1c756eb27ad14902a01ed81a1f2e",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 526,
+        "before": "",
+        "after": "(TagList)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/7004.sql": {
+    "source_sha256": "e72601cd2aa27b1454fd5ef29227d617bf5423739e76529b311073bcc5b87cf8",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 1146,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "sqlstorm/v1.0/stackoverflow/queries/9868.sql": {
+    "source_sha256": "67dc4b13e2101579078e7dcb0a78a49e4e083ca344924a90ce7616f73818bda3",
+    "notes": [
+      "Give the single table-function output column its PostgreSQL alias"
+    ],
+    "edits": [
+      {
+        "start": 790,
+        "before": "",
+        "after": "(tag)"
+      }
+    ]
+  },
+  "effi_sql/queries/001.sql": {
+    "source_sha256": "1062a5ed2360f2ed1685a6523a61fdc2f9f01b696ad57b1833871d7f2321f07c",
+    "notes": [
+      "Use DuckDB rowid for internal row identity; no physical row identifier is returned"
+    ],
+    "edits": [
+      {
+        "start": 30,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 109,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 183,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 437,
+        "before": "ctid",
+        "after": "rowid"
+      }
+    ]
+  },
+  "effi_sql/queries/063.sql": {
+    "source_sha256": "4b1bdd99eeb54de954523fdac45d4760c048b1974b0690fe70b033d810128c12",
+    "notes": [
+      "Use DuckDB rowid for internal row identity; no physical row identifier is returned"
+    ],
+    "edits": [
+      {
+        "start": 107,
+        "before": "ctid",
+        "after": "rowid"
+      }
+    ]
+  },
+  "effi_sql/queries/089.sql": {
+    "source_sha256": "123c6038a17f295452d6f3a2b2d98cdf0433e47ae27ffcc8575324e61714968d",
+    "notes": [
+      "Use DuckDB rowid for internal row identity; no physical row identifier is returned"
+    ],
+    "edits": [
+      {
+        "start": 108,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 118,
+        "before": "ctid",
+        "after": "rowid"
+      }
+    ]
+  },
+  "effi_sql/queries/092.sql": {
+    "source_sha256": "6e8cb8fec97e3817aff232a315e991b6c2752104a1b6f0120cdcc03246c247da",
+    "notes": [
+      "Use DuckDB rowid for internal row identity; no physical row identifier is returned"
+    ],
+    "edits": [
+      {
+        "start": 49,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 68,
+        "before": "ctid",
+        "after": "rowid"
+      }
+    ]
+  },
+  "effi_sql/queries/106.sql": {
+    "source_sha256": "4ee5f23f0629ba4852ed8a9156330263f66cd8b06c9b6c63cd6fe295b7e11e94",
+    "notes": [
+      "Use DuckDB rowid for internal row identity; no physical row identifier is returned"
+    ],
+    "edits": [
+      {
+        "start": 67,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 132,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 155,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 301,
+        "before": "ctid",
+        "after": "rowid"
+      }
+    ]
+  },
+  "effi_sql/references/106.sql": {
+    "source_sha256": "ee6d2c905d32fcf2fc88012e651e46eed363f309bbdc08fd31eb5069d3eec467",
+    "notes": [
+      "Use DuckDB rowid for internal row identity; no physical row identifier is returned"
+    ],
+    "edits": [
+      {
+        "start": 65,
+        "before": "ctid",
+        "after": "rowid"
+      }
+    ]
+  },
+  "effi_sql/queries/293.sql": {
+    "source_sha256": "c439254696899f2fa5870c36053a35b4621c64e4c27eaee441d28ccfe3e51e96",
+    "notes": [
+      "Use DuckDB rowid for internal row identity; no physical row identifier is returned"
+    ],
+    "edits": [
+      {
+        "start": 29,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 48,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 110,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 172,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 235,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 300,
+        "before": "ctid",
+        "after": "rowid"
+      },
+      {
+        "start": 366,
+        "before": "ctid",
+        "after": "rowid"
+      }
+    ]
+  }
+}

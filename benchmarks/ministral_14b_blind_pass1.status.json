@@ -1,0 +1,36 @@
+{
+  "status": "blocked_aws_account_verification",
+  "recorded_utc": "2026-11-21T02:57:35.147806+00:00",
+  "provider": "Amazon Bedrock",
+  "region": "us-east-1",
+  "model_id": "mistral.ministral-3-14b-instruct",
+  "model_name": "Ministral 3 14B",
+  "parameters_billion": 14,
+  "maximum_parameters_billion": 32,
+  "model_access_check": "AUTHORIZED; agreement, entitlement and region AVAILABLE",
+  "operation": "Converse",
+  "error_code": "AccessDeniedException",
+  "error_message": "Your account is currently being verified. Verification normally takes less than 2 hours. Until your account is verified, you may not have access to this operation.",
+  "corpus_entries": 6369,
+  "unique_sql_only_requests": 6235,
+  "successful_model_responses": 0,
+  "rewrites_generated": 0,
+  "rewrite_queries_benchmarked": 0,
+  "request_manifest_sha256": "4e0ca0ea6dc0946aa48bdfca863c96430f53b72b7de2d4af8d696ad25ce2d8f4",
+  "inference_settings": {
+    "temperature": 0.0,
+    "maxTokens": 8192
+  },
+  "prompt_context": "SQL and fixed optimization instructions only; no schema, statistics, plans, profiles, prior errors or runtimes.",
+  "baseline": {
+    "active_entries": 6369,
+    "ok": 6029,
+    "error": 340,
+    "excluded_too_long_indices": [
+      1683,
+      3571
+    ]
+  },
+  "local_nemo": "Download canceled after user selected Bedrock; no local model inference performed.",
+  "next_step": "After AWS account verification clears, resume the same model generation command, then benchmark the frozen candidates. No alternate model or region fallback is automatic."
+}

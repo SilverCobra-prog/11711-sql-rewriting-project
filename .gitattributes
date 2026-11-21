@@ -1,0 +1,3 @@
+# CSV fields preserve original SQL whitespace and RFC-style CRLF record endings.
+# Keep byte-level checksums stable and do not lint SQL data as source whitespace.
+benchmarks/*.csv -text -whitespace

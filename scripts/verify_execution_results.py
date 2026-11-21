@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 import sys
+import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT/'benchmarks'
@@ -15,6 +16,20 @@ BASE=ROOT/'benchmarks'
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verified_content(relative_path,expected_sha):
+    """Validate historical exports without rewriting their original provenance."""
+    current=(ROOT/relative_path).read_bytes()
+    if hashlib.sha256(current).hexdigest()==expected_sha:return current
+    revisions=subprocess.check_output(
+        ['git','log','--format=%H','--',relative_path],cwd=ROOT,text=True).splitlines()
+    for revision in revisions:
+        blob=subprocess.check_output(['git','show',revision+':'+relative_path],cwd=ROOT)
+        if hashlib.sha256(blob).hexdigest()==expected_sha:
+            print(f'Historical {relative_path} verified at {revision[:12]}')
+            return blob
+    raise AssertionError(f'Recorded checksum matches neither current code nor Git history: {relative_path}')
 
 
 def main():
@@ -26,7 +41,8 @@ def main():
     path=ROOT/args.csv
     with path.open(newline='',encoding='utf-8') as source:
         reader=csv.DictReader(source);headers=reader.fieldnames;rows=list(reader)
-    catalog=[json.loads(line) for line in (BASE/'catalog.jsonl').read_text().splitlines()]
+    run=json.loads(path.with_suffix('.run.json').read_text())
+    catalog=[json.loads(line) for line in verified_content('benchmarks/catalog.jsonl',run['catalog_sha256']).decode().splitlines()]
     expected=[]
     for row in catalog:
         expected.append((row['dataset'],row['id'],'original',row['path']))
@@ -55,10 +71,8 @@ def main():
     assert summary['csv_sha256']==sha(path)
     assert summary['status']==dict(Counter(row['status'] for row in rows))
     assert summary['queries']==len(rows)
-    run=json.loads(path.with_suffix('.run.json').read_text())
     assert run['queries']==len(rows) and run['warmup']==0 and run['repeats']==1
-    assert run['catalog_sha256']==sha(BASE/'catalog.jsonl')
-    assert run['runner_sha256']==sha(ROOT/'scripts/execute_all_queries.py')
+    verified_content('scripts/execute_all_queries.py',run['runner_sha256'])
     checkpoint=ROOT/args.checkpoint
     if checkpoint.exists():
         observations={r['query_index']:r for r in map(json.loads,checkpoint.read_text().splitlines())}

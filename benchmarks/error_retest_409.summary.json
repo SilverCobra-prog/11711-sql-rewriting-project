@@ -1,0 +1,27 @@
+{
+  "queries": 409,
+  "completed": 409,
+  "status": {
+    "error": 318,
+    "ok": 90,
+    "canceled": 1
+  },
+  "by_dataset": {
+    "duckdb": {
+      "error": 50,
+      "ok": 27
+    },
+    "effi_sql": {
+      "error": 21
+    },
+    "sqlstorm": {
+      "error": 247,
+      "ok": 63,
+      "canceled": 1
+    }
+  },
+  "csv": "benchmarks/error_retest_409.csv",
+  "csv_sha256": "49896b6981639db9da41c85616149837e9210f28dcf33c5018f03c86be175f7b",
+  "baseline_csv_sha256": "70aa952173414a75969b822a036116217be815a4f6c7bb1f802129ab0a74f87b",
+  "selection_sha256": "48d05b35e5da77db212c55eed281481a81f32a7766d1accd57fec3d61f20d7e0"
+}

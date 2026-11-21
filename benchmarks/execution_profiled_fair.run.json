@@ -1,0 +1,66 @@
+{
+  "duckdb_version": "1.4.3",
+  "queries": 6371,
+  "workers": 1,
+  "warmup": 0,
+  "repeats": 1,
+  "settings": {
+    "slice_seconds": 300.0,
+    "retry_seconds": 3600.0,
+    "defer_indices": [
+      3571
+    ],
+    "resource_settings": {
+      "threads": null,
+      "memory": "1000000TB",
+      "spill": "-1",
+      "profile": true
+    }
+  },
+  "started_utc": "2026-11-20T21:39:05.557684+00:00",
+  "runner_sha256": "3ca9e65cc33ef773048c43f5cd4c3d087e9fa00bb3e70dc5de5c22d8e8fa525a",
+  "worker_sha256": "e7489e884fccf598d23b06a46b4cbffe8b598b9bad7e15ad0c21605638a4b6ba",
+  "diagnostics_sha256": "1106288a3e567013fdde29c719473a21cb71aaee2329f006f5e3c63f2ecf4945",
+  "catalog_sha256": "03a8eff79dc1502dcf6c168cb49982c8a16a212b7bbd5f05562456fa5d45b7b6",
+  "previous_run": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/full-profile-1h",
+  "previous_run_metadata": {
+    "duckdb_version": "1.4.3",
+    "python_version": "3.13.9",
+    "platform": "macOS-14.4-arm64-arm-64bit-Mach-O",
+    "catalog_sha256": "03a8eff79dc1502dcf6c168cb49982c8a16a212b7bbd5f05562456fa5d45b7b6",
+    "runner_sha256": "e7489e884fccf598d23b06a46b4cbffe8b598b9bad7e15ad0c21605638a4b6ba",
+    "settings": {
+      "threads": null,
+      "memory": "1000000TB",
+      "spill": "-1",
+      "timeout": 3600.0,
+      "setup_timeout": 3600.0,
+      "case_timeout": 3600.0,
+      "profile": true,
+      "scratch": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/full-profile-1h/scratch"
+    },
+    "compatibility_sha256": "c81facaaa1c48e6d06c7f5c2d472e77794f979df29457fc6abeb0030432ea61c",
+    "diagnostics_sha256": "1106288a3e567013fdde29c719473a21cb71aaee2329f006f5e3c63f2ecf4945",
+    "selection": null,
+    "query_indices_sha256": "f12933079790f7549cd1b41b4af8f2a92ece0439b2c2cdd02c776b5495e45732",
+    "queries": 6371,
+    "workers": 1,
+    "warmup": 0,
+    "repeats": 1,
+    "logical_cpu_count": 11,
+    "telemetry_interval_seconds": 0.25,
+    "note": "Concurrent execution-coverage sweep; runtimes are not warmed or isolated benchmark measurements.",
+    "started_utc": "2026-11-20T15:31:33.682815+00:00"
+  },
+  "previous_checkpoint_sha256": "9b0c7fc9a0398d5f8d0698447aff55302592a5bd788626b3a9aacfe509f92a05",
+  "note": "One worker. Untouched cases first with a five-minute slice; timed-out cases move to the tail and get one bounded retry. Carried outcomes retain their original settings and paths.",
+  "complete": true,
+  "updated_utc": "2026-11-20T22:21:46.831495+00:00",
+  "finished_utc": "2026-11-20T22:21:46.831495+00:00",
+  "excluded_indices": [
+    1683,
+    3571
+  ],
+  "active_queries": 6369,
+  "active_catalog_sha256": "423381926dabce449c69df56a8b15eafcb28881df2f2003dca957b2bf00fe130"
+}

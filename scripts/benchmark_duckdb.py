@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["duckdb==1.4.3"]
 # ///
-"""Prepare native DuckDB databases and benchmark catalog queries without rewriting SQL."""
+"""Prepare native databases and benchmark SQL with recorded compatibility edits."""
 import argparse
 import csv
 from datetime import datetime, timezone
@@ -21,9 +21,20 @@ import threading
 import time
 
 import duckdb
+from duckdb_compat import compatible_sql, MANIFEST
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT/'benchmarks'
+# DuckDB 1.4.3 resets memory_limit=-1 to 80% of RAM. Use a practically
+# unbounded positive value instead; physical RAM and disk still apply.
+UNLIMITED_MEMORY = '1000000TB'
+
+
+def resource_config(settings):
+    config={'memory_limit':settings['memory'], 'max_temp_directory_size':settings['spill']}
+    if settings['threads'] is not None:config['threads']=str(settings['threads'])
+    return config
+
 DATABASES = {
     'tpch': BASE/'tpch/data/tpch-sf0.01.duckdb',
     'tpcds': BASE/'tpcds/data/tpcds-sf0.01.duckdb',
@@ -131,9 +142,7 @@ def prepare_one(name,args):
     staging=target.with_name(target.stem+'.loading.duckdb')
     if staging.exists():raise ValueError(f'Previous import is incomplete: {staging}; inspect it before retrying')
     target.parent.mkdir(parents=True,exist_ok=True)
-    con=duckdb.connect(str(staging))
-    con.execute(f'SET threads={args.threads}')
-    con.execute(f'SET memory_limit={literal(args.memory)}')
+    con=duckdb.connect(str(staging),config=resource_config(vars(args)))
     try:
         con.execute('BEGIN')
         if name in ('job','dsb','stackoverflow'):notes=csv_database(con,name)
@@ -206,19 +215,20 @@ def worker(output,database,sql,settings):
     con=None
     try:
         con=duckdb.connect(database,read_only=True,config={
-            'threads':str(settings['threads']),'memory_limit':settings['memory'],
-            'enable_external_access':'false'})
+            **resource_config(settings),'enable_external_access':'false'})
         statements=con.extract_statements(sql)
         if not statements or any(str(s.type)!='StatementType.SELECT' for s in statements):
-            output.put({'status':'unsupported_statement','error':'Only SELECT/WITH query files are benchmarked; no SQL is modified.'})
+            output.put({'status':'unsupported_statement','error':'Only SELECT/WITH query files are benchmarked.'})
             return
         samples=[];rows_per_run=[]
         for iteration in range(settings['warmup']+settings['repeats']):
             expired=threading.Event()
             def interrupt():
                 expired.set();con.interrupt()
-            timer=threading.Timer(settings['timeout'],interrupt);timer.daemon=True
-            timer.start()
+            timer=None
+            if settings['timeout'] is not None:
+                timer=threading.Timer(settings['timeout'],interrupt);timer.daemon=True
+                timer.start()
             start=time.perf_counter()
             try:
                 count=0
@@ -234,7 +244,8 @@ def worker(output,database,sql,settings):
                             'error':str(error),'phase':'warmup' if iteration<settings['warmup'] else 'measured',
                             'samples_ms':samples})
                 return
-            finally:timer.cancel();timer.join()
+            finally:
+                if timer is not None:timer.cancel();timer.join()
             if iteration>=settings['warmup']:
                 samples.append(elapsed);rows_per_run.append(count)
         output.put({'status':'ok','samples_ms':samples,'median_ms':statistics.median(samples),
@@ -276,11 +287,12 @@ def run(args):
     stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     directory=Path(args.output) if args.output else BASE/'results'/f'{args.dataset}-{stamp}'
     directory.mkdir(parents=True,exist_ok=False)
-    settings={k:getattr(args,k) for k in ('threads','memory','warmup','repeats','timeout')}
-    (directory/'run.json').write_text(json.dumps({'duckdb_version':duckdb.__version__,
+    settings={k:getattr(args,k) for k in ('threads','memory','spill','warmup','repeats','timeout')}
+    metadata={'duckdb_version':duckdb.__version__,
         'platform':platform.platform(),'settings':settings,'dataset':args.dataset,
         'queries_requested':len(rows),'timing_scope':'wall clock SQL execution/planning plus draining all result rows; excludes connection startup and data loading; warm OS/engine caches after warmup',
-        'sql_changed':False},indent=2)+'\n')
+        'compatibility_sha256':checksum(MANIFEST),'sql_changed':False}
+    (directory/'run.json').write_text(json.dumps(metadata,indent=2)+'\n')
     context=mp.get_context('spawn');results=[]
     with (directory/'results.jsonl').open('w') as output:
         for index,row in enumerate(rows,1):
@@ -295,10 +307,14 @@ def run(args):
             if reason:result.update(status='skipped',error=reason)
             else:
                 path=Path(row['path']);path=path if path.is_absolute() else BASE/path
+                sql,notes=compatible_sql(path.read_text(),path)
+                result.update(executed_sql=sql,executed_sha256=hashlib.sha256(sql.encode()).hexdigest(),
+                              compatibility_notes='; '.join(notes))
+                if notes:metadata['sql_changed']=True
                 channel=context.Queue()
-                process=context.Process(target=worker,args=(channel,str(database),path.read_text(),settings))
+                process=context.Process(target=worker,args=(channel,str(database),sql,settings))
                 process.start()
-                process.join(args.timeout*(args.warmup+args.repeats)+15)
+                process.join(None if args.timeout is None else args.timeout*(args.warmup+args.repeats)+15)
                 if process.is_alive():
                     process.terminate();process.join();result.update(status='timeout',error='Worker exceeded its outer deadline')
                 else:
@@ -308,7 +324,8 @@ def run(args):
             results.append(result);output.write(json.dumps(result)+'\n');output.flush()
             detail=f'{result["median_ms"]:.3f} ms' if result['status']=='ok' else result.get('error','')[:160]
             print(f'{index}/{len(rows)} {row["id"]}: {result["status"]} {detail}',flush=True)
-    fields=['dataset','id','status','median_ms','min_ms','max_ms','database','error']
+    (directory/'run.json').write_text(json.dumps(metadata,indent=2)+'\n')
+    fields=['dataset','id','status','median_ms','min_ms','max_ms','database','error','query_sha256','executed_sha256','compatibility_notes']
     with (directory/'results.csv').open('w',newline='') as output:
         writer=csv.DictWriter(output,fieldnames=fields,extrasaction='ignore');writer.writeheader();writer.writerows(results)
     counts={status:sum(r['status']==status for r in results) for status in sorted({r['status'] for r in results})}
@@ -321,29 +338,33 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='action',required=True)
     prepare=sub.add_parser('prepare',help='Import raw data into native DuckDB files once')
-    prepare.add_argument('--datasets',nargs='+',choices=['job','dsb','stackoverflow','musicbrainz','effi_sql'],
-                         default=['job','dsb','stackoverflow','musicbrainz','effi_sql'])
-    prepare.add_argument('--threads',type=int,default=4);prepare.add_argument('--memory',default='4GB')
+    prepare.add_argument('--datasets',nargs='+',choices=['job','dsb','stackoverflow','effi_sql'],
+                         default=['job','dsb','stackoverflow','effi_sql'])
+    prepare.add_argument('--threads',type=int,help='Engine threads; default: DuckDB automatic')
+    prepare.add_argument('--memory',default=UNLIMITED_MEMORY)
+    prepare.add_argument('--spill',default='-1',help='Temporary disk budget; default: unlimited')
     bench=sub.add_parser('run',help='Benchmark original SQL files and record compatibility failures')
-    bench.add_argument('--dataset',required=True,choices=['tpch','tpcds','job','dsb','sqlstorm','musicbrainz','effi_sql','duckdb'])
+    bench.add_argument('--dataset',required=True,choices=['tpch','tpcds','job','dsb','sqlstorm','effi_sql','duckdb'])
     bench.add_argument('--database',help='Override the database for a custom query directory or an individual fixture')
     bench.add_argument('--query-dir',help='Use concrete .sql files, e.g. generated DSB queries')
     bench.add_argument('--query',help='Regular expression selecting catalog query IDs')
     bench.add_argument('--limit',type=int)
-    bench.add_argument('--threads',type=int,default=4);bench.add_argument('--memory',default='2GB')
+    bench.add_argument('--threads',type=int,help='Engine threads; default: DuckDB automatic')
+    bench.add_argument('--memory',default=UNLIMITED_MEMORY)
+    bench.add_argument('--spill',default='-1',help='Temporary disk budget; default: unlimited')
     bench.add_argument('--warmup',type=int,default=1);bench.add_argument('--repeats',type=int,default=3)
-    bench.add_argument('--timeout',type=float,default=30,help='Seconds per execution, including result fetching')
+    bench.add_argument('--timeout',type=float,help='Optional seconds per execution, including result fetching; default: no deadline')
     bench.add_argument('--include-sqlite-variants',action='store_true')
     bench.add_argument('--output',help='New directory for JSONL/CSV/metadata results')
     args=parser.parse_args()
-    if args.threads<1:parser.error('--threads must be positive')
+    if args.threads is not None and args.threads<1:parser.error('--threads must be positive')
     if args.action=='prepare':
         for name in args.datasets:
             expanded=['solar_panel','robot_fault_prediction','polar_equipment'] if name=='effi_sql' else ['musicbrainz_spring2026'] if name=='musicbrainz' else [name]
             for target in expanded:prepare_one(target,args)
             if name=='dsb':generate_dsb_queries()
     else:
-        if args.warmup<0 or args.repeats<1 or args.timeout<=0:parser.error('Invalid repetition or timeout setting')
+        if args.warmup<0 or args.repeats<1 or (args.timeout is not None and args.timeout<=0):parser.error('Invalid repetition or timeout setting')
         if args.limit is not None and args.limit<1:parser.error('--limit must be positive')
         run(args)
 

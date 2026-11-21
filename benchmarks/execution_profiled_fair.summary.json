@@ -1,0 +1,44 @@
+{
+  "queries": 6371,
+  "active_queries": 6369,
+  "completed": 6369,
+  "resolved": 6371,
+  "excluded": 2,
+  "status": {
+    "ok": 6029,
+    "error": 340,
+    "too_long": 2
+  },
+  "by_dataset": {
+    "dsb": {
+      "ok": 37
+    },
+    "duckdb": {
+      "ok": 449,
+      "error": 51
+    },
+    "effi_sql": {
+      "ok": 579,
+      "error": 21
+    },
+    "job": {
+      "ok": 113
+    },
+    "sqlstorm": {
+      "ok": 4730,
+      "error": 268,
+      "too_long": 2
+    },
+    "tpcds": {
+      "ok": 99
+    },
+    "tpch": {
+      "ok": 22
+    }
+  },
+  "csv": "benchmarks/execution_profiled_fair.csv",
+  "csv_sha256": "122a2193caa21cbe468ef44900fd0c7849787e620b44c68acc6ed47bbb5a5bdb",
+  "first_pass_pending": 0,
+  "retry_pending": 0,
+  "complete": true
+}

@@ -3,7 +3,9 @@
 Collected on November 18, 2026 for this SQL rewriting project.
 
 This document describes the query-source collection. The current catalog has
-**6,084 entries**. Populated datasets have since been added under each query set’s
+**6,069 active entries**, including all 37 DSB templates. MusicBrainz's 13 entries
+are excluded from the active set and retained in [catalog.excluded.jsonl](catalog.excluded.jsonl).
+Stable execution indices are assigned before exclusion. Populated datasets have since been added under each query set’s
 `data/` directory; see [DATA.md](DATA.md) for database sources, sizes, verification,
 and remaining gaps. Query execution results are not part of this collection.
 
@@ -13,10 +15,10 @@ and remaining gaps. Query execution results are not part of this collection.
 | --- | ---: | --- |
 | TPC-H | 22 | DuckDB's fixed-parameter query files |
 | TPC-DS | 99 | DuckDB's numbered query files; a file can contain multiple statements |
-| SQLStorm | 5,000 | Deterministic subset of the published v1.0 query files |
+| SQLStorm | 4,998 | Initial deterministic 5,000-case subset, excluding two queries marked `too_long` |
 | DSB | 37 | PostgreSQL query templates requiring parameter generation |
 | IMDB / JOB | 113 | Original JOB query files from a distribution mirror |
-| MusicBrainz | 13 | Your Spring 2026 submission: 10 questions with SQLite/DuckDB variants |
+| MusicBrainz (excluded) | 13 archived | Your Spring 2026 submission, retained for historical provenance |
 | DuckDB benchmarks | 500 | Extracted timed SQL workloads from benchmark definitions |
 | Effi-SQL | 300 | Original queries, each accompanied by an optimized reference |
 
@@ -25,7 +27,7 @@ entries. The repository also retains 1,283 DuckDB benchmark definitions and thei
 downloaded SQL/template/documentation support files; these are not 1,283 extra
 evaluation entries.
 
-**MusicBrainz now uses your own Spring 2026 homework queries**, imported from
+**The archived MusicBrainz collection uses your own Spring 2026 homework queries**, imported from
 `~/Dropbox/15445/placeholder`. The original 20 third-party SQL files remain archived
 under `upstream/` for provenance but are excluded from the active catalog. The
 original approximate target of 30 queries was superseded by your instruction to

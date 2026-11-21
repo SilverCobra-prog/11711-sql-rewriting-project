@@ -1,0 +1,204 @@
+# SQL-only Bedrock rewrite pass
+
+## Status
+
+The selected model is **Ministral 3 14B**, invoked through Amazon Bedrock in
+`us-east-1` using `mistral.ministral-3-14b-instruct`. Its documented 14B parameter
+size satisfies the user's maximum of 32B. This experiment is **not NeMo**.
+
+Preparation is complete for **6,369 entries** and **6,235 distinct model
+requests**. At the first smoke test, Bedrock rejected `Converse` with
+`AccessDeniedException`: the AWS account is currently being verified. The control
+plane reported model access as authorized, with agreement, entitlement and region
+available; that did not establish that inference was enabled for the account.
+
+**No model responses, rewrites, or rewrite benchmark timings have been produced.**
+The machine-readable [status receipt](ministral_14b_blind_pass1.status.json) records
+the observed blocker without AWS credentials or account identifiers. Do not read
+the completed original-query baseline as rewrite results.
+
+## Model selection
+
+The original request named Mistral NeMo. Bedrock Marketplace lists NeMo Instruct,
+but this account's organization policy explicitly denied Marketplace access.
+A local 4-bit NeMo download was started as an authorized fallback and then
+canceled when the user selected a Bedrock model. No local inference was run.
+
+The user initially selected Mistral Small, then required at most 32B parameters.
+The older native Mistral Small 24.02 has no parameter count confirmed in the
+primary sources inspected, so it was not invoked. The user then selected
+**Ministral 3**, and this pass pins its **14B instruction model**. The code accepts
+only models with a recorded, verified parameter count below the 32B limit. It
+never switches models automatically after an access or inference error.
+
+Sources:
+
+- [Ministral 3 14B model documentation](https://docs.mistral.ai/models/ministral-3-14b-25-12)
+- [Bedrock Mistral models](https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards-mistral-ai.html)
+- [Bedrock Marketplace model compatibility](https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-marketplace-model-reference.html)
+
+The full Bedrock model list and model-availability operation were inspected.
+No SageMaker endpoint, imported model, Marketplace subscription, or new hosting
+resource was created. AWS CLI sign-in was refreshed with the user's approval;
+the inference code uses the normal SDK credential chain, never embedded keys.
+
+## Population and inputs
+
+The pass uses the active [catalog](catalog.jsonl), preserving stable query indices:
+
+| Dataset | Original entries |
+| --- | ---: |
+| DSB | 37 |
+| DuckDB benchmarks | 500 |
+| Effi-SQL | 300 |
+| JOB / IMDb | 113 |
+| SQLStorm | 4,998 |
+| TPC-DS | 99 |
+| TPC-H | 22 |
+| Total originals | 6,069 |
+
+The 300 Effi-SQL references are additional, separately labeled inputs, giving
+6,369 executions. They are treated as independent SQL inputs, never supplied as
+paired answers for an original query. MusicBrainz and the two `too_long` cases,
+indices 1683 and 3571, remain excluded.
+
+The input is the SQL actually intended for baseline execution: DSB templates
+are instantiated and existing, checksum-guarded DuckDB compatibility edits are
+applied before model generation. Machine-specific fixture path localization is
+deferred until execution. Existing database files and setup plans remain entirely
+outside the model request.
+
+Exact duplicate request bodies share one response. Every query index still gets
+its own rewrite mapping and benchmark outcome. This avoids 134 redundant model
+requests without selecting among alternative candidates.
+
+## What the model sees
+
+The model receives one user message containing the fixed instruction below,
+followed by the input SQL inside `<sql>` tags. It receives **no supplementary
+schema, indexes, constraints, row counts, data samples, statistics, plans,
+profiles, prior errors, prior timings, examples, or tools**. Information already
+written in the query itself remains visible. The model still has its pretrained
+SQL knowledge; "blind" describes the absence of additional database context.
+
+```text
+Optimize the following SQL for DuckDB execution efficiency.
+Preserve its complete results: duplicate rows, NULL behavior, output columns and
+types, multiple result sets, and ordering where specified. Do not assume any
+schema constraints, indexes, row counts, statistics, or data distribution beyond
+what the SQL itself states. Do not change file paths or add limits or filters
+that alter the results. Return only the complete rewritten SQL, without Markdown
+or explanation. Use only read-only SELECT/WITH or EXPLAIN statements.
+You have no tools, examples, execution feedback, or additional database context.
+```
+
+The prepared `requests.jsonl` contains the exact request bodies. Dataset names,
+query IDs, database paths and fixture plans are kept in the separate internal
+input manifest, not interpolated into the messages. Both files are checksummed.
+
+## Generation settings and handling
+
+- Bedrock Runtime `Converse`, one candidate per unique request.
+- Temperature `0.0`, explicit maximum output of `8,192` tokens.
+- No tools, retrieval, multi-turn repair, candidate ranking, or database feedback.
+- SDK adaptive retries for transient transport/service failures, up to five total
+  attempts; authorization failures are not retried or worked around.
+- Full successful response objects, token usage, stop reasons, model IDs and
+  generation wall time are stored separately from query execution measurements.
+- A complete surrounding Markdown SQL fence can be removed. No semantic repair
+  is applied to the model output. Empty, truncated, non-read-only or unparseable
+  responses are marked invalid rather than replaced with the original query.
+- When the original parses, the rewrite must preserve the number and types of
+  result-producing statements. An original SELECT cannot be replaced with an
+  EXPLAIN result and called a faster execution.
+- Input SQL is never silently truncated. Context-length rejection is recorded
+  per request. The largest prepared input is 376,695 characters, so some inputs
+  may encounter the model/provider's context or output limits.
+
+No correctness or execution feedback returns to the model, including after a
+candidate fails. Exact response files are reused on resume; generation settings
+and prepared-input hashes are checked before reusing them.
+
+## Benchmarking the frozen rewrites
+
+Generation completes before the full benchmark starts. Each valid candidate is
+run locally against the same database and fixture setup as its indexed baseline,
+using pinned **DuckDB 1.4.3** and the existing read-only/external-access controls.
+The rewrite's path is outside the compatibility map, so there is no automatic
+post-generation SQL fix. Failed generations are reported as generation errors,
+without a fabricated query runtime.
+
+The execution policy is one worker, automatic engine threads, practically
+unbounded memory/spill, one execution without warmup. Untouched candidates get a
+five-minute case budget. Timed-out candidates move behind all untouched candidates
+and get one final one-hour retry. Each attempt has a unique directory and retains
+its partial diagnostics if interrupted.
+
+The existing profiler saves full DuckDB profiles, logical/optimized/physical
+plans, logs, schema/settings context, CPU utilization and time, memory samples,
+OS disk read/write bytes, and execution/total case time. Resource sampling is
+every 250 ms plus statement endpoints. See [BENCHMARKING.md](BENCHMARKING.md) for
+scope, units and missing-metric behavior.
+
+The comparison CSV keeps **generation latency**, **baseline execution time**, and
+**rewrite execution time** separate, with resource metrics and outcome/error
+columns. Generation and SQL execution are not added together as query latency.
+
+## Correctness and interpretation
+
+This first pass does **not** compare result contents. Read-only parsing and
+successful execution do not prove that a rewrite preserves results. Every row
+therefore records `equivalence_status=not_checked` and
+`optimization_verified=false`. A baseline/rewrite latency ratio is produced only
+when both executions succeeded, and is an **unverified timing comparison**, not
+a proven optimization win. The baseline is an existing one-sample profiled run;
+cache state and timing noise are not controlled through repeated paired trials.
+
+Correctness validation and repeated, paired performance measurements are needed
+before using these ratios as optimization quality or training rewards. Neither
+is silently inferred in this pass.
+
+## Reproduce or resume
+
+Prepare a fresh directory once:
+
+```sh
+uv run scripts/blind_rewrite_pass.py prepare
+```
+
+After AWS account verification clears, generate a smoke test with the selected
+model, then continue the same command without `--limit`:
+
+```sh
+uv run scripts/blind_rewrite_pass.py generate \
+  --model-id mistral.ministral-3-14b-instruct --region us-east-1 --limit 3
+
+uv run scripts/blind_rewrite_pass.py generate \
+  --model-id mistral.ministral-3-14b-instruct --region us-east-1
+```
+
+Then benchmark all frozen responses:
+
+```sh
+uv run scripts/benchmark_blind_rewrites.py
+```
+
+For a benchmark smoke test, use `--limit 3 --work-dir` with a new directory and
+`--output` with a separate CSV path. `--resume` continues an interrupted benchmark
+with matching inputs/configuration. Each command runs from the repository root.
+
+Local artifacts:
+
+- `benchmarks/results/ministral-14b-blind-pass1/`: prepared requests, internal
+  input/task mapping, raw responses, per-index SQL files and generation journal.
+- `benchmarks/results/ministral-14b-blind-pass1-benchmark/`: attempt journal,
+  full profiling/resource sidecars and live progress.
+- `benchmarks/ministral_14b_blind_pass1.csv`: comparison export, once actual
+  generations and benchmarks exist; it has not been produced while inference
+  is blocked.
+- [ministral_14b_blind_pass1.status.json](ministral_14b_blind_pass1.status.json):
+  public receipt of the current blocked state.
+
+Large local artifacts are Git-ignored. Source code, this methodology, the public
+status receipt, completed original-query baseline CSVs and compact summaries are
+tracked. Credentials, authentication caches and model weights are never committed.
