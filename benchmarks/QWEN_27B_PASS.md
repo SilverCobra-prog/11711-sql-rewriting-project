@@ -80,6 +80,15 @@ There is no model repair loop or execution feedback. Per-index SQL files are
 saved before the next request; exact duplicates share a model response while
 retaining separate benchmark indices.
 
+The user clarified that the **first round is zero-shot**, while **benchmarking
+and equivalence checking remain enabled**. All 6,235 prepared requests were
+checked against the fixed instruction plus the input SQL: one user message,
+no demonstration pairs, previous candidates, timings, errors or database context.
+The initial generation does not retry an invalid candidate. Benchmark timeout
+retries, when applicable, execute the saved SQL and do not ask the model for a
+new rewrite. The 300 Effi-SQL reference entries are independent inputs, not
+examples supplied alongside their originals.
+
 Generation runs in a child process which exits and releases model memory before
 SQL benchmarking starts. The orchestrator also waits for the previous Ministral
 output-comparison worker to finish. GPU generation may overlap the earlier
