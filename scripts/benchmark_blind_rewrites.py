@@ -10,6 +10,7 @@ import csv
 import hashlib
 import json
 import multiprocessing as mp
+import math
 from pathlib import Path
 import queue
 import shutil
@@ -30,6 +31,13 @@ METRICS=['execution_ms','case_wall_ms','cpu_user_seconds','cpu_system_seconds',
          'duckdb_bytes_read','duckdb_bytes_written']
 
 
+def regression_limit_ms(baseline):
+    if baseline.get('status')!='ok':return None
+    try:value=float(baseline.get('execution_ms') or 0)
+    except (ValueError,TypeError):return None
+    return value*4 if value>0 and math.isfinite(value) else None
+
+
 def comparison(input_row,generation,baseline,outcome):
     record={k:input_row[k] for k in ('query_index','dataset','query_id','role','request_key')}
     record.update(generation_status=generation.get('status','pending'),generation_ms=generation.get('generation_ms'),
@@ -38,6 +46,8 @@ def comparison(input_row,generation,baseline,outcome):
                   error=outcome.get('error',''),diagnostics_path=outcome.get('diagnostics_path',''),
                   metrics_partial=outcome.get('metrics_partial'),input_sql=input_row['input_sql'],
                   rewritten_sql=generation.get('candidate_sql',''))
+    record.update(regression_limit_ms=outcome.get('regression_limit_ms'),
+                  regression_limit_factor=4,regression_limit_applied=outcome.get('regression_limit_ms') is not None)
     for key in METRICS:
         record['baseline_'+key]=baseline.get(key)
         record['rewritten_'+key]=outcome.get(key)
@@ -46,13 +56,15 @@ def comparison(input_row,generation,baseline,outcome):
     return record
 
 
-def run_attempt(directory,shared,task,stage,budget,heartbeat=None):
+def run_attempt(directory,shared,task,stage,budget,heartbeat=None,execution_limit_ms=None):
     index=task['query_index'];context=mp.get_context('spawn')
     attempt_root=directory/'attempts'/f'{index:06d}-{stage}-{uuid.uuid4().hex[:8]}'
     scratch=attempt_root/'scratch';scratch.mkdir(parents=True)
     (attempt_root/'databases').symlink_to(shared,target_is_directory=True)
-    settings=dict(threads=None,memory=UNLIMITED_MEMORY,spill='-1',profile=True,scratch=scratch,
+    settings=dict(threads=None,memory=UNLIMITED_MEMORY,spill='-1',profile=task.get('validation_original_sql') is None,scratch=scratch,
                   timeout=budget,setup_timeout=budget,case_timeout=budget)
+    clock=context.Array('d',[0,0]) if execution_limit_ms is not None else None
+    settings.update(execution_limit_ms=execution_limit_ms,execution_clock=clock)
     channel=context.Queue();process=context.Process(target=child,args=(channel,task,settings))
     start=time.monotonic();process.start();current={'query_index':index,'stage':stage,'pid':process.pid,'budget_seconds':budget}
     save(directory/'running.json',current);received=None
@@ -60,6 +72,12 @@ def run_attempt(directory,shared,task,stage,budget,heartbeat=None):
         try:received=channel.get_nowait()
         except queue.Empty:pass
         if received is not None:break
+        if clock is not None:
+            with clock.get_lock():active,used=clock[:]
+            elapsed=used+(time.monotonic()-active if active else 0)
+            if elapsed*1000>execution_limit_ms:
+                received={'status':'regression_limit','query_status':'regression_limit','phase':'worker',
+                          'error':f'Rewrite exceeded 4x original execution limit ({execution_limit_ms:.6f} ms)'};break
         if time.monotonic()-start>=budget:
             received={'status':'timeout','query_status':'unknown','phase':'worker','error':f'{stage} deadline exceeded'};break
         if not process.is_alive():
@@ -67,12 +85,13 @@ def run_attempt(directory,shared,task,stage,budget,heartbeat=None):
             except queue.Empty:received={'status':'error','phase':'worker','error':f'Worker exit {process.exitcode}'}
             break
         if heartbeat is not None:heartbeat(current)
-        time.sleep(.02)
+        time.sleep(min(.02,max(.0005,execution_limit_ms/10000)) if execution_limit_ms is not None else .02)
     if received.get('phase')!='worker':process.join(1)
     stop(process);channel.close()
     artifact=attempt_root/'queries'/f'{index:06d}';artifact.mkdir(parents=True,exist_ok=True)
     if received.get('phase')=='worker':received.update(recover_diagnostics(artifact))
     received.update(case_wall_ms=(time.monotonic()-start)*1000,diagnostics_path=str(artifact))
+    if execution_limit_ms is not None:received['regression_limit_ms']=execution_limit_ms
     shutil.rmtree(scratch,ignore_errors=True)
     return received,artifact
 
@@ -153,7 +172,8 @@ def main():
     with journal.open('a') as output:
         while item:=policy.pop():
             stage,index=item;budget=args.slice_seconds if stage=='first' else args.retry_seconds
-            received,artifact=run_attempt(directory,shared,tasks[index],stage,budget)
+            received,artifact=run_attempt(directory,shared,tasks[index],stage,budget,
+                                          execution_limit_ms=regression_limit_ms(baseline.get(index,{})))
             observed[index]=policy.finish(stage,index,received)
             attempt={'query_index':index,'stage':stage,'budget_seconds':budget,'result':received,
                      'queue_status':observed[index]['status'],'finished_utc':datetime.now(timezone.utc).isoformat()}

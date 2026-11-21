@@ -15,7 +15,7 @@ import threading
 import time
 
 from benchmark_duckdb import BASE,checksum
-from benchmark_blind_rewrites import comparison,run_attempt
+from benchmark_blind_rewrites import comparison,run_attempt,regression_limit_ms
 from blind_rewrite_pass import generate,read_jsonl,digest,export_candidates
 from query_diagnostics import save
 
@@ -37,6 +37,7 @@ class StreamingBenchmark:
             'selected_indices':[r['query_index'] for r in inputs],
             'slice_seconds':slice_seconds,'retry_seconds':retry_seconds,
             'generation_workers':generation_workers,
+            'regression_limit_factor':4,
             'runner_sha256':checksum(Path(__file__)),
             'worker_sha256':checksum(Path(__file__).with_name('execute_all_queries.py')),
             'benchmark_sha256':checksum(Path(__file__).with_name('benchmark_blind_rewrites.py')),
@@ -46,7 +47,7 @@ class StreamingBenchmark:
             old=json.loads(meta.read_text())
             changed={k for k in set(old)|set(self.metadata) if old.get(k)!=self.metadata.get(k)}
             if changed:
-                if not allow_runner_upgrade or not changed<={'runner_sha256','generation_workers'}:
+                if not allow_runner_upgrade or not changed<={'runner_sha256','generation_workers','worker_sha256','benchmark_sha256','regression_limit_factor'}:
                     raise ValueError('Streaming resume configuration differs: '+', '.join(sorted(changed)))
                 save(directory/'history'/f'stream-before-concurrency-{time.time_ns()}.json',old)
                 save(meta,self.metadata)
@@ -95,6 +96,7 @@ class StreamingBenchmark:
             'equivalence_status':'not_checked','error':error}
         summary['generation_workers']=self.generation_workers
         summary['benchmark_workers']=1
+        summary['regression_limit_factor']=4
         save(self.directory/'progress.json',summary)
         save(self.output.with_suffix('.summary.json'),summary)
 
@@ -127,7 +129,9 @@ class StreamingBenchmark:
             result={'status':'generation_error','error':generation.get('error','Invalid model output')}
         else:
             task={**row['task'],'sql':generation['candidate_sql'],'executed_path':str(self.sql_path(index).resolve())}
-            result,_=run_attempt(self.directory,self.shared,task,stage,budget,self.heartbeat)
+            limit=regression_limit_ms(self.baseline.get(index,{}))
+            result,_=run_attempt(self.directory,self.shared,task,stage,budget,self.heartbeat,
+                                 execution_limit_ms=limit)
             if stage=='first' and result['status']=='timeout':result={**result,'status':'deferred'}
         attempt={'query_index':index,'request_key':row['request_key'],'stage':stage,'budget_seconds':budget,
             'response_sha256':checksum(self.rewrite_run/'responses'/(row['request_key']+'.json')),

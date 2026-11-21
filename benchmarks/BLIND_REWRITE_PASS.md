@@ -22,6 +22,15 @@ and its update time. The [status receipt](ministral_14b_blind_pass1.status.json)
 preserves the initial access failure and records its resolution. Do not read
 the completed original-query baseline as rewrite results.
 
+The initial generation and benchmark queues have now finished. The requested
+second generation attempt recovered 66 of the 153 invalid entries; 87 remain
+invalid. The [combined CSV](ministral_14b_combined.csv) contains all 6,369 indices:
+5,035 successful executions, 1,242 execution errors, 87 generation errors,
+3 stops under the newly introduced 4x rule, and 2 earlier one-hour timeouts.
+Output verification is running separately and annotates that CSV in place.
+See [OUTPUT_EQUIVALENCE.md](OUTPUT_EQUIVALENCE.md) for the exact comparison,
+status meanings, cutoff policy, limitations and reproducible commands.
+
 ## Model selection
 
 The original request named Mistral NeMo. Bedrock Marketplace lists NeMo Instruct,
@@ -158,6 +167,14 @@ five-minute case budget. Timed-out candidates move behind all untouched candidat
 and get one final one-hour retry. Each attempt has a unique directory and retains
 its partial diagnostics if interrupted.
 
+The user subsequently added an execution-only deadline of **4 times a successful
+original query's recorded `execution_ms`**. This is now enforced before the older
+case deadlines; a `regression_limit` result is terminal and never requeued.
+Startup, fixture setup and diagnostic collection are excluded from this new
+clock. Rows without a successful, finite, positive original execution time keep
+the existing case deadlines. Earlier measurements are retained as historical
+observations; they were not retroactively run under this new rule.
+
 The existing profiler saves full DuckDB profiles, logical/optimized/physical
 plans, logs, schema/settings context, CPU utilization and time, memory samples,
 OS disk read/write bytes, and execution/total case time. Resource sampling is
@@ -170,7 +187,7 @@ columns. Generation and SQL execution are not added together as query latency.
 
 ## Correctness and interpretation
 
-This first pass does **not** compare result contents. Read-only parsing and
+The original first pass did **not** compare result contents. Read-only parsing and
 successful execution do not prove that a rewrite preserves results. Every row
 therefore records `equivalence_status=not_checked` and
 `optimization_verified=false`. A baseline/rewrite latency ratio is produced only
@@ -178,9 +195,14 @@ when both executions succeeded, and is an **unverified timing comparison**, not
 a proven optimization win. The baseline is an existing one-sample profiled run;
 cache state and timing noise are not controlled through repeated paired trials.
 
-Correctness validation and repeated, paired performance measurements are needed
-before using these ratios as optimization quality or training rewards. Neither
-is silently inferred in this pass.
+The user subsequently requested explicit output checking. A separate verifier
+now marks the combined CSV as `equivalent`, `different`, or `not_verified` on
+the loaded test data; it does not modify, discard or regenerate SQL. Initial
+first-pass records retain their historical `not_checked` status. Detailed rules
+are in [OUTPUT_EQUIVALENCE.md](OUTPUT_EQUIVALENCE.md). Repeated paired performance
+trials and broader correctness evidence are still needed before treating a
+latency ratio as a reliable optimization reward. `optimization_verified` remains
+false: a matching output on one dataset is not a universal semantic proof.
 
 ## Reproduce or resume
 
@@ -267,4 +289,17 @@ failures. It is not a fresh rerun of the 6,216 already-generated queries. Added
 columns record `rewrite_attempt`, initial request key, generation/execution
 status, and error, so a second attempt cannot be mistaken for a single-pass win.
 Both source result files remain available. Semantic equivalence is still not
-checked.
+checked by the generation/benchmark runner itself. The subsequent output pass
+adds comparison labels to the combined CSV without altering its timing values.
+
+## Inference cost accounting
+
+`ministral_14b_cost.json` records input/output token totals separately for the
+first pass and retry pass, summed from each distinct saved response's Bedrock
+`usage` object. Invalid model outputs with a response are included. Duplicate
+query indices sharing a response are not billed again in this calculation.
+The estimate multiplies those counts by the [published Bedrock rates](https://aws.amazon.com/bedrock/pricing/)
+for Ministral 14B in `us-east-1`: $0.20 per million input and output tokens,
+checked November 21, 2026. It is a usage estimate before credits/taxes, not a
+finalized AWS invoice. SQL benchmarking and output comparison run locally;
+no AWS compute endpoint was created for them.

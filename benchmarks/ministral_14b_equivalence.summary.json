@@ -1,0 +1,12 @@
+{
+  "status": "running",
+  "queries": 6369,
+  "checked": 292,
+  "outcomes": {
+    "different": 80,
+    "equivalent": 101,
+    "not_verified": 111
+  },
+  "running": null,
+  "updated_utc": "2026-11-21T16:12:22.487614+00:00"
+}

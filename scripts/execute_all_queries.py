@@ -151,9 +151,12 @@ def localized(sql,workspace,notes):
     return sql
 
 
-def execute_phase(con,sql,timeout,setup_notes=None,diagnostics=None,phase_name='query'):
-    expired=threading.Event()
+def execute_phase(con,sql,timeout,setup_notes=None,diagnostics=None,phase_name='query',
+                  execution_limit_ms=None,execution_clock=None):
+    expired=threading.Event();regression=threading.Event();execution_seconds=0.0
     def interrupt():expired.set();con.interrupt()
+    def interrupt_regression():regression.set();con.interrupt()
+    def outcome():return 'regression_limit' if regression.is_set() else 'timeout' if expired.is_set() else 'ok'
     timer=None
     if timeout is not None:
         timer=threading.Timer(timeout,interrupt);timer.daemon=True;timer.start()
@@ -175,21 +178,40 @@ def execute_phase(con,sql,timeout,setup_notes=None,diagnostics=None,phase_name='
                 if expired.is_set():raise TimeoutError('Execution deadline exceeded')
                 if diagnostics:handle=diagnostics.before(con,statement,phase_name)
                 if expired.is_set():raise TimeoutError('Execution deadline exceeded during diagnostics')
+                execution_timer=None
+                if execution_limit_ms is not None:
+                    remaining_execution=execution_limit_ms/1000-execution_seconds
+                    if remaining_execution<=0:
+                        regression.set();raise TimeoutError('4x original execution limit exceeded')
+                statement_started=time.monotonic()
                 if handle:handle[1]['execution_started']=True
-                con.execute(statement)
-                while batch:=con.fetchmany(10000):
-                    count+=len(batch);statement_rows+=len(batch)
-                    if expired.is_set():raise TimeoutError('Execution deadline exceeded while fetching')
+                if execution_clock is not None:
+                    with execution_clock.get_lock():execution_clock[:]=[statement_started,execution_seconds]
+                try:
+                    if execution_limit_ms is not None:
+                        execution_timer=threading.Timer(remaining_execution,interrupt_regression)
+                        execution_timer.daemon=True;execution_timer.start()
+                    con.execute(statement)
+                    while batch:=con.fetchmany(10000):
+                        count+=len(batch);statement_rows+=len(batch)
+                        if expired.is_set():raise TimeoutError('Execution deadline exceeded while fetching')
+                        if regression.is_set():raise TimeoutError('4x original execution limit exceeded while fetching')
+                finally:
+                    execution_seconds+=time.monotonic()-statement_started
+                    if execution_clock is not None:
+                        with execution_clock.get_lock():execution_clock[:]=[0,execution_seconds]
+                    if execution_timer is not None:execution_timer.cancel();execution_timer.join()
+                    if execution_limit_ms is not None and execution_seconds*1000>execution_limit_ms:regression.set()
             except Exception as error:
-                if handle:diagnostics.after(con,handle,'timeout' if expired.is_set() else 'error',statement_rows,str(error))
+                if handle:diagnostics.after(con,handle,outcome() if outcome()!='ok' else 'error',statement_rows,str(error))
                 raise
             else:
-                if handle:diagnostics.after(con,handle,'timeout' if expired.is_set() else 'ok',statement_rows)
+                if handle:diagnostics.after(con,handle,outcome(),statement_rows)
         elapsed=(time.perf_counter()-start)*1000
-        return {'status':'timeout' if expired.is_set() else 'ok','runtime_ms':elapsed,
+        return {'status':outcome(),'runtime_ms':elapsed,
                 'rows_returned':count,'statements':len(statements)}
     except Exception as error:
-        return {'status':'timeout' if expired.is_set() else 'error',
+        return {'status':outcome() if outcome()!='ok' else 'error',
                 'runtime_ms':(time.perf_counter()-start)*1000,'error':str(error)}
     finally:
         if timer is not None:timer.cancel();timer.join()
@@ -266,7 +288,15 @@ def child(channel,task,settings):
                 if diagnostics:allowed.append(str(diagnostics.path))
                 con.execute('SET allowed_directories=['+','.join(literal(p) for p in allowed)+']')
                 con.execute('SET enable_external_access=false')
-            query_result=execute_phase(con,result['executed_sql'],remaining(settings['timeout']),diagnostics=diagnostics)
+            if task.get('validation_original_sql') is not None:
+                from result_equivalence import compare_results
+                original_sql=task['validation_original_sql']
+                if task['plan'] is not None:original_sql=localized(original_sql,workspace,notes)
+                query_result=compare_results(con,original_sql,result['executed_sql'],workspace,
+                    settings.get('execution_limit_ms'),settings.get('execution_clock'))
+            else:
+                query_result=execute_phase(con,result['executed_sql'],remaining(settings['timeout']),diagnostics=diagnostics,
+                    execution_limit_ms=settings.get('execution_limit_ms'),execution_clock=settings.get('execution_clock'))
             result.update(query_result,query_status=query_result['status'],phase='query')
             if setup_error:
                 result.update(status='error',phase='setup',error='SETUP: '+setup_error+'; QUERY: '+query_result.get('error',query_result['status']))

@@ -1,26 +1,22 @@
 {
-  "status": "running",
+  "status": "complete",
   "queries": 6369,
   "stored_queries": 6216,
   "benchmarked": 6216,
-  "terminal": 6365,
+  "terminal": 6369,
   "outcomes": {
-    "ok": 4987,
+    "ok": 4989,
     "error": 1223,
     "generation_error": 153,
     "timeout": 2,
-    "deferred": 4
+    "regression_limit": 2
   },
   "pending": 0,
-  "running": {
-    "query_index": 2133,
-    "stage": "retry",
-    "pid": 54384,
-    "budget_seconds": 3600
-  },
-  "updated_utc": "2026-11-21T14:59:43.153458+00:00",
+  "running": null,
+  "updated_utc": "2026-11-21T16:01:01.298953+00:00",
   "equivalence_status": "not_checked",
   "error": null,
   "generation_workers": 4,
-  "benchmark_workers": 1
+  "benchmark_workers": 1,
+  "regression_limit_factor": 4
 }

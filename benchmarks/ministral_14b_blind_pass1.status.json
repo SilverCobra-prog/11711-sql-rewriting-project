@@ -1,5 +1,5 @@
 {
-  "status": "running",
+  "status": "complete",
   "provider": "Amazon Bedrock",
   "region": "us-east-1",
   "model_id": "mistral.ministral-3-14b-instruct",
@@ -25,7 +25,7 @@
     ]
   },
   "local_nemo": "Download canceled after user selected Bedrock; no local model inference performed.",
-  "next_step": "Continue four concurrent generations and one benchmark worker. Deferred five-minute cases retry after all first attempts, with a one-hour budget.",
+  "next_step": "Initial and retry benchmarking complete. Separate output comparison annotates ministral_14b_combined.csv; consult ministral_14b_equivalence.summary.json for current verification progress.",
   "initial_failure": {
     "recorded_utc": "2026-11-21T02:57:35.147806+00:00",
     "operation": "Converse",
@@ -43,5 +43,6 @@
     "to": "Four concurrent Bedrock calls feeding one DuckDB benchmark worker",
     "resumed_existing_results": true,
     "model_prompt_and_budgets_unchanged": true
-  }
+  },
+  "regression_limit_factor": 4
 }

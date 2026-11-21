@@ -1,0 +1,29 @@
+{
+  "queries": 6369,
+  "retry_entries": 153,
+  "outcomes": {
+    "ok": 5035,
+    "error": 1242,
+    "generation_error": 87,
+    "regression_limit": 3,
+    "timeout": 2
+  },
+  "generations": {
+    "generated": 6282,
+    "invalid_generation": 87
+  },
+  "initial_csv_sha256": "2ad89caf39dbc2b968f01951ce5d483e94cb1d6d7be03ea19232915934723d26",
+  "retry_csv_sha256": "e2cdd03c242d4c2b0bc968eec7a38a6f09c1a9107c7542acf3ad2512cdbcc564",
+  "csv_sha256": "b3c5e9b17dad0ef76fcecfe544387ead95c5a020d110a012efe0fcc21749b778",
+  "updated_utc": "2026-11-21T16:01:32.440908+00:00",
+  "equivalence_status": "not_checked",
+  "note": "Existing first-attempt benchmark measurements plus second-attempt outcomes for initial generation failures. Initial results retained unchanged.",
+  "equivalence_verification_status": "running",
+  "equivalence_checked": 292,
+  "equivalence_statuses": {
+    "different": 80,
+    "equivalent": 101,
+    "not_verified": 6188
+  },
+  "equivalence_updated_utc": "2026-11-21T16:12:22.487265+00:00"
+}

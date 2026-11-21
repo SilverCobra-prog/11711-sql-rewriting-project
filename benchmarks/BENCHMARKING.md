@@ -24,6 +24,12 @@ scheduler/export overhead, and time spent on the excluded queries are omitted.
 
 ## Previous queue policy: five-minute first pass, deferred retries last
 
+For the **rewritten SQL experiment**, the user later added a separate 4x-original
+execution cutoff and result-equivalence annotations. These do not change the
+completed original-query baseline above. See
+[OUTPUT_EQUIVALENCE.md](OUTPUT_EQUIVALENCE.md) and
+[BLIND_REWRITE_PASS.md](BLIND_REWRITE_PASS.md) for that experiment's current rules.
+
 The completed queue run is recorded in [execution_profiled_fair.csv](execution_profiled_fair.csv).
 It carries forward completed profiles from the earlier one-hour run rather than
 repeating those queries. The scheduler uses one worker and processes every

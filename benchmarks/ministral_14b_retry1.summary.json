@@ -1,0 +1,21 @@
+{
+  "status": "complete",
+  "queries": 153,
+  "stored_queries": 66,
+  "benchmarked": 66,
+  "terminal": 153,
+  "outcomes": {
+    "generation_error": 87,
+    "error": 19,
+    "ok": 46,
+    "regression_limit": 1
+  },
+  "pending": 0,
+  "running": null,
+  "updated_utc": "2026-11-21T16:01:32.084001+00:00",
+  "equivalence_status": "not_checked",
+  "error": null,
+  "generation_workers": 4,
+  "benchmark_workers": 1,
+  "regression_limit_factor": 4
+}

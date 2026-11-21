@@ -30,7 +30,7 @@ class StreamTests(unittest.TestCase):
             root=Path(temporary);source,baseline,response,rows=self.fixture(root)
             output=root/'output.csv'
             runner=StreamingBenchmark(source,root/'work',baseline,output,rows,300,3600)
-            def execute(directory,shared,task,stage,budget,heartbeat):
+            def execute(directory,shared,task,stage,budget,heartbeat,execution_limit_ms=None):
                 self.assertEqual(Path(task['executed_path']).read_text(),response['candidate_sql'])
                 return {'status':'ok','execution_ms':2,'disk_read_bytes':0},root
             with patch('stream_blind_rewrites.run_attempt',side_effect=execute) as worker:

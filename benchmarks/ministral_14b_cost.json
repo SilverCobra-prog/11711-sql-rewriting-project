@@ -1,0 +1,24 @@
+{
+  "recorded_utc": "2026-11-21T16:13:13.552150+00:00",
+  "model_id": "mistral.ministral-3-14b-instruct",
+  "runs": {
+    "ministral-14b-blind-pass1": {
+      "model_responses": 6235,
+      "missing_usage": 0,
+      "inputTokens": 3129729,
+      "outputTokens": 2359363
+    },
+    "ministral-14b-retry1": {
+      "model_responses": 152,
+      "missing_usage": 0,
+      "inputTokens": 315997,
+      "outputTokens": 142186
+    }
+  },
+  "usd_per_million_input_tokens": "0.20",
+  "usd_per_million_output_tokens": "0.20",
+  "estimated_usd": "1.1894550",
+  "pricing_source": "https://aws.amazon.com/bedrock/pricing/",
+  "pricing_checked_date": "2026-11-21",
+  "scope": "Recorded responses only, before credits/taxes; not a finalized AWS bill. Benchmark and equivalence SQL run locally."
+}

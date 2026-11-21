@@ -1,5 +1,5 @@
 {
-  "status": "awaiting_aws_sign_in",
+  "status": "complete",
   "queries": 153,
   "unique_model_requests": 152,
   "model_id": "mistral.ministral-3-14b-instruct",
@@ -14,5 +14,8 @@
   "initial_results": "ministral_14b_blind_pass1.csv",
   "retry_results": "ministral_14b_retry1.csv",
   "equivalence_status": "not_checked",
-  "recorded_utc": "2026-11-21T14:59:00.234399+00:00"
+  "recorded_utc": "2026-11-21T14:59:00.234399+00:00",
+  "phase": "complete",
+  "updated_utc": "2026-11-21T16:01:32.448909+00:00",
+  "runner_sha256": "ad028e4326bd03d73bcee2b759c646098542a0db4417343b2d1903d4f044258e"
 }

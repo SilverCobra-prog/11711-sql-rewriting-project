@@ -130,7 +130,7 @@ def main():
             if stopping.wait(30):status('stopped');return 130
         status('benchmarking')
         runner=StreamingBenchmark(directory,args.work_dir.resolve(),BASE/'execution_profiled_fair.csv',
-            args.output,inputs,300,3600,4)
+            args.output,inputs,300,3600,4,True)
         for request in requests.values():
             if stopping.is_set():runner.publish('stopped');status('stopped');return 130
             runner.accept(request,json.loads((directory/'responses'/(request['request_key']+'.json')).read_text()))
