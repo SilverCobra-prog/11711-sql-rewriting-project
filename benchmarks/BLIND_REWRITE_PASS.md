@@ -233,3 +233,38 @@ Local artifacts:
 Large local artifacts are Git-ignored. Source code, this methodology, the public
 status receipt, completed original-query baseline CSVs and compact summaries are
 tracked. Credentials, authentication caches and model weights are never committed.
+
+## User-requested retry of invalid generations
+
+After the complete initial generation pass, 153 indexed entries (152 distinct
+requests) had invalid or incomplete model outputs. The user requested another
+attempt and DuckDB benchmarking. `retry_failed_rewrites.py` selects only those
+entries, leaving all initial responses, SQL and measurements untouched. It uses
+the same Ministral 3 14B model and SQL-only instruction at temperature 0.2, with
+the same 8,192-token output budget, to permit sampling variation on this second
+attempt. No prior errors, outputs or timing feedback enter the request. Eleven
+initial responses reached the output limit; [AWS documents an 8K maximum output
+for this model](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-ministral-14b-3-0.html),
+so this retry does not raise that limit. It may still fail on very long SQL.
+
+Run or resume:
+
+```sh
+uv run scripts/retry_failed_rewrites.py
+```
+
+Four generation workers save responses and per-index SQL beneath
+`benchmarks/results/ministral-14b-retry1/`. The retry runner waits until the initial
+benchmark queue reports completion before starting its one SQL benchmark worker.
+It reuses the same databases, DuckDB version, profiling and 5-minute/1-hour
+execution policy. An expired AWS session requires renewed browser sign-in;
+`retry-progress.json` reports a blocked state rather than successful generation.
+
+The retry-only measurements are written to `benchmarks/ministral_14b_retry1.csv`.
+`benchmarks/ministral_14b_combined.csv` then covers every initial query index,
+combining the existing measurements with retry outcomes for initial generation
+failures. It is not a fresh rerun of the 6,216 already-generated queries. Added
+columns record `rewrite_attempt`, initial request key, generation/execution
+status, and error, so a second attempt cannot be mistaken for a single-pass win.
+Both source result files remain available. Semantic equivalence is still not
+checked.

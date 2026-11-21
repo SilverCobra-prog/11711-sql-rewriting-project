@@ -1,0 +1,18 @@
+{
+  "status": "awaiting_aws_sign_in",
+  "queries": 153,
+  "unique_model_requests": 152,
+  "model_id": "mistral.ministral-3-14b-instruct",
+  "parameters_billion": 14,
+  "temperature": 0.2,
+  "max_output_tokens": 8192,
+  "initial_attempts_preserved": true,
+  "benchmark_workers": 1,
+  "generation_workers": 4,
+  "benchmark_start": "After the initial benchmark queue completes",
+  "consolidated_results": "ministral_14b_combined.csv",
+  "initial_results": "ministral_14b_blind_pass1.csv",
+  "retry_results": "ministral_14b_retry1.csv",
+  "equivalence_status": "not_checked",
+  "recorded_utc": "2026-11-21T14:59:00.234399+00:00"
+}
