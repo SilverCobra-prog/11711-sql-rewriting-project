@@ -72,5 +72,20 @@ class StreamTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Response changed'):
                 StreamingBenchmark(source,root/'work',baseline,root/'out.csv',rows,300,3600)
 
+    def test_explicit_concurrency_upgrade_keeps_completed_attempts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);source,baseline,response,rows=self.fixture(root)
+            runner=StreamingBenchmark(source,root/'work',baseline,root/'out.csv',rows,300,3600)
+            with patch('stream_blind_rewrites.run_attempt',return_value=({'status':'ok'},root)):
+                runner.accept({'request_key':'key'},response)
+            with self.assertRaisesRegex(ValueError,'configuration differs'):
+                StreamingBenchmark(source,root/'work',baseline,root/'out.csv',rows,300,3600,4)
+            resumed=StreamingBenchmark(source,root/'work',baseline,root/'out.csv',rows,300,3600,4,True)
+            with patch('stream_blind_rewrites.run_attempt') as worker:
+                resumed.accept({'request_key':'key'},response)
+                worker.assert_not_called()
+            self.assertEqual(len(resumed.observed),2)
+            self.assertEqual(len(list((root/'work/history').glob('*.json'))),1)
+
 
 if __name__=='__main__':unittest.main()

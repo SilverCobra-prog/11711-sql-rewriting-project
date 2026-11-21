@@ -4,6 +4,7 @@
 # ///
 """Prepare and generate a single SQL-only Bedrock rewrite per unique query."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor,as_completed
 from collections import Counter
 from datetime import datetime, timezone
 import hashlib
@@ -11,6 +12,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import threading
 import time
 
 import duckdb
@@ -110,7 +112,27 @@ def extract_candidate(response,con,input_sql=None):
     return sql
 
 
-def generate(directory,model_id,region,profile,limit,on_response=None,request_keys=None):
+def consume_concurrently(rows,produce,consume,workers,stop_event=None):
+    """Workers persist responses; the calling thread alone consumes/benchmarks them."""
+    executor=ThreadPoolExecutor(max_workers=workers,thread_name_prefix='bedrock-rewrite')
+    abort=threading.Event()
+    def produce_unless_stopped(row):
+        if abort.is_set() or (stop_event is not None and stop_event.is_set()):return None
+        return produce(row)
+    futures={executor.submit(produce_unless_stopped,row):row for row in rows}
+    try:
+        for future in as_completed(futures):
+            result=future.result()
+            if stop_event is not None and stop_event.is_set():break
+            if result is not None:consume(futures[future],result)
+    finally:
+        # Finish and persist in-flight responses, but never launch queued calls after stopping.
+        abort.set()
+        executor.shutdown(wait=True,cancel_futures=True)
+
+
+def generate(directory,model_id,region,profile,limit,on_response=None,request_keys=None,
+             workers=1,on_saved=None,stop_event=None,allow_runner_upgrade=False):
     import boto3
     from botocore.config import Config
     from botocore.exceptions import ClientError
@@ -129,10 +151,10 @@ def generate(directory,model_id,region,profile,limit,on_response=None,request_ke
         existing=json.loads(config_path.read_text())
         changed=[key for key,value in config.items() if existing[key]!=value]
         if changed:
-            if any((directory/'responses').glob('*.json')):
+            if any((directory/'responses').glob('*.json')) and not (allow_runner_upgrade and changed==['runner_sha256']):
                 raise ValueError('Generation resume differs: '+', '.join(changed))
             history=directory/'history';history.mkdir(exist_ok=True)
-            save(history/f'generation-before-first-success-{time.time_ns()}.json',existing)
+            save(history/f'generation-runner-upgrade-{time.time_ns()}.json',existing)
             save(config_path,{**config,'started_utc':datetime.now(timezone.utc).isoformat()})
     else:save(config_path,{**config,'started_utc':datetime.now(timezone.utc).isoformat()})
     session=boto3.Session(profile_name=profile,region_name=region)
@@ -144,49 +166,53 @@ def generate(directory,model_id,region,profile,limit,on_response=None,request_ke
     selected=[r for r in request_rows if request_keys is None or r['request_key'] in request_keys]
     pending=[r for r in selected if on_response is not None or r['request_key'] not in seen]
     if limit is not None:pending=pending[:limit]
-    con=duckdb.connect()
-    try:
-        for row in pending:
-            key=row['request_key'];start=time.perf_counter()
-            if key in seen:
-                on_response(row,json.loads((responses/f'{key}.json').read_text()))
-                continue
-            # Transient API retries are SDK transport retries, not model repair.
-            # Authentication, authorization and validation failures propagate.
-            try:response=client.converse(modelId=model_id,**row['request'])
-            except client.exceptions.ValidationException as error:
-                # A single oversized SQL input must not stop the entire corpus.
-                # Other validation failures indicate endpoint/configuration errors.
-                message=str(error)
-                if not any(word in message.lower() for word in ('context length','context window','input length','too many tokens','maximum sequence','too long','input tokens')):raise
-                save(responses/f'{key}.json',{'request_key':key,'model_id':model_id,
-                     'generation_ms':(time.perf_counter()-start)*1000,'status':'invalid_generation',
-                     'input_sha256':row['input_sha256'],'error':message,'error_response':error.response})
-                seen.add(key)
-                print(f'{len(seen)}/{len(request_rows)} context_rejected',flush=True)
-                if on_response is not None:on_response(row,json.loads((responses/f'{key}.json').read_text()))
-                continue
-            except ClientError as error:
-                save(directory/'generation_error.json',{'request_key':key,'model_id':model_id,'region':region,
-                     'failed_utc':datetime.now(timezone.utc).isoformat(),'operation':'Converse',
-                     'error':error.response.get('Error',{}),'response_metadata':error.response.get('ResponseMetadata',{}),
-                     'successful_model_responses':len(seen)})
-                raise
+    def produce(row):
+        key=row['request_key'];start=time.perf_counter()
+        try:response=client.converse(modelId=model_id,**row['request'])
+        except client.exceptions.ValidationException as error:
+            message=str(error)
+            if not any(word in message.lower() for word in ('context length','context window','input length','too many tokens','maximum sequence','too long','input tokens')):raise
+            record={'request_key':key,'model_id':model_id,
+                'generation_ms':(time.perf_counter()-start)*1000,'status':'invalid_generation',
+                'input_sha256':row['input_sha256'],'error':message,'error_response':error.response}
+        else:
             record={'request_key':key,'model_id':model_id,'generation_ms':(time.perf_counter()-start)*1000,
-                    'received_utc':datetime.now(timezone.utc).isoformat(),'response':response,
-                    'input_sha256':row['input_sha256']}
-            try:
-                record['candidate_sql']=extract_candidate(response,con,row['input_sql'])
-                record['candidate_sha256']=digest(record['candidate_sql']);record['status']='generated'
-            except (ValueError,duckdb.Error) as error:
-                record.update(status='invalid_generation',error=str(error))
-            save(responses/f'{key}.json',record)
-            seen.add(key)
-            save(directory/'generation_progress.json',{'requests_finished':len(seen),'requests_total':len(request_rows),
-                 'latest_status':record['status'],'updated_utc':datetime.now(timezone.utc).isoformat()})
-            print(f'{len(seen)}/{len(request_rows)} {record["status"]}',flush=True)
-            if on_response is not None:on_response(row,record)
-    finally:con.close()
+                'received_utc':datetime.now(timezone.utc).isoformat(),'response':response,
+                'input_sha256':row['input_sha256']}
+            with duckdb.connect() as con:
+                try:
+                    record['candidate_sql']=extract_candidate(response,con,row['input_sql'])
+                    record['candidate_sha256']=digest(record['candidate_sql']);record['status']='generated'
+                except (ValueError,duckdb.Error) as error:
+                    record.update(status='invalid_generation',error=str(error))
+        save(responses/f'{key}.json',record)
+        if on_saved is not None:on_saved(row,record)
+        return record
+
+    def consume(row,record):
+        seen.add(row['request_key'])
+        save(directory/'generation_progress.json',{'requests_finished':len(list(responses.glob('*.json'))),
+             'requests_total':len(request_rows),'generation_workers':workers,
+             'latest_status':record['status'],'updated_utc':datetime.now(timezone.utc).isoformat()})
+        print(f'{len(seen)}/{len(request_rows)} {record["status"]}',flush=True)
+        if on_response is not None:on_response(row,record)
+
+    cached=[row for row in pending if row['request_key'] in seen]
+    for row in cached:
+        if stop_event is not None and stop_event.is_set():break
+        record=json.loads((responses/(row['request_key']+'.json')).read_text())
+        if on_saved is not None:on_saved(row,record)
+        if on_response is not None:on_response(row,record)
+    try:
+        if stop_event is None or not stop_event.is_set():
+            consume_concurrently([row for row in pending if row['request_key'] not in seen],
+                produce,consume,workers,stop_event)
+    except ClientError as error:
+        save(directory/'generation_error.json',{'model_id':model_id,'region':region,
+             'failed_utc':datetime.now(timezone.utc).isoformat(),'operation':'Converse',
+             'error':error.response.get('Error',{}),'response_metadata':error.response.get('ResponseMetadata',{}),
+             'successful_model_responses':len(list(responses.glob('*.json')))})
+        raise
     export_candidates(directory)
 
 
@@ -201,7 +227,7 @@ def export_candidates(directory):
                 response=json.loads(response_file.read_text());record.update(response)
                 record.pop('response',None)
                 if response['status']=='generated':
-                    path=sql_dir/f'{row["query_index"]:06d}.sql';path.write_text(response['candidate_sql']+'\n')
+                    path=sql_dir/f'{row["query_index"]:06d}.sql';path.write_text(response['candidate_sql'])
                     record['candidate_path']=str(path.resolve())
             else:record['status']='pending'
             statuses[record['status']]+=1;output.write(json.dumps(record)+'\n')

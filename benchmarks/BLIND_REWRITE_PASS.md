@@ -13,8 +13,9 @@ plane reported model access as authorized, with agreement, entitlement and regio
 available; that did not establish that inference was enabled for the account.
 
 Inference subsequently succeeded on November 21, 2026 UTC, and the streaming
-rewrite/benchmark pass started. Each candidate is saved before execution; results
-are persisted before requesting another candidate. The live
+rewrite/benchmark pass started. Each candidate is saved before execution.
+On November 21 at approximately 07:39 UTC, the sequential scheduler was upgraded
+to four concurrent Bedrock requests feeding one DuckDB benchmark worker. The live
 [comparison CSV](ministral_14b_blind_pass1.csv) contains attempted entries, and
 the [summary](ministral_14b_blind_pass1.summary.json) records completed counts
 and its update time. The [status receipt](ministral_14b_blind_pass1.status.json)
@@ -126,9 +127,12 @@ and prepared-input hashes are checked before reusing them.
 ## Benchmarking immediately after each rewrite
 
 `stream_blind_rewrites.py` requests exactly one candidate for a distinct input,
-saves its raw response and per-index SQL file, then runs it locally before
-requesting the next candidate. Exact duplicate inputs share the candidate but
-each index is benchmarked separately. Each valid candidate runs against the
+with up to four requests in flight. Each generation worker immediately saves the
+raw response and per-index SQL file. The main thread benchmarks ready candidates
+one at a time, while generation continues ahead. Execution order can therefore
+differ from index order; stable query indices still identify every result.
+Exact duplicate inputs share the candidate but each index is benchmarked
+separately. Each valid candidate runs against the
 same database and fixture setup as its indexed baseline,
 using pinned **DuckDB 1.4.3** and the existing read-only/external-access controls.
 The rewrite's path is outside the compatibility map, so there is no automatic
@@ -142,8 +146,13 @@ The comparison CSV also contains the full `input_sql`, `rewritten_sql`, and
 retry results replace the corresponding deferred row. An append-only attempt
 journal preserves both attempts and rebuilds the CSV on resume. Prepared inputs,
 response checksums, runner code, baseline, and budgets must match on resume.
+The explicit scheduling upgrade archived previous runner metadata under each
+run's `history/` directory, retaining the same model, prompts, source SQL,
+database setup, profiler and budgets. Completed journal entries are skipped.
+An interrupted attempt without a completed journal entry is rerun from its
+cached candidate; its earlier diagnostics remain in its unique attempt folder.
 
-The execution policy is one worker, automatic engine threads, practically
+The execution policy is one DuckDB worker, automatic engine threads, practically
 unbounded memory/spill, one execution without warmup. Untouched candidates get a
 five-minute case budget. Timed-out candidates move behind all untouched candidates
 and get one final one-hour retry. Each attempt has a unique directory and retains
@@ -184,7 +193,7 @@ uv run scripts/blind_rewrite_pass.py prepare
 Run or resume the streaming pass with the selected model:
 
 ```sh
-uv run scripts/stream_blind_rewrites.py \
+uv run scripts/stream_blind_rewrites.py --generation-workers 4 \
   --model-id mistral.ministral-3-14b-instruct --region us-east-1
 ```
 
@@ -201,6 +210,14 @@ skips completed executions; a timeout retries only after all first attempts.
 No failed query is sent back for a second rewrite. Each command runs from the
 repository root. The older `benchmark_blind_rewrites.py` remains available for
 benchmarking a complete, already-generated response set separately.
+
+The scheduling upgrade was performed once with `--generation-workers 4
+--upgrade-runner`; normal resumes use the command above. SIGINT/SIGTERM now
+request a graceful stop: finish the current benchmark, persist in-flight model
+responses, and cancel queued requests. The next run resumes from saved records.
+Generation still receives no benchmark feedback. Concurrent network requests
+and local parsing run alongside the one SQL worker; these remain single-sample
+profiled measurements rather than controlled repeated performance trials.
 
 Local artifacts:
 

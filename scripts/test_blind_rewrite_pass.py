@@ -1,7 +1,8 @@
 """Verify prompt isolation and safe, single-response extraction without any API calls."""
 import unittest
+import threading
 import duckdb
-from blind_rewrite_pass import request_for, extract_candidate, INSTRUCTION, VERIFIED_MODELS
+from blind_rewrite_pass import request_for, extract_candidate, INSTRUCTION, VERIFIED_MODELS,consume_concurrently
 
 
 def response(text,stop='end_turn'):
@@ -9,6 +10,39 @@ def response(text,stop='end_turn'):
 
 
 class BlindPassTests(unittest.TestCase):
+    def test_four_producers_overlap_but_consumer_stays_on_main_thread(self):
+        barrier=threading.Barrier(4);main=threading.get_ident();received=[];produced=[]
+        lock=threading.Lock()
+        def produce(row):
+            barrier.wait(timeout=5)
+            with lock:produced.append(row)
+            return row*10
+        def consume(row,value):
+            self.assertEqual(threading.get_ident(),main)
+            self.assertEqual(value,row*10)
+            received.append(row)
+        consume_concurrently(range(4),produce,consume,4)
+        self.assertEqual(sorted(received),list(range(4)))
+        self.assertEqual(sorted(produced),list(range(4)))
+
+    def test_stopped_queue_never_invokes_model(self):
+        stop=threading.Event();stop.set();calls=[]
+        consume_concurrently(range(100),lambda row:calls.append(row),lambda *args:None,4,stop)
+        self.assertEqual(calls,[])
+
+    def test_producers_continue_while_consumer_waits(self):
+        second_batch=threading.Event();produced=[];lock=threading.Lock();received=[]
+        def produce(row):
+            with lock:
+                produced.append(row)
+                if len(produced)==12:second_batch.set()
+            return row
+        def consume(row,result):
+            if not received:self.assertTrue(second_batch.wait(timeout=5))
+            received.append(row)
+        consume_concurrently(range(12),produce,consume,4)
+        self.assertEqual(sorted(received),list(range(12)))
+
     def test_every_selectable_model_is_below_32b(self):
         self.assertTrue(VERIFIED_MODELS)
         self.assertTrue(all(m['parameters_billion']<=32 for m in VERIFIED_MODELS.values()))

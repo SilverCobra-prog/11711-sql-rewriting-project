@@ -25,7 +25,7 @@
     ]
   },
   "local_nemo": "Download canceled after user selected Bedrock; no local model inference performed.",
-  "next_step": "Continue streaming: persist one rewrite, benchmark it, flush its outcome, then request the next. Deferred five-minute cases retry after all first attempts, with a one-hour budget.",
+  "next_step": "Continue four concurrent generations and one benchmark worker. Deferred five-minute cases retry after all first attempts, with a one-hour budget.",
   "initial_failure": {
     "recorded_utc": "2026-11-21T02:57:35.147806+00:00",
     "operation": "Converse",
@@ -33,5 +33,15 @@
     "error_message": "Your account is currently being verified. Verification normally takes less than 2 hours. Until your account is verified, you may not have access to this operation."
   },
   "inference_first_succeeded_utc": "2026-11-21T03:42:59.998788+00:00",
-  "progress": "See ministral_14b_blind_pass1.summary.json for timestamped counts and ministral_14b_blind_pass1.csv for measured outcomes."
+  "progress": "See ministral_14b_blind_pass1.summary.json for timestamped counts and ministral_14b_blind_pass1.csv for measured outcomes.",
+  "generation_workers": 4,
+  "benchmark_workers": 1,
+  "scheduling_upgrade": {
+    "utc": "2026-11-21T07:39:00+00:00",
+    "timestamp_precision": "minute",
+    "from": "Sequential generation and benchmarking",
+    "to": "Four concurrent Bedrock calls feeding one DuckDB benchmark worker",
+    "resumed_existing_results": true,
+    "model_prompt_and_budgets_unchanged": true
+  }
 }
