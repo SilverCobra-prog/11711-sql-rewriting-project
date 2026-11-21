@@ -1,23 +1,18 @@
 {
-  "status": "awaiting_execution_route",
+  "status": "generating",
   "recorded_utc": "2026-11-21T18:14:54.297162+00:00",
-  "model_id": "Qwen/Qwen3.8-27B",
+  "model_id": "mlx-community/Qwen3.8-27B-4bit",
   "source": "https://huggingface.co/Qwen/Qwen3.8-27B",
-  "model_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+  "model_revision": "b935172e4bb5dcd0543774a34748fb92422e3027",
   "documented_parameters_billion": 27,
   "safetensors_parameters": 27781427952,
   "maximum_parameters_billion": 32,
   "corpus_entries": 6369,
   "unique_input_sql_requests": 6235,
-  "inputs_sha256": "6482b86db206783e99c4649ce9a5f546e5d937fad0b3e770e23160492fe98334",
+  "inputs_sha256": "27f3c2d77e61a1b62eecac711ff8ea985618968b32c18b24ccc1d642fce1c7a8",
   "input_catalog_sha256": "423381926dabce449c69df56a8b15eafcb28881df2f2003dca957b2bf00fe130",
-  "planned_model_role": "New blind SQL rewrite pass, pending user clarification",
+  "planned_model_role": "New blind SQL rewrite pass, confirmed by user",
   "prompt_policy": "Same fixed SQL-only instruction as Ministral; no schema, examples, benchmark feedback or database rows.",
-  "planned_settings": {
-    "temperature": 0.0,
-    "max_output_tokens": 8192,
-    "enable_thinking": false
-  },
   "bedrock_catalog_region_checked": "us-east-1",
   "exact_model_in_bedrock_catalog": false,
   "hf_live_providers": [
@@ -34,11 +29,40 @@
     "model_id": "mlx-community/Qwen3.8-27B-4bit",
     "revision": "b935172e4bb5dcd0543774a34748fb92422e3027",
     "bits": 4,
-    "weights_downloaded": false
+    "weights_downloaded": true
   },
-  "qwen_model_responses": 0,
-  "qwen_queries_benchmarked": 0,
   "timing_comparison": "baseline_ms - rewrite_ms; 100*(baseline_ms-rewrite_ms)/baseline_ms; baseline_ms/rewrite_ms",
   "correctness": "Exact DuckDB output comparison on the loaded data; no LLM-based equivalence verdict.",
-  "regression_limit_factor": 4
+  "regression_limit_factor": 4,
+  "revision": "b935172e4bb5dcd0543774a34748fb92422e3027",
+  "queries": 6369,
+  "unique_requests": 6235,
+  "responses_saved": 6,
+  "updated_utc": "2026-11-21T18:50:52.976837+00:00",
+  "execution_route": "local_4bit_mlx",
+  "base_model_id": "Qwen/Qwen3.8-27B",
+  "base_model_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+  "quantization_bits": 4,
+  "local_weights_downloaded": true,
+  "running_request_key": "cf8b4230f2dfdd193501dd05cd73f69a332371e4cdb8f01fb21c9aa259f48bc6",
+  "prompt_tokens": 723,
+  "phase": "generating",
+  "inference_settings": {
+    "temperature": 0.0,
+    "max_output_tokens": 8192,
+    "enable_thinking": false
+  },
+  "user_confirmed_role": "Generate new rewrites and benchmark them",
+  "user_confirmed_execution_route": "Local 4-bit MLX build",
+  "smoke_test": {
+    "query_index": 1,
+    "generation_ms": 71365.2491249959,
+    "output_tokens": 457,
+    "finish_reason": "stop",
+    "status": "generated",
+    "peak_model_memory_gb": 18.639213962,
+    "outputs_equivalent": "not_checked",
+    "duckdb_benchmark": "not_run_yet"
+  },
+  "request_manifest_sha256": "8e01b33b1d3ea8d6277825da48bd9855df07bf7e06c79ddfa837f38f06ebb9dc"
 }

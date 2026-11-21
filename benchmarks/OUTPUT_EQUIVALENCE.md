@@ -23,8 +23,8 @@ datasets; `BENCHMARKING.md` documents execution and resource measurement;
 `BLIND_REWRITE_PASS.md` documents model selection, prompts, concurrency and retries.
 Raw local artifacts remain Git-ignored. No authentication tokens are committed.
 Timing-change formulas and the separately requested Qwen3.8-27B model selection
-are documented in [QWEN_27B_PASS.md](QWEN_27B_PASS.md). The new Qwen run has not
-started; existing Ministral output checks continue independently.
+are documented in [QWEN_27B_PASS.md](QWEN_27B_PASS.md). The new local Qwen
+generation pass is running; existing Ministral output checks continue independently.
 
 ## Four times the original execution time
 

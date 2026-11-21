@@ -9,11 +9,15 @@ user's 32B maximum. The selected source revision is
 `37561816e66b5b9153b1b64c10968c18c1e6f4a0`. Its Safetensors metadata reports
 27,781,427,952 BF16 parameters, including the model's vision components.
 
-No Qwen inference or benchmark has run. The initial preparation assumes a new
-blind rewrite pass, with a question pending to confirm whether the user instead
-intended review of existing rewrites. The [status receipt](qwen3_8_27b.status.json)
-records the checks and prepared-input hash. The existing Ministral verification
-and final-results publisher continue independently.
+The user confirmed **new SQL rewrites and benchmarking**, using the **local
+4-bit MLX build**. The pinned weights have been downloaded. A real smoke test
+generated a valid rewrite for query 1 in 71.365 seconds, with 610 input tokens,
+457 output tokens, about 7.61 output tokens/second, and 18.639 GB reported peak
+model memory. Parsing passed; this is not an execution or equivalence verdict.
+The full 6,235-request generation pass is running and reuses that first response.
+Qwen SQL benchmarking has not started. The [status receipt](qwen3_8_27b.status.json)
+and local generation progress identify the current phase. The existing Ministral
+verification and final-results publisher continue independently.
 
 ## Execution route
 
@@ -29,10 +33,11 @@ An alternative [MLX 4-bit build](https://huggingface.co/mlx-community/Qwen3.8-27
 exists at revision `b935172e4bb5dcd0543774a34748fb92422e3027`. This is a quantized
 derivative, not the original BF16 weights. BF16 weights alone exceed this laptop's
 36 GiB memory; a local run therefore needs quantization and an appropriate
-context budget. No weights were downloaded and no new hosted endpoint was
-provisioned. The execution route is awaiting the user's preference.
+context budget. The user selected this quantized build. Its downloaded
+Safetensors files total 16,054,541,349 bytes. No new hosted endpoint was provisioned,
+and model generation does not make Bedrock or hosted inference calls.
 
-## Planned comparable experiment
+## Comparable experiment
 
 The prepared local input manifest has the same 6,369 stable indices and SQL as
 the Ministral experiment. DSB remains included, MusicBrainz remains excluded,
@@ -40,10 +45,10 @@ and explicitly excluded indices 1683 and 3571 stay excluded. The 300 Effi-SQL
 references remain separately labeled independent inputs, never paired answers
 in a prompt.
 
-For a new rewrite pass, use the same fixed SQL-only optimization instruction
+The new rewrite pass uses the same fixed SQL-only optimization instruction
 documented in [BLIND_REWRITE_PASS.md](BLIND_REWRITE_PASS.md), with temperature 0,
 an 8,192-token output cap, and Qwen's thinking disabled for direct SQL output.
-These are planned comparison controls, not a claim that a request has run.
+The local smoke test and full pass use these controls.
 No schema, data rows, example rewrites, plans, timings or prior errors enter the
 prompt. Preserve raw responses, extracted SQL and provenance separately from
 Ministral results. Pin the actual provider, model identifier, serving precision
@@ -55,6 +60,69 @@ Local model inference must be scheduled so model memory/computation does not
 silently contaminate the SQL timing comparison. Output equivalence is determined
 by the existing exact-result comparator on the same prepared data, rather than
 by an LLM judgment. No mismatch triggers automatic repair or removal.
+
+## Local pipeline and reproducibility
+
+The local runtime is pinned to Python 3.13, `mlx-vlm==0.6.8`,
+`opencv-python==4.12.0.88`, and `numpy==2.2.6`. The compatible binary-wheel pins
+avoid an unnecessary OpenCV source build. MLX/runtime versions, generator source
+hash, request-file hash, model revision and decoding controls are saved in
+`results/qwen3_8-27b-pass1/generation.json`. Loading uses `trust_remote_code=False`
+and prompt prefill uses 512-token chunks to limit intermediate memory. Inputs are
+never silently truncated. Over-context inputs, incomplete responses, parse
+failures and runtime failures get explicit records.
+
+Each distinct input gets one candidate. The same SQL validator used for Ministral
+rejects writes, incomplete responses, EXPLAIN hiding a write, and changes to the
+number/types of result-producing statements. Raw text, token counts, finish
+reason, generation latency, token throughput and peak model memory are retained.
+There is no model repair loop or execution feedback. Per-index SQL files are
+saved before the next request; exact duplicates share a model response while
+retaining separate benchmark indices.
+
+Generation runs in a child process which exits and releases model memory before
+SQL benchmarking starts. The orchestrator also waits for the previous Ministral
+output-comparison worker to finish. GPU generation may overlap the earlier
+correctness checks, but it does not overlap Qwen's measured benchmark phase.
+The stages are:
+
+1. Generate and persist all Qwen candidates locally.
+2. Unload the model, wait for the earlier SQL queue, then benchmark candidates
+   with the existing profiling and 4x-original execution cutoff.
+3. Annotate the Qwen CSV with exact output-comparison statuses on the same data.
+4. Calculate time saved, percent reduction and speedup, limiting improvement
+   aggregates to successful output-equivalent pairs.
+5. Commit and push only Qwen result artifacts, checking the branch, remote and
+   unrelated staged changes before publication.
+
+Commands from the repository root:
+
+```sh
+# The first real smoke response is retained for the full pass.
+uv run --python 3.13 scripts/qwen_local_rewrite_pass.py generate --limit 1
+
+# Run or resume the full experiment and final result push.
+python3 scripts/run_qwen_experiment.py
+```
+
+The generator command without `--limit` resumes generation alone. Completed
+response files are reused; changed model/runtime/request/source settings are
+rejected on resume. A process lock prevents duplicate orchestrators. No candidate
+is selected using benchmark or correctness feedback.
+
+| Path under `benchmarks/` | Purpose |
+| --- | --- |
+| `results/qwen3_8-27b-pass1/` | Manifests, responses, metadata and per-index `sql/` files |
+| `results/models/Qwen3.8-27B-4bit/` | Pinned local weights; Git-ignored |
+| `qwen3_8_27b.csv` | Timing/resource results, later annotated with equivalence status |
+| `qwen3_8_27b_equivalence.csv` | Compact output verdicts and reasons |
+| `qwen3_8_27b_timing_comparison.csv` | Time differences, ratios and correctness qualification |
+| `qwen3_8_27b.status.json` | Current phase and model-selection receipt |
+
+[OUTPUT_EQUIVALENCE.md](OUTPUT_EQUIVALENCE.md) defines Qwen's output labels as
+well. Matching test output is not proof for all possible databases. Timings are
+single-sample observations subject to cache state, profiling overhead and system
+noise. No mismatch causes SQL repair or removal.
 
 ## Timing report available now
 
