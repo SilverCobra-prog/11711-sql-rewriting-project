@@ -12,6 +12,10 @@ Local databases and raw tables live beside each query collection in
 for sources, sizes, shared links, and remaining gaps. Large data files are ignored
 by Git; the download scripts and checksum manifests are tracked.
 
+Collaborators granted AWS access can download the shared database snapshot from
+the private S3 bucket using [the S3 data access guide](benchmarks/S3_DATA_ACCESS.md).
+It includes the bucket link, download command, and checksum verification steps.
+
 MusicBrainz is excluded from the active set. Its 13 Spring 2026 homework files and
 matching local data are retained, with entries in
 [the excluded catalog](benchmarks/catalog.excluded.jsonl). Query indices stay

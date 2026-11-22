@@ -1,0 +1,134 @@
+{
+  "version": "v1",
+  "bucket": "sql-rewriting-data-617847241307-use2-20261122",
+  "region": "us-east-2",
+  "prefix": "datasets/v1/",
+  "files": [
+    {
+      "path": "benchmarks/dsb/data/dsb-sf1.duckdb",
+      "key": "datasets/v1/benchmarks/dsb/data/dsb-sf1.duckdb",
+      "bytes": 1019490304,
+      "sha256": "2c6001c737c71652c6529465e7f14075196ad980e859e52148a543d9cd0cf1be"
+    },
+    {
+      "path": "benchmarks/duckdb/data/external/appian_benchmark_data.duckdb",
+      "key": "datasets/v1/benchmarks/duckdb/data/external/appian_benchmark_data.duckdb",
+      "bytes": 592982016,
+      "sha256": "7a0c3b617654c088632a19d267bd5c7232d510ac9c28373baec051168adf2e24"
+    },
+    {
+      "path": "benchmarks/duckdb/data/external/realnest/cord_10k.duckdb",
+      "key": "datasets/v1/benchmarks/duckdb/data/external/realnest/cord_10k.duckdb",
+      "bytes": 880291840,
+      "sha256": "1b7260f4b9659ba71746256ab29ea3a85d5ef14f1ddb6b0a640686d86324eec2"
+    },
+    {
+      "path": "benchmarks/duckdb/data/external/realnest/issue_131k.duckdb",
+      "key": "datasets/v1/benchmarks/duckdb/data/external/realnest/issue_131k.duckdb",
+      "bytes": 516435968,
+      "sha256": "2dc2df561c5664518d3f849f3150bd458e19c51352fcdff6f1305190fcd6c5f7"
+    },
+    {
+      "path": "benchmarks/duckdb/data/external/realnest/open_street_map_524k.duckdb",
+      "key": "datasets/v1/benchmarks/duckdb/data/external/realnest/open_street_map_524k.duckdb",
+      "bytes": 10235904,
+      "sha256": "7b61cab00b1b6d826eba81da1c8ad19543184641f04b30a30079e1f3906b63b3"
+    },
+    {
+      "path": "benchmarks/duckdb/data/external/realnest/pull_131k.duckdb",
+      "key": "datasets/v1/benchmarks/duckdb/data/external/realnest/pull_131k.duckdb",
+      "bytes": 889729024,
+      "sha256": "d698af60284e221690e11f96536ed74f05062d62e786e234f3feace96b9a6cd9"
+    },
+    {
+      "path": "benchmarks/duckdb/data/external/realnest/singleMu_524k.duckdb",
+      "key": "datasets/v1/benchmarks/duckdb/data/external/realnest/singleMu_524k.duckdb",
+      "bytes": 241446912,
+      "sha256": "3728e8ced822352cc5f26ce29b7e0018a81c8544f7dccc95b0931512ca898827"
+    },
+    {
+      "path": "benchmarks/duckdb/data/external/realnest/twitter_131k.duckdb",
+      "key": "datasets/v1/benchmarks/duckdb/data/external/realnest/twitter_131k.duckdb",
+      "bytes": 175386624,
+      "sha256": "8bb7c2f37619db160a1270a86c82258e43816af51cb336590682bc03ac9daaca"
+    },
+    {
+      "path": "benchmarks/effi_sql/data/polar_equipment-base.duckdb",
+      "key": "datasets/v1/benchmarks/effi_sql/data/polar_equipment-base.duckdb",
+      "bytes": 4730880,
+      "sha256": "b1b2d1c4ea9c07d73fcd1e961bdf885ebe51b152cdbb8afbe48c5697c7be20ed"
+    },
+    {
+      "path": "benchmarks/effi_sql/data/robot_fault_prediction-base.duckdb",
+      "key": "datasets/v1/benchmarks/effi_sql/data/robot_fault_prediction-base.duckdb",
+      "bytes": 3158016,
+      "sha256": "7c888aa0642b361634e512ca1c7d9f245fafc806b977b61d178cb780e09a9826"
+    },
+    {
+      "path": "benchmarks/effi_sql/data/solar_panel-base.duckdb",
+      "key": "datasets/v1/benchmarks/effi_sql/data/solar_panel-base.duckdb",
+      "bytes": 3158016,
+      "sha256": "cbcc9f05ecdcd0311cb401e9922cd864ca0209bc10a4db9b151bceee1bd515af"
+    },
+    {
+      "path": "benchmarks/job/data/job.duckdb",
+      "key": "datasets/v1/benchmarks/job/data/job.duckdb",
+      "bytes": 2644520960,
+      "sha256": "64495a81517f810cb51836030610509a4731de538f2abf8b5bf0024d9ff9dec3"
+    },
+    {
+      "path": "benchmarks/sqlstorm/data/stackoverflow/stackoverflow-dba.duckdb",
+      "key": "datasets/v1/benchmarks/sqlstorm/data/stackoverflow/stackoverflow-dba.duckdb",
+      "bytes": 1671704576,
+      "sha256": "7ae0ff6a2d20eab18f7c96946088251e45b936e6723400e663a6e08bfe1af979"
+    },
+    {
+      "path": "benchmarks/tpcds/data/tpcds-sf0.01.duckdb",
+      "key": "datasets/v1/benchmarks/tpcds/data/tpcds-sf0.01.duckdb",
+      "bytes": 12857344,
+      "sha256": "cd4bfc0d4c52f5f3543619eea5fae5ae6e0e56ffa383011bf321e8712df9ded1"
+    },
+    {
+      "path": "benchmarks/tpch/data/tpch-sf0.01.duckdb",
+      "key": "datasets/v1/benchmarks/tpch/data/tpch-sf0.01.duckdb",
+      "bytes": 4468736,
+      "sha256": "864f1b5bce91f9298af45d3838d07cd3eaf948fce2835745e985007793a279f6"
+    }
+  ],
+  "symlinks": [
+    {
+      "path": "benchmarks/duckdb/data/job",
+      "target": "../../job/data"
+    },
+    {
+      "path": "benchmarks/duckdb/data/stackoverflow",
+      "target": "../../sqlstorm/data/stackoverflow"
+    },
+    {
+      "path": "benchmarks/duckdb/data/tpcds",
+      "target": "../../tpcds/data"
+    },
+    {
+      "path": "benchmarks/duckdb/data/tpch",
+      "target": "../../tpch/data"
+    },
+    {
+      "path": "benchmarks/effi_sql/data/tpch",
+      "target": "../../tpch/data"
+    },
+    {
+      "path": "benchmarks/sqlstorm/data/job",
+      "target": "../../job/data"
+    },
+    {
+      "path": "benchmarks/sqlstorm/data/tpcds",
+      "target": "../../tpcds/data"
+    },
+    {
+      "path": "benchmarks/sqlstorm/data/tpch",
+      "target": "../../tpch/data"
+    }
+  ],
+  "scope": "DuckDB database files; excludes MusicBrainz, source archives, external fixture files and model responses.",
+  "total_bytes": 8670597120
+}
