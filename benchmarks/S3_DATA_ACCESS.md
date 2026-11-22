@@ -5,6 +5,12 @@ The database files are stored in a private S3 bucket in **us-east-2 (Ohio)**:
 - [Open the bucket in the AWS console](https://s3.console.aws.amazon.com/s3/buckets/sql-rewriting-data-617847241307-use2-20261122?region=us-east-2&tab=objects)
 - Dataset location: `s3://sql-rewriting-data-617847241307-use2-20261122/datasets/v1/`
 
+**Current external-sharing restriction:** the bucket policy grants account
+`869843198886` read access, but the owner's organization RCP explicitly denies
+S3 requests from outside the organization. External downloads remain blocked
+until an appropriate organization-policy exception is approved and applied.
+See [the confirmed diagnosis](S3_ACCESS_INVESTIGATION.md).
+
 ## Get access first
 
 Ask the repository owner to grant your AWS identity read access. Provide your
