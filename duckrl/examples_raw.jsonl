@@ -1,0 +1,7 @@
+{"task_id": "count_gt0", "sql": "SELECT o_orderkey FROM orders o WHERE (SELECT count(*) FROM lineitem l WHERE l.l_orderkey = o.o_orderkey) > 0"}
+{"task_id": "having_filter", "sql": "SELECT c_name, sum(l_extendedprice) FROM customer JOIN orders ON c_custkey = o_custkey JOIN lineitem ON l_orderkey = o_orderkey GROUP BY c_custkey, c_name HAVING c_custkey < 100"}
+{"task_id": "distinct_join", "sql": "SELECT DISTINCT c_custkey, c_name FROM customer JOIN orders ON c_custkey = o_custkey JOIN lineitem ON l_orderkey = o_orderkey WHERE l_quantity > 48"}
+{"task_id": "not_in", "sql": "SELECT o_orderkey FROM orders WHERE o_custkey NOT IN (SELECT c_custkey FROM customer WHERE c_acctbal < 0) AND o_totalprice > 400000"}
+{"task_id": "seg_revenue", "sql": "SELECT c_mktsegment, sum(l_extendedprice * (1 - l_discount)) AS rev FROM customer, orders, lineitem WHERE c_custkey = o_custkey AND l_orderkey = o_orderkey AND o_orderdate >= DATE '1995-01-01' GROUP BY c_mktsegment ORDER BY rev DESC"}
+{"task_id": "limit_no_order", "sql": "SELECT * FROM orders LIMIT 10"}
+{"task_id": "ddl", "sql": "DELETE FROM orders"}
