@@ -14,16 +14,16 @@
   },
   "initial_csv_sha256": "2ad89caf39dbc2b968f01951ce5d483e94cb1d6d7be03ea19232915934723d26",
   "retry_csv_sha256": "e2cdd03c242d4c2b0bc968eec7a38a6f09c1a9107c7542acf3ad2512cdbcc564",
-  "csv_sha256": "b3c5e9b17dad0ef76fcecfe544387ead95c5a020d110a012efe0fcc21749b778",
+  "csv_sha256": "6019e6858c9f376c2cded4c544126a97059606c4deba9812f312406f9e161497",
   "updated_utc": "2026-11-21T16:01:32.440908+00:00",
   "equivalence_status": "not_checked",
   "note": "Existing first-attempt benchmark measurements plus second-attempt outcomes for initial generation failures. Initial results retained unchanged.",
-  "equivalence_verification_status": "running",
-  "equivalence_checked": 292,
+  "equivalence_verification_status": "complete",
+  "equivalence_checked": 6369,
   "equivalence_statuses": {
-    "different": 80,
-    "equivalent": 101,
-    "not_verified": 6188
+    "different": 1427,
+    "equivalent": 2985,
+    "not_verified": 1957
   },
-  "equivalence_updated_utc": "2026-11-21T16:12:22.487265+00:00"
+  "equivalence_updated_utc": "2026-11-22T01:35:13.934611+00:00"
 }
