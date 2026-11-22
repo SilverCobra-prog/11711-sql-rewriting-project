@@ -1,0 +1,1 @@
+SELECT SUM(LIST_SUM(arr)) FROM arrays WHERE id=88;

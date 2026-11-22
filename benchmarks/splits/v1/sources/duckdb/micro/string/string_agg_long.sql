@@ -1,0 +1,1 @@
+SELECT STRLEN(STRING_AGG(s1, ' ')) FROM strings

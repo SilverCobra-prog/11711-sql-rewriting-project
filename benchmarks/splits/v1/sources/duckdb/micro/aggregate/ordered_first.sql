@@ -1,0 +1,5 @@
+SELECT SUM(agg) FROM (
+	SELECT i // 2048 AS grp, FIRST(i ORDER BY i DESC) AS agg
+	FROM t
+	GROUP BY ALL
+)

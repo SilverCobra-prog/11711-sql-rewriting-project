@@ -1,0 +1,1 @@
+SELECT MIN(l::VARCHAR) FROM (SELECT [uuid] AS l FROM uuids)

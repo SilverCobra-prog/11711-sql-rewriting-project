@@ -1,0 +1,1 @@
+SELECT MAX(UUID()) FROM integers

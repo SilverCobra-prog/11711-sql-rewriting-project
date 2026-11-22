@@ -1,0 +1,1 @@
+SELECT MIN(LENGTH(s1) + LENGTH(s2)) FROM strings

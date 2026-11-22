@@ -1,0 +1,1 @@
+SELECT SUM(CAST(d AS DOUBLE)) > 0.0 FROM doubles
