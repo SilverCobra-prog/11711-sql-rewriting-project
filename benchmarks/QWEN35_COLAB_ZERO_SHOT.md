@@ -3,6 +3,13 @@
 [Open the notebook in Colab](https://colab.research.google.com/github/SilverCobra-prog/11711-sql-rewriting-project/blob/main/notebooks/qwen35_9b_zero_shot_colab.ipynb).
 
 Select **Runtime > Change runtime type > GPU**, then run the cells in order.
+If the repository link is unavailable to your Google account, upload the local
+`notebooks/qwen35_9b_zero_shot_colab.ipynb` using Colab's **Upload notebook**
+button. The notebook embeds a checksum-verified ZIP containing the seven required
+Python modules, frozen test/task manifests and selected test source files. It
+does not clone GitHub, request GitHub access, include training/validation query
+manifests or include databases or credentials. Rebuild that embedded snapshot
+after changing the runner with `python3 scripts/build_colab_notebook.py`.
 Google sign-in, GPU allocation and permission to mount your Google Drive must
 be completed in your own Colab session. Preparing this notebook does not start
 a Google GPU, buy compute units or subscribe to a paid plan. Free GPU availability,
