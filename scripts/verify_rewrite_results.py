@@ -25,6 +25,8 @@ def main():
     parser.add_argument('--wait-for',type=Path,default=BASE/'results/ministral-14b-retry1/retry-progress.json')
     parser.add_argument('--work-dir',type=Path,default=BASE/'results/ministral-14b-equivalence')
     parser.add_argument('--output',type=Path,default=BASE/'ministral_14b_equivalence.csv')
+    parser.add_argument('--tasks-from',type=Path,help='Optional frozen input manifest containing per-index execution tasks')
+    parser.add_argument('--baseline',type=Path,default=BASE/'execution_profiled_fair.csv')
     parser.add_argument('--upgrade-runner',action='store_true',help='Archive prior scheduler metadata; comparison and worker hashes must still match')
     args=parser.parse_args();directory=args.work_dir.resolve();directory.mkdir(parents=True,exist_ok=True)
     stopping=threading.Event()
@@ -40,6 +42,9 @@ def main():
         'comparator_sha256':checksum(Path(__file__).with_name('result_equivalence.py')),
         'worker_sha256':checksum(Path(__file__).with_name('execute_all_queries.py')),
         'case_timeout_seconds':300,'rewrite_execution_limit_factor':4,'scope':'loaded_test_data'}
+    task_file=args.tasks_from or BASE/'results/ministral-14b-blind-pass1/inputs.jsonl'
+    if args.tasks_from is not None:configuration['tasks_sha256']=checksum(task_file)
+    if args.baseline.resolve()!=(BASE/'execution_profiled_fair.csv').resolve():configuration['baseline_sha256']=checksum(args.baseline)
     config_path=directory/'run.json'
     if config_path.exists():
         old=json.loads(config_path.read_text())
@@ -48,8 +53,8 @@ def main():
             if not args.upgrade_runner or changed!={'runner_sha256'}:raise ValueError('Verification resume differs')
             save(directory/'history'/f'runner-before-export-update-{time.time_ns()}.json',old)
     save(config_path,configuration)
-    tasks={r['query_index']:r['task'] for r in read_jsonl(BASE/'results/ministral-14b-blind-pass1/inputs.jsonl')}
-    with (BASE/'execution_profiled_fair.csv').open(newline='') as source:baseline={int(r['query_index']):r for r in csv.DictReader(source)}
+    tasks={r['query_index']:r['task'] for r in read_jsonl(task_file)}
+    with args.baseline.open(newline='') as source:baseline={int(r['query_index']):r for r in csv.DictReader(source)}
     journal=directory/'equivalence.jsonl';observed={}
     if journal.exists():observed={r['query_index']:r for r in read_jsonl(journal)}
     shared=directory/'databases';shared.mkdir(exist_ok=True);last_publish=0;current=None

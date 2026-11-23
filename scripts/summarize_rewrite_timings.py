@@ -14,7 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def timing_row(row):
-    record={k:row.get(k,'') for k in ('query_index','dataset','query_id','role','model_id',
+    record={k:row.get(k,'') for k in ('query_index','dataset','query_id','role','model_id','split',
         'rewrite_attempt','baseline_status','rewritten_status','baseline_execution_ms',
         'rewritten_execution_ms','equivalence_status','equivalence_reason')}
     record.update(time_saved_ms='',time_reduction_percent='',speedup_baseline_over_rewrite='',

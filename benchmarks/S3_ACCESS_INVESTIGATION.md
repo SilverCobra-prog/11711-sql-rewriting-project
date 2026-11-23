@@ -1,5 +1,14 @@
 # Confirmed cause of the cross-account S3 denial
 
+## Resolution reported by the user
+
+The user disabled RCPs and confirmed that recipient access then worked. A
+management-account `ListRoots` check afterward showed only the SCP policy type
+enabled; RCPs were not enabled. S3 still classified the bucket as non-public.
+The assistant did not disable RCPs or apply its proposed scoped exception.
+The disabled policy type affects organization-wide RCP protections, rather than
+only this dataset bucket. The following sections preserve the original diagnosis.
+
 ## Finding
 
 The bucket owner's organization has an inherited resource control policy that
