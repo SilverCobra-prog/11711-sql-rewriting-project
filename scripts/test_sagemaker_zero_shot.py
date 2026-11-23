@@ -1,7 +1,9 @@
 import json
+from pathlib import Path
+import tempfile
 import unittest
 
-from sagemaker_zero_shot import parse_stream, request_for
+from sagemaker_zero_shot import BASE, parse_stream, prepare, request_for
 
 
 class StreamTests(unittest.TestCase):
@@ -40,6 +42,18 @@ class StreamTests(unittest.TestCase):
         self.assertTrue(request['messages'][0]['content'].endswith('<sql>\n' + sql + '\n</sql>'))
         self.assertFalse(request['chat_template_kwargs']['enable_thinking'])
         self.assertNotIn('tools', request)
+
+    def test_prepared_population_is_exactly_the_heldout_union(self):
+        def indices(name):
+            return {json.loads(line)['query_index'] for line in (BASE / 'splits/v1' / name).read_text().splitlines()}
+        with tempfile.TemporaryDirectory() as directory:
+            inputs, requests, receipt = prepare(Path(directory))
+        selected = {row['query_index'] for row in inputs}
+        self.assertEqual(selected, indices('test.jsonl'))
+        self.assertFalse(selected & indices('train.jsonl'))
+        self.assertFalse(selected & indices('validation.jsonl'))
+        self.assertEqual(receipt['queries'], 1121)
+        self.assertEqual(len(requests), 1114)
 
 
 if __name__ == '__main__':

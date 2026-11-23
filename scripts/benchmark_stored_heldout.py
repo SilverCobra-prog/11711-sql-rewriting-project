@@ -21,6 +21,7 @@ from blind_rewrite_pass import read_jsonl
 from execute_all_queries import FIELDS
 from query_diagnostics import save
 from stream_blind_rewrites import StreamingBenchmark
+from summarize_rewrite_timings import timing_row, summarize
 
 
 def write_csv(path, records):
@@ -36,12 +37,18 @@ def main():
     parser.add_argument('--work-dir', type=Path, default=BASE / 'results/qwen35-9b-zero-shot-test-v1')
     parser.add_argument('--wait', action='store_true')
     parser.add_argument('--no-push', action='store_true')
+    parser.add_argument('--colab', action='store_true', help='Evaluate imported Colab NF4 outputs, without AWS access')
     args = parser.parse_args(); run = args.work_dir.resolve()
-    public = BASE / 'qwen35_9b_benchmark.status.json'
+    prefix = 'qwen35_9b_colab_nf4' if args.colab else 'qwen35_9b'
+    public = BASE / (prefix + '_benchmark.status.json')
     def progress(phase, **extra):
         save(public, {'status': phase, 'model_id': 'Qwen/Qwen3.5-9B',
                       'updated_utc': datetime.now(timezone.utc).isoformat(), **extra})
     def cloud_finished():
+        if args.colab:
+            if not (run / 'generation_complete.json').exists(): return False
+            receipt = json.loads((run / 'generation_complete.json').read_text())
+            return receipt.get('experiment') == 'qwen35-9b-colab-nf4-test-v1' and receipt.get('phase') == 'complete'
         if not all((run / name).exists() for name in ('generation_complete.json', 'cleanup.json', 'deployment.json')):
             return False
         cleanup = json.loads((run / 'cleanup.json').read_text())
@@ -50,13 +57,13 @@ def main():
     if args.wait:
         while not cloud_finished():
             progress('waiting_for_generation_and_endpoint_cleanup')
-            cloud = BASE / 'qwen35_9b_zero_shot.status.json'
+            cloud = BASE / ('unused_colab_cloud_status.json' if args.colab else 'qwen35_9b_zero_shot.status.json')
             if cloud.exists() and json.loads(cloud.read_text()).get('status') == 'needs_attention':
                 progress('blocked_by_cloud_generation_error'); return 1
             print('Waiting for generation and endpoint cleanup', flush=True); time.sleep(30)
     if not cloud_finished():
         raise ValueError('Generation and endpoint cleanup must finish before timing')
-    if not json.loads((run / 'cleanup.json').read_text()).get('endpoint_deleted'):
+    if not args.colab and not json.loads((run / 'cleanup.json').read_text()).get('endpoint_deleted'):
         raise ValueError('Cloud endpoint cleanup not confirmed')
     lock = (run / 'benchmark.lock').open('a'); fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     try:
@@ -71,7 +78,7 @@ def main():
         with (BASE / 'execution_profiled_fair.csv').open(newline='') as source:
             originals = {int(r['query_index']): r for r in csv.DictReader(source)}
         records = []; directory = run / 'baseline'; shared = directory / 'databases'; shared.mkdir(parents=True, exist_ok=True)
-        baseline_path = BASE / 'qwen35_9b_baseline.csv'
+        baseline_path = BASE / (prefix + '_baseline.csv')
         progress('preparing_baselines', queries=len(inputs))
         for row in inputs:
             index = row['query_index']; task = row['task']; original = originals.get(index)
@@ -87,7 +94,7 @@ def main():
                 save(checkpoint, record)
             records.append(record)
         write_csv(baseline_path, records)
-        output = BASE / 'qwen35_9b_zero_shot.csv'
+        output = BASE / (prefix + '_zero_shot.csv')
         runner = StreamingBenchmark(run, run / 'benchmark', baseline_path, output, inputs, 300, 3600, 8)
         progress('benchmarking', queries=len(inputs))
         for request in requests:
@@ -100,15 +107,26 @@ def main():
         for row in rows:
             row.update(split=splits[int(row['query_index'])], shot_count=0, rewrite_attempt=1,
                        model_revision=prepared['model_revision'])
+            if args.colab: row.update(experiment='qwen35-9b-colab-nf4-test-v1', quantization='nf4', compute_dtype='float16')
         write_csv(output, rows)
         progress('checking_equivalence', queries=len(inputs))
         subprocess.run(['uv', 'run', 'scripts/verify_rewrite_results.py', '--input', str(output),
-            '--output', str(BASE / 'qwen35_9b_equivalence.csv'), '--work-dir', str(run / 'equivalence'),
+            '--output', str(BASE / (prefix + '_equivalence.csv')), '--work-dir', str(run / 'equivalence'),
             '--wait-for', str(run / 'generation_complete.json'), '--tasks-from', str(run / 'inputs.jsonl'),
             '--baseline', str(baseline_path)], cwd=ROOT, check=True)
         subprocess.run([sys.executable, 'scripts/summarize_rewrite_timings.py', '--input', str(output),
-            '--output', str(BASE / 'qwen35_9b_timing_comparison.csv')], cwd=ROOT, check=True)
+            '--output', str(BASE / (prefix + '_timing_comparison.csv'))], cwd=ROOT, check=True)
+        summary_path = BASE / (prefix + '_timing_comparison.summary.json')
+        summary = json.loads(summary_path.read_text())
+        with output.open(newline='') as source: qualified_rows = [timing_row(r) for r in csv.DictReader(source)]
+        summary['by_split'] = {split: summarize([r for r in qualified_rows if r['split'] == split])
+                               for split in ('id_test', 'ood_test')}
+        save(summary_path, summary)
         progress('complete', queries=len(inputs))
+        if args.colab:
+            # No AWS credentials, upload fees or repository credentials needed on Colab.
+            # Import/evaluation is local; publish these separate artifacts explicitly.
+            return 0
         artifacts = [p for p in BASE.glob('qwen35_9b*') if p.is_file()]
         session = boto3.Session(region_name='us-east-2'); s3 = session.client('s3')
         for path in artifacts:

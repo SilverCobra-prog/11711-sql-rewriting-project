@@ -49,6 +49,33 @@ hosting at **$1.1267/hour per L4 replica**, or **$4.5068/hour for four**.
 AWS approved quota request `a496bb41ade44f41a7c16a02fa785472DG3riMsL` to raise
 the regional endpoint limit for this type from one to four.
 
+Both initial `ml.g6.xlarge` provisioning attempts failed with AWS
+`InsufficientInstanceCapacity`, before producing any model response. Their
+endpoints were cleaned up. The next compatible L4 type, `ml.g6.2xlarge`, costs
+$1.222/hour per replica ($4.888/hour for four). Quota request
+`47ad1365a42445eead89b6d9e1cecc159gQprVau` requests four replicas of this type.
+The model, prompt, test membership and candidate count are unchanged by this
+infrastructure fallback.
+
+AWS opened a support case for the `ml.g6.2xlarge` increase. While it was pending,
+an attempt used **one `ml.g6.12xlarge`, four L4s**,
+at **$5.752/hour**. The vLLM server uses data parallelism 4 and tensor parallelism
+1, providing four independent model replicas on that host. Endpoint instance
+count is one; GPU count is four. This is distinct from four single-GPU endpoint
+instances. That attempt also failed with `InsufficientInstanceCapacity` and was
+cleaned up without producing a response. On November 23, AWS subsequently
+confirmed the `ml.g6.2xlarge` endpoint quota is **four**. The current attempt uses
+four of those single-L4 instances, costing **$4.888/hour at full scale**. Its
+endpoint is `qwen35-9b-zs-20261123214500`. All previous endpoints were removed
+before this launch. A quota increase permits allocation; it does not reserve
+physical GPU capacity.
+
+This `ml.g6.2xlarge` attempt also failed with `InsufficientInstanceCapacity`
+at 22:16 UTC on November 23, after approximately 31 minutes. No model response
+was produced. Endpoint deletion was confirmed at 22:16:37 UTC; the local
+receipt preserves AWS's failure reason. Rewriting and benchmarking have not
+started, and no replacement endpoint was launched after this failure.
+
 The runner initially loads one replica and retains the first actual test output
 as its smoke check. It then scales to four replicas and submits up to eight
 concurrent requests. No separate trial candidate for a test query is discarded.
@@ -97,7 +124,7 @@ Equivalence checks on loaded data do not prove equivalence on every database.
 
 ```sh
 uv run scripts/sagemaker_zero_shot.py prepare
-uv run scripts/sagemaker_zero_shot.py run
+uv run scripts/sagemaker_zero_shot.py run --instance ml.g6.2xlarge
 uv run scripts/benchmark_stored_heldout.py --wait
 # Explicit cleanup if the local generator was interrupted:
 uv run scripts/sagemaker_zero_shot.py cleanup

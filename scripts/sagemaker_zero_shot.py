@@ -178,15 +178,19 @@ def deploy(session, run, instance, replicas, hours):
         'Action': 'sagemaker:DeleteEndpoint', 'Resource': f'arn:aws:sagemaker:us-east-2:{ACCOUNT}:endpoint/qwen35-9b-zs-*'}]}
     cleanup_role = ensure_role(iam, 'Qwen35ZeroShotCleanupRole', 'scheduler.amazonaws.com', cleanup_policy)
     deadline = datetime.now(timezone.utc) + timedelta(hours=hours)
+    gpus_per_instance = 4 if instance == 'ml.g6.12xlarge' else 1
+    endpoint_instances = replicas // gpus_per_instance
     env = {'SM_VLLM_MODEL': MODEL, 'SM_VLLM_REVISION': REVISION, 'SM_VLLM_TOKENIZER_REVISION': REVISION,
            'SM_VLLM_DTYPE': 'bfloat16', 'SM_VLLM_TENSOR_PARALLEL_SIZE': '1',
+           'SM_VLLM_DATA_PARALLEL_SIZE': str(gpus_per_instance),
            'SM_VLLM_MAX_MODEL_LEN': '32768', 'SM_VLLM_MAX_NUM_SEQS': '2',
            'SM_VLLM_MAX_NUM_BATCHED_TOKENS': '2048', 'SM_VLLM_GPU_MEMORY_UTILIZATION': '0.94',
            'SM_VLLM_ENFORCE_EAGER': 'true', 'SM_VLLM_LIMIT_MM_PER_PROMPT': '{"image":0,"video":0}',
            'HF_HUB_DISABLE_TELEMETRY': '1'}
     receipt = {'endpoint': name, 'model_name': name, 'config_name': name, 'schedule_name': name,
                'model_id': MODEL, 'model_revision': REVISION, 'image': IMAGE, 'environment': env,
-               'instance': instance, 'target_replicas': replicas, 'deadline_utc': deadline.isoformat(),
+               'instance': instance, 'target_replicas': endpoint_instances, 'target_gpu_count': replicas,
+               'gpus_per_instance': gpus_per_instance, 'deadline_utc': deadline.isoformat(),
                'role_arn': role, 'cleanup_role_arn': cleanup_role, 'initial_replicas': 1}
     save(run / 'deployment.json', receipt)
     # Install the cloud-side shutdown before provisioning billed GPU instances.
@@ -232,6 +236,8 @@ def cleanup(session, run):
     if state and state['EndpointStatus'] != 'Deleting':
         for _ in range(180):
             try:
+                state = sm.describe_endpoint(EndpointName=name)
+                save(run / 'cleanup-endpoint-state.json', state)
                 sm.delete_endpoint(EndpointName=name); break
             except ClientError as error:
                 if 'Cannot update in-progress endpoint' not in str(error): raise
@@ -313,7 +319,7 @@ def generate(session, run, inputs, requests, receipt, stopped):
         if not record.get('response', {}).get('content') or record.get('response', {}).get('stream_error'):
             raise RuntimeError('Smoke response was empty or stream failed; inspect the retained raw output before scaling')
     sm = session.client('sagemaker')
-    if pending:
+    if pending and receipt['target_replicas'] > 1:
         sm.update_endpoint_weights_and_capacities(EndpointName=receipt['endpoint'],
             DesiredWeightsAndCapacities=[{'VariantName': 'AllTraffic', 'DesiredInstanceCount': receipt['target_replicas']}])
         wait_ready(sm, receipt, receipt['target_replicas'], stopped)
@@ -348,7 +354,7 @@ def generate(session, run, inputs, requests, receipt, stopped):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['prepare', 'run', 'cleanup'])
+    parser.add_argument('action', choices=['prepare', 'run', 'resume', 'cleanup'])
     parser.add_argument('--work-dir', type=Path, default=BASE / 'results/qwen35-9b-zero-shot-test-v1')
     parser.add_argument('--profile', default='default')
     parser.add_argument('--instance', default='ml.g6.xlarge')
@@ -365,23 +371,36 @@ def main():
     if args.action == 'prepare': print(json.dumps(prepared, indent=2)); return 0
     lock = (run / 'run.lock').open('a')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    if (run / 'deployment.json').exists() and not (run / 'cleanup.json').exists():
+    if args.action == 'run' and (run / 'deployment.json').exists() and not (run / 'cleanup.json').exists():
         raise RuntimeError('An existing deployment requires explicit cleanup before a new launch')
-    if (run / 'deployment.json').exists():
+    if args.action == 'run' and (run / 'deployment.json').exists():
         history = run / 'history' / datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')
         history.mkdir(parents=True, exist_ok=True)
-        for name in ('deployment.json', 'cleanup.json'):
-            (run / name).replace(history / name)
+        for name in ('deployment.json', 'cleanup.json', 'cleanup-endpoint-state.json'):
+            if (run / name).exists(): (run / name).replace(history / name)
     stopped = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stopped.set()); signal.signal(signal.SIGTERM, lambda *_: stopped.set())
     try:
-        quota = session.client('service-quotas').get_service_quota(
-            ServiceCode='sagemaker', QuotaCode='L-D470D954')['Quota']['Value']
-        if args.instance != 'ml.g6.xlarge' or quota < args.replicas:
-            raise ValueError('This launch is pinned to four quota-approved ml.g6.xlarge replicas')
+        if args.action == 'resume':
+            if (run / 'cleanup.json').exists(): raise ValueError('The saved endpoint was already cleaned up')
+            receipt = json.loads((run / 'deployment.json').read_text())
+            if receipt['model_id'] != MODEL or receipt['model_revision'] != REVISION or receipt['image'] != IMAGE:
+                raise ValueError('Saved deployment does not match this experiment')
+            if receipt['environment']['SM_VLLM_MAX_MODEL_LEN'] != '32768':
+                raise ValueError('Saved deployment has an incompatible context size')
+            if receipt.get('target_gpu_count') != 4: raise ValueError('Saved deployment GPU count differs')
+        else:
+            quota_codes = {'ml.g6.xlarge': 'L-D470D954', 'ml.g6.2xlarge': 'L-98BDE811',
+                           'ml.g6.12xlarge': 'L-0A29AACF'}
+            if args.instance not in quota_codes: raise ValueError('Only the verified low-cost L4 instance types are permitted')
+            quota = session.client('service-quotas').get_service_quota(
+                ServiceCode='sagemaker', QuotaCode=quota_codes[args.instance])['Quota']['Value']
+            required_instances = 1 if args.instance == 'ml.g6.12xlarge' else args.replicas
+            if quota < required_instances: raise ValueError('Four-GPU quota is not yet available for ' + args.instance)
+            receipt = deploy(session, run, args.instance, args.replicas, args.max_cloud_hours)
         save(PUBLIC, {'status': 'creating_endpoint', 'model_id': MODEL, 'queries': len(inputs),
-                      'requested_gpus': args.replicas, 'updated_utc': datetime.now(timezone.utc).isoformat()})
-        receipt = deploy(session, run, args.instance, args.replicas, args.max_cloud_hours)
+                      'requested_gpus': args.replicas, 'endpoint': receipt['endpoint'],
+                      'updated_utc': datetime.now(timezone.utc).isoformat()})
         wait_ready(session.client('sagemaker'), receipt, stopped=stopped)
         generate(session, run, inputs, requests, receipt, stopped)
         return 0
