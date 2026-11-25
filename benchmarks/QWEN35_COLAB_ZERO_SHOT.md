@@ -88,3 +88,63 @@ The Colab path makes no AWS calls or S3 uploads and does not automatically push
 results. Publication can happen after import/evaluation from the existing laptop
 checkout. No AWS compute is launched for this route. The failed SageMaker endpoint
 was deleted before this notebook was prepared.
+
+## CLI-operated A100 continuation (November 25)
+
+The official `google-colab-cli` 0.8.0 was authenticated using its OAuth2 flow
+as the user's CMU account. No `gcloud` installation or browser automation is
+required after this one-time authorization. The existing account compute-unit
+balance is used; no plan or additional units were purchased.
+
+`qwen35-test-a100` was allocated and `nvidia-smi` confirmed an
+**NVIDIA A100-SXM4-40GB**. The same NF4/FP16 protocol is retained. The earlier
+T4 worker was interrupted and its ZIP checkpoint validated locally before the
+T4 runtime was released: **23 generated candidates and one interrupted attempt**
+were preserved. That interrupted candidate is not regenerated. Candidate
+generation subsequently succeeded on the A100. Hardware is stored per response,
+so T4 and A100 generation timings remain distinguishable.
+
+The A100 initially had Transformers 5.22.1 and Accelerate 1.15.0. The resume
+guard rejected this before generating a candidate. They were changed to the
+recorded versions, **Transformers 5.24.1 and Accelerate 1.16.0**, alongside
+PyTorch 2.14.1+cu130, bitsandbytes 0.50.2 and DuckDB 1.4.3. The optional
+`causal_conv1d` and `flash-linear-attention` kernels are absent, so Transformers
+reports slower reference implementations. A100 throughput must be measured;
+an initial 3–6-hour estimate assumed a 3–6x improvement over the first T4 sample
+and is not a measured completion forecast.
+
+The notebook source bundle and prior checkpoints were transferred through the
+CLI. Generation runs from a kernel using a subprocess whose output is streamed
+back through Python, because inherited subprocess stdout was not reliably
+visible in the CLI. The remote work directory is
+`/content/qwen35-9b-colab-nf4-test-v1`, separate from the original Drive mount.
+
+`scripts/monitor_colab_a100.py` periodically retrieves an atomic-file checkpoint
+snapshot through the CLI's file API, validates the ZIP, and stores the latest
+ZIP locally under ignored `benchmarks/results/colab-cli-a100/`. It also uploads
+that ZIP to a private, app-created Google Drive file using the existing
+`drive.file` OAuth grant. Drive upload failures remain explicit in
+`benchmarks/qwen35_9b_colab_a100.status.json`; the local copy is retained.
+The per-run SSH key and authentication/session material are not committed.
+
+Google rejected the Drive API calls with HTTP 403 `accessNotConfigured` because
+no Google Cloud quota project was set. No project or billing configuration was
+created. The active monitor uses `--skip-drive` and retains local backups.
+
+The monitor releases the A100 after generation, repeated transfer failures,
+a stopped worker or a 24-hour monitor limit. On successful completion and
+GPU release, it imports outputs to this laptop and launches the existing local
+benchmark/equivalence pipeline. This controller still runs on the laptop:
+keep it awake and connected for periodic backup and automatic GPU cleanup.
+If the controller is unavailable, Colab's own runtime limits still apply, but
+automatic cleanup by this script cannot be guaranteed.
+
+```sh
+uvx --from google-colab-cli colab --auth oauth2 sessions
+uvx --from google-colab-cli colab --auth oauth2 status -s qwen35-test-a100
+# Already-running job: inspect and checkpoint; does not create a new runtime.
+uvx --from google-colab-cli python scripts/monitor_colab_a100.py --skip-drive
+```
+
+Do not start a second monitor for the same session. Saved SQL is never selected
+or regenerated based on timing or equivalence outcomes.
