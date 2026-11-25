@@ -104,10 +104,19 @@ def main():
         runner.retries(); runner.publish('complete')
         with output.open(newline='') as source: rows = list(csv.DictReader(source))
         splits = {r['query_index']: r['split'] for r in inputs}
+        generations = {r['query_index']: json.loads((run / 'responses' / (r['request_key'] + '.json')).read_text())
+                       for r in inputs} if args.colab else {}
         for row in rows:
             row.update(split=splits[int(row['query_index'])], shot_count=0, rewrite_attempt=1,
                        model_revision=prepared['model_revision'])
-            if args.colab: row.update(experiment='qwen35-9b-colab-nf4-test-v1', quantization='nf4', compute_dtype='float16')
+            if args.colab:
+                session = generations[int(row['query_index'])].get('session', {})
+                row.update(experiment='qwen35-9b-colab-nf4-test-v1', quantization='nf4', compute_dtype='float16',
+                    generation_engine=session.get('engine', 'transformers'),
+                    generation_runtime_variant=session.get('runtime_variant', 'transformers-nf4-single-request'),
+                    generation_gpu=session.get('gpu', ''), generation_concurrency=session.get('max_concurrency', 1),
+                    generation_software=json.dumps(session.get('software', {}), sort_keys=True),
+                    generation_runner_sha256=session.get('runner_sha256', ''))
         write_csv(output, rows)
         progress('checking_equivalence', queries=len(inputs))
         subprocess.run(['uv', 'run', 'scripts/verify_rewrite_results.py', '--input', str(output),

@@ -30,6 +30,8 @@ chat template with `add_generation_prompt=True` and `enable_thinking=False`.
 - Canonical instruction: [`INSTRUCTION` in `blind_rewrite_pass.py`](../scripts/blind_rewrite_pass.py).
 - Message wrapper: [`request_for` in `sagemaker_zero_shot.py`](../scripts/sagemaker_zero_shot.py).
 - Active generation: [`colab_zero_shot.py`](../scripts/colab_zero_shot.py).
+- vLLM continuation: [`colab_vllm_zero_shot.py`](../scripts/colab_vllm_zero_shot.py),
+  using the same rendered chat template with up to four concurrent requests.
 - Model: `Qwen/Qwen3.5-9B`, revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`.
 - Precision: bitsandbytes NF4 with double quantization, FP16 compute.
 - Decoding: greedy (`do_sample=False`), random seed 0; at most 8,192 output tokens.

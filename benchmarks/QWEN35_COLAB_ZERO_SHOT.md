@@ -148,3 +148,93 @@ uvx --from google-colab-cli python scripts/monitor_colab_a100.py --skip-drive
 
 Do not start a second monitor for the same session. Saved SQL is never selected
 or regenerated based on timing or equivalence outcomes.
+
+## Fast-kernel and vLLM continuation
+
+The exact unchanged user-message prompt is in [ZERO_SHOT_PROMPT.md](ZERO_SHOT_PROMPT.md).
+The continuation uses [colab_vllm_zero_shot.py](../scripts/colab_vllm_zero_shot.py)
+in `/content/qwen-vllm-env`, an isolated environment on the same A100 allocation.
+Installed versions were vLLM **0.34.0**, `vllm-bnb-plugin` **0.0.3**, PyTorch
+**2.14.0**, Transformers **5.22.2**, bitsandbytes **0.50.2**,
+`flash-linear-attention`/`fla-core` **0.6.0**, `causal-conv1d` **1.7.0**, and
+DuckDB **1.4.3**. CUDA 13.0 was available under `/usr/local/cuda`.
+
+The CUDA convolution extension was compiled from its official source package
+with two build jobs, then a small CUDA convolution was executed successfully.
+The normal multi-architecture build completed; the proposed A100-only rebuild
+was not needed and no third-party kernel implementation was modified. The
+vLLM logs independently confirmed **FlashAttention 2** and **Triton/FLA GDN
+prefill**. vLLM chooses its native optimized implementations; installation of
+an external package alone is not treated as evidence that every one of its
+functions is used internally.
+
+The old generator continued while dependencies installed. A Linux
+[boundary helper](../scripts/stop_colab_at_boundary.py) watched atomic progress
+updates, stopped the process, and checked there was no active A100 attempt
+before terminating it. If a boundary were missed, the same attempt would be
+resumed. The observed transition preserved **161 attempts: 157 generated,
+3 invalid, and the one earlier interrupted T4 attempt**. No additional query
+was interrupted by this switch. The receipt is `vllm-transition.json`.
+
+The vLLM loader retains in-flight NF4 double quantization and FP16 compute,
+with the pinned original model/tokenizer revision. The loader implementation
+is checked for NF4 and double-quantization settings before requests are admitted.
+Engine settings are:
+
+| Setting | Value |
+|---|---|
+| Concurrent requests / maximum sequences | 4 |
+| Scheduling | Pending inputs sorted by full prompt token count |
+| Admission | Fill a freed slot immediately; admit each request key once |
+| Model context | 32,768 tokens; no SQL truncation |
+| Chunked prefill budget | 4,096 tokens |
+| Generation | One candidate, greedy temperature 0, seed 0, maximum 8,192 output tokens |
+| Mode | Text only; no tools, schema, examples, query results or runtime feedback |
+| Memory allocation target | 90% of the A100 |
+| CUDA graphs | Enabled; full and piecewise captures verified in logs |
+
+Each finished response is saved immediately with its raw text, token usage,
+finish reason, SQL/candidate checksum, request latency and session metadata.
+Existing generated, invalid and interrupted outcomes are skipped rather than
+regenerated. The tokenizer preflight explicitly requests `return_dict=False`
+and verifies a flat integer token list: the initial vLLM startup caught a
+`BatchEncoding` adapter error before any actual request was admitted. That
+startup failure did not produce or discard a SQL candidate. The corrected
+adapter was tested against the actual installed tokenizer before resuming.
+
+The worker began producing new responses at approximately **20:26 UTC on
+November 25**. Its first 410 completed requests took about 323 seconds and
+produced approximately 157 output tokens/second. These were shorter prompts,
+so query count alone is not a valid forecast for the remaining longer cases.
+A planning estimate used the remaining SQL token lengths, the weighted ratio
+of output tokens to SQL input tokens in completed responses, and measured
+vLLM output throughput, respecting the 8,192-token output cap per request.
+That snapshot estimated approximately 285,000 remaining output tokens and
+30 minutes of decoding; **30–60 minutes** was communicated as a planning
+range allowing longer prompts and other overhead, not a confidence interval
+or guarantee. SQL benchmarking/equivalence time is separate.
+
+The raw benchmark and equivalence CSVs preserve `generation_engine`,
+`generation_runtime_variant`, `generation_gpu`, `generation_concurrency`,
+`generation_software` and the available generation-runner checksum. Engine
+changes can affect numerical details and greedy output, so the run does not
+claim byte-identical inference across Transformers and vLLM. The same frozen
+test set and one-candidate policy apply to both; output equality is measured
+later against the original SQL on the loaded databases.
+
+The monitor now makes bulk ZIP snapshots with a temporary CPU-only control
+kernel **on the same VM**, then downloads the ZIP through the official file
+API. It never executes snapshot code in the model's busy kernel. The temporary
+kernel is shut down afterward; no additional VM/GPU is allocated. A completion
+marker is included only if it existed before the snapshot began, avoiding a
+mixed snapshot being mistaken for a finished run. ZIP integrity, the test
+population and candidate checksums are verified locally. Startup logs are
+included. Four live admission records are reported as in progress, separately
+from interrupted outcomes. A local lock prevents two monitors running together.
+
+After generation and GPU release, the monitor runs local evaluation and then
+commits/pushes only the Colab result artifacts, unless `--no-push` is supplied.
+It refuses publication if the branch/remote changes or unrelated files are
+staged. No model weights, credentials, runtime keys or database files are added
+to Git. Local backups remain active because the Google Drive API quota-project
+requirement has not been configured.

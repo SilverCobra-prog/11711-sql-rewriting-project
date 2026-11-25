@@ -6,6 +6,7 @@ No new runtime or compute-unit purchase is made by this script.
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
+import fcntl
 import hashlib
 import json
 from pathlib import Path
@@ -17,13 +18,30 @@ import zipfile
 from colab_cli.auth import AuthProvider, get_credentials
 from colab_cli.common import state
 from colab_cli.contents import ContentsClient
-import requests
+from colab_cli.runtime import ColabRuntime
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'benchmarks/results/colab-cli-a100'
 EXPERIMENT = 'qwen35-9b-colab-nf4-test-v1'
 PUBLIC = ROOT / 'benchmarks/qwen35_9b_colab_a100.status.json'
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
+SNAPSHOT = r'''
+from pathlib import Path
+import json,os,subprocess,zipfile
+run=Path('/content/qwen35-9b-colab-nf4-test-v1')
+complete_at_start=(run/'generation_complete.json').exists()
+active=subprocess.run(['pgrep','-f',r'^(/usr/bin/python3|/content/qwen-vllm-env/bin/python) -u /content/11711-sql-rewriting-project/scripts/(colab_zero_shot.py generate|colab_vllm_zero_shot.py --work-dir)'],capture_output=True).returncode==0
+partial=Path('/content/qwen35-checkpoints.zip.part')
+with zipfile.ZipFile(partial,'w',compression=zipfile.ZIP_DEFLATED) as archive:
+ for path in sorted(run.rglob('*')):
+  if not path.is_file() or path.name.endswith(('.part','.lock')): continue
+  if path.name=='generation_complete.json' and not complete_at_start: continue
+  archive.write(path,path.relative_to(run))
+ log=Path('/content/qwen-vllm-run.log')
+ if log.exists(): archive.write(log,'vllm-run.log')
+ archive.writestr('_cloud_process.json',json.dumps({'worker_active':active}))
+os.replace(partial,'/content/qwen35-checkpoints.zip')
+'''
 
 
 def save(path, value):
@@ -32,38 +50,22 @@ def save(path, value):
 
 
 def backup(session):
-    # The official file API is independent of the busy notebook kernel and
-    # avoids SSH's one-connection limit. Download only changed checkpoint files.
+    # A temporary CPU-only kernel on the SAME VM creates one bulk snapshot.
+    # No runtime is allocated and the busy model kernel is left untouched.
     saved_session = state.get_session(session)
     client = ContentsClient(saved_session)
-    remote = '/content/' + EXPERIMENT
-    mirror = WORK / 'remote-mirror'; mirror.mkdir(exist_ok=True)
-    cache_path = WORK / 'mirror-index.json'
-    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
-    entries = client.list_dir(remote)['content']
-    selected = [(item, '') for item in entries if item['type'] == 'file' and item['name'].endswith(('.jsonl', '.json'))]
-    selected.extend((item, 'responses/') for item in client.list_dir(remote + '/responses')['content']
-                    if item['type'] == 'file' and item['name'].endswith('.json'))
-    for item, prefix in selected:
-        name = item['name']
-        if Path(name).name != name: raise ValueError('Unsafe checkpoint name')
-        relative = prefix + name; target = mirror / relative
-        if cache.get(relative) == item.get('last_modified') and target.exists(): continue
-        target.parent.mkdir(exist_ok=True)
-        temporary = target.with_suffix(target.suffix + '.part')
-        client.download(remote + '/' + relative, str(temporary)); temporary.replace(target)
-        cache[relative] = item.get('last_modified')
-    save(cache_path, cache)
-    # The CLI's kernel is busy while waiting for the generation subprocess.
-    response = requests.get(client.base_url + '/api/kernels/' + saved_session.kernel_id,
-        params={'authuser': '0', 'colab-runtime-proxy-token': client.token}, timeout=30)
-    response.raise_for_status()
-    active = response.json().get('execution_state') == 'busy'
+    control = ColabRuntime(saved_session.url, saved_session.token)
+    owned = False
+    try:
+        if control.kernel_client.id == saved_session.kernel_id:
+            raise RuntimeError('Snapshot kernel is not separate from the model kernel')
+        owned = True
+        outputs = control.execute_code(SNAPSHOT, timeout=120)
+        if any(o.get('output_type') == 'error' for o in outputs): raise RuntimeError('Remote snapshot failed')
+    finally:
+        control.stop(shutdown_kernel=owned)
     part = WORK / 'latest-checkpoints.zip.part'
-    with zipfile.ZipFile(part, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(mirror.rglob('*')):
-            if path.is_file() and not path.name.endswith('.part'): archive.write(path, path.relative_to(mirror))
-        archive.writestr('_cloud_process.json', json.dumps({'worker_active': active}))
+    client.download('/content/qwen35-checkpoints.zip', str(part))
     with zipfile.ZipFile(part) as archive:
         if archive.testzip() is not None: raise ValueError('Corrupt checkpoint transfer')
         prepared = json.loads(archive.read('prepare.json'))
@@ -78,8 +80,9 @@ def backup(session):
                 raise ValueError('Candidate checksum differs')
         complete = 'generation_complete.json' in archive.namelist() and observed == expected
         worker = json.loads(archive.read('_cloud_process.json'))['worker_active']
+        throughput = json.loads(archive.read('vllm-throughput.json')) if 'vllm-throughput.json' in archive.namelist() else None
     path = WORK / 'latest-checkpoints.zip'; part.replace(path)
-    return path, rows, complete, worker
+    return path, rows, complete, worker, throughput
 
 
 def upload_drive(http, path):
@@ -99,21 +102,40 @@ def upload_drive(http, path):
     return receipt.get('webViewLink', 'https://drive.google.com/file/d/' + receipt['id'] + '/view')
 
 
+def publish_results():
+    def git(*arguments):
+        return subprocess.check_output(['git', *arguments], cwd=ROOT, text=True).strip()
+    if git('branch', '--show-current') != 'main' or git('remote', 'get-url', 'origin') != 'https://github.com/SilverCobra-prog/11711-sql-rewriting-project':
+        raise ValueError('Repository identity changed; results remain local')
+    artifacts = [p for p in (ROOT / 'benchmarks').glob('qwen35_9b_colab_nf4*') if p.is_file()] + [PUBLIC]
+    paths = [str(p.relative_to(ROOT)) for p in artifacts]
+    if set(git('diff', '--cached', '--name-only').splitlines()) - set(paths):
+        raise ValueError('Unrelated staged changes; results remain local')
+    subprocess.run(['git', 'add', '--', *paths], cwd=ROOT, check=True)
+    subprocess.run(['git', 'diff', '--cached', '--check'], cwd=ROOT, check=True)
+    if git('diff', '--cached', '--name-only'):
+        subprocess.run(['git', 'commit', '-m', 'Record Qwen3.5-9B Colab zero-shot test benchmark and equivalence'], cwd=ROOT, check=True)
+    subprocess.run(['git', 'push', 'origin', 'main'], cwd=ROOT, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--session', default='qwen35-test-a100')
     parser.add_argument('--max-hours', type=float, default=24)
     parser.add_argument('--skip-drive', action='store_true', help='Keep local backups when no Drive API quota project is configured')
+    parser.add_argument('--no-push', action='store_true')
     args = parser.parse_args()
     if not 0 < args.max_hours <= 24: parser.error('Hard runtime limit must be at most 24 hours')
     WORK.mkdir(parents=True, exist_ok=True)
+    lock = (WORK / 'monitor.lock').open('a')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     http = get_credentials(provider=AuthProvider.OAUTH2)
     started = time.monotonic(); complete = False; failures = 0; inactive = 0; gpu_released = False
     latest = {}; directory = WORK / 'downloaded-outputs'
     try:
         while time.monotonic() - started < args.max_hours * 3600:
             try:
-                archive, rows, complete, active = backup(args.session)
+                archive, rows, complete, active, throughput = backup(args.session)
                 failures = 0; inactive = 0 if active else inactive + 1
                 drive_error = None; drive_url = None
                 try:
@@ -124,15 +146,25 @@ def main():
                 times = [r['generation_ms'] / 1000 for r in successful]
                 outcomes = Counter(r['status'] for r in rows)
                 # A persisted intent is not an interrupted outcome while its worker is active.
+                newest_session = max((r.get('session', {}).get('started_utc', '') for r in rows), default='')
                 in_progress = [r for r in rows if r['status'] == 'generation_interrupted' and
+                               r.get('session', {}).get('started_utc', '') == newest_session and
                                'A100' in r.get('session', {}).get('gpu', '')] if active else []
                 if in_progress:
-                    outcomes['generation_interrupted'] -= 1; outcomes['generation_in_progress'] += 1
+                    outcomes['generation_interrupted'] -= len(in_progress)
+                    outcomes['generation_in_progress'] += len(in_progress)
+                by_engine = {}
+                for row in successful:
+                    group = by_engine.setdefault(row.get('session', {}).get('engine', 'transformers'), [])
+                    group.append(row['generation_ms'] / 1000)
                 latest = {'status': 'generation_complete' if complete else 'generating' if active else 'waiting_for_worker',
                     'experiment': EXPERIMENT, 'hardware': 'NVIDIA A100-SXM4-40GB', 'queries': 1121,
                     'unique_requests': 1114, 'saved_attempts': len(rows),
                     'outcomes': dict(outcomes), 'a100_generated': len(successful),
                     'a100_mean_generation_seconds': sum(times) / len(times) if times else None,
+                    'a100_by_engine': {name: {'generated': len(values), 'mean_request_latency_seconds': sum(values) / len(values)}
+                                       for name, values in by_engine.items()},
+                    'vllm_throughput': throughput,
                     'drive_backup_url': drive_url, 'drive_backup_error': drive_error,
                     'updated_utc': datetime.now(timezone.utc).isoformat()}
                 save(PUBLIC, latest); print(json.dumps(latest), flush=True)
@@ -148,6 +180,9 @@ def main():
                 # Runtime file URLs contain proxy tokens; never print HTTP exception URLs.
                 failures += 1; print('Checkpoint monitor:', type(error).__name__, flush=True)
                 if failures >= 3: raise RuntimeError('Repeated checkpoint failure: ' + type(error).__name__) from None
+            maintenance = WORK / 'maintenance.json'
+            if maintenance.exists() and datetime.now(timezone.utc) < datetime.fromisoformat(json.loads(maintenance.read_text())['expires_utc']):
+                inactive = 0
             if inactive >= 3: raise RuntimeError('Generation worker stopped before completion; checkpoints saved')
             time.sleep(60)
         if not complete: raise TimeoutError('Colab monitor limit reached; partial checkpoints preserved')
@@ -163,6 +198,8 @@ def main():
         '--with', 'tokenizers', 'python', 'scripts/colab_zero_shot.py', 'import', '--source', str(directory)], cwd=ROOT, check=True)
     subprocess.run(['uv', 'run', 'scripts/benchmark_stored_heldout.py', '--colab', '--no-push',
         '--work-dir', 'benchmarks/results/' + EXPERIMENT], cwd=ROOT, check=True)
+    save(PUBLIC, {**latest, 'gpu_released': True, 'status': 'local_evaluation_complete'})
+    if not args.no_push: publish_results()
 
 
 if __name__ == '__main__': main()
