@@ -40,17 +40,27 @@ class Config:
     memory_limit: str = "4GB"
     tool_timeout_s: float = 10.0
     verify_timeout_s: float = 20.0
-    timing_reps: int = 5
+    timing_reps: int = 5           # timed runs per query, original/rewrite interleaved
     neutral_band: float = 0.10     # +-10% counts as "no change"
     max_tool_calls: int = 8
     max_profile_lines: int = 25
+    # Reward weights (see score()). Worst equivalent rewrite stays above -1.
+    correct_bonus: float = 0.10
+    w_speed: float = 0.75
+    w_resource: float = 0.15
+    w_length: float = 0.05         # applied only when token counts are available
+    max_completion_tokens: int = 0  # set by the trainer; 0 disables the length term
+    orig_timeout_s: float = 300.0
+    timeout_factor: float = 3.0    # rewrite deadline = factor * original + slack
+    timeout_slack_s: float = 0.5
 
 
 CFG = Config()
 _DB: dict[str, duckdb.DuckDBPyConnection] = {}
 _DB_LOCK = threading.Lock()
 _TIMING_LOCK = threading.Lock()    # never time two queries at once
-_ORIG_TIME: dict[str, float] = {}
+_ORIG_PLAN: dict[str, str] = {}               # task_id -> plan fingerprint on timing DB
+_ORIG_METRICS: dict[str, dict[str, float]] = {}  # task_id -> profiler metrics on timing DB
 _PROFILE_DIR = tempfile.mkdtemp(prefix="duckrl_prof_")
 _SCORE_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
 
@@ -213,7 +223,8 @@ def summarize_profile(prof: dict, max_lines: int) -> str:
     return head + "\n" + "\n".join(lines)
 
 
-def profile(cur, sql: str, timeout: float, max_lines: int) -> str:
+def profile_json(cur, sql: str, timeout: float) -> dict:
+    """Run `sql` once with DuckDB's JSON profiler and return the raw profile."""
     fd, path = tempfile.mkstemp(suffix=".json", dir=_PROFILE_DIR)
     os.close(fd)
     try:
@@ -224,38 +235,104 @@ def profile(cur, sql: str, timeout: float, max_lines: int) -> str:
         finally:
             cur.execute("PRAGMA disable_profiling")
         with open(path) as f:
-            return summarize_profile(json.load(f), max_lines)
+            return json.load(f)
     finally:
         os.remove(path)
+
+
+def profile(cur, sql: str, timeout: float, max_lines: int) -> str:
+    return summarize_profile(profile_json(cur, sql, timeout), max_lines)
+
+
+def plan_fingerprint(cur, sql: str) -> str:
+    """Physical plan (EXPLAIN) reduced to what SPA compares: operator types, tables,
+    filters, join types/conditions, groups and aggregates. Estimated cardinalities
+    and PROJECTION labels are dropped, so alias-only edits share a fingerprint."""
+    rows = cur.execute("EXPLAIN (FORMAT JSON) " + sql).fetchall()
+    plan = json.loads(next(v for k, v in rows if k == "physical_plan"))
+
+    def norm(node):
+        name = node.get("name", "")
+        info = {k: v for k, v in node.get("extra_info", {}).items()
+                if k != "Estimated Cardinality" and not (k == "Projections" and name == "PROJECTION")}
+        return [name, info, [norm(c) for c in node.get("children", [])]]
+    return json.dumps([norm(n) for n in plan], sort_keys=True)
+
+
+# Profiler fields used as resource terms, with a floor so zero values stay finite.
+_RESOURCE_FIELDS = {
+    "rows_scanned": ("cumulative_rows_scanned", 1.0),
+    "cpu_time": ("cpu_time", 1e-4),
+    "peak_memory": ("system_peak_buffer_memory", 1024.0),
+}
+
+
+def resource_metrics(prof: dict) -> dict[str, float]:
+    return {name: max(float(prof.get(key) or 0.0), floor)
+            for name, (key, floor) in _RESOURCE_FIELDS.items()}
 
 
 # ----------------------------------------------------------------------------
 # Reward
 # ----------------------------------------------------------------------------
 
-def _median_time(cur, sql: str, timeout: float) -> float:
+class _RewriteTimeout(Exception):
+    pass
+
+
+def _paired_times(cur, original: str, rewrite: str) -> tuple[float, float]:
+    """Median latency of the original and the rewrite, timed in alternating order
+    (O R, R O, O R, ...) after one warm-up each, so drift in machine load affects
+    both queries alike. Raises _RewriteTimeout if the rewrite misses its deadline."""
     with _TIMING_LOCK:
-        _run(cur, sql, timeout)                                    # warm-up
-        return statistics.median(_run(cur, sql, timeout)[1] for _ in range(CFG.timing_reps))
+        _, warm = _run(cur, original, CFG.orig_timeout_s)
+        deadline = CFG.timeout_factor * warm + CFG.timeout_slack_s
+        try:
+            _run(cur, rewrite, deadline)
+            t_o, t_r = [], []
+            for i in range(CFG.timing_reps):
+                order = [(original, t_o, CFG.orig_timeout_s), (rewrite, t_r, deadline)]
+                for sql, out, limit in (reversed(order) if i % 2 else order):
+                    out.append(_run(cur, sql, limit)[1])
+        except duckdb.InterruptException:
+            raise _RewriteTimeout from None
+    return statistics.median(t_o), statistics.median(t_r)
 
 
 def speed_reward(s: float, band: float) -> float:
     """Continuous: 0 inside +-band, then tanh of the log-speedup beyond the band.
-    2x faster -> ~+0.6, 2x slower -> ~-0.6, bounded in (-1, 1)."""
+    2x faster -> ~+0.70, 2x slower -> ~-0.70, 10x faster -> ~+1.0; bounded in (-1, 1)."""
     l = math.log(s)
     b = math.log(1 + band)
     excess = math.copysign(max(0.0, abs(l) - b), l)
     return math.tanh(excess / math.log(2))
 
 
+def resource_reward(orig: dict[str, float], rew: dict[str, float]) -> float:
+    """Mean over profiler metrics of clip(log2(orig / rewrite), -1, 1):
+    +1 for a 2x reduction, -1 for a 2x increase, 0 for no change."""
+    terms = [max(-1.0, min(1.0, math.log2(orig[k] / rew[k]))) for k in _RESOURCE_FIELDS]
+    return sum(terms) / len(terms)
+
+
+def length_penalty(n_tokens: int | None) -> float:
+    """CFG.w_length * fraction of the completion budget used; 0 when unknown."""
+    if not n_tokens or CFG.max_completion_tokens <= 0:
+        return 0.0
+    return CFG.w_length * min(n_tokens / CFG.max_completion_tokens, 1.0)
+
+
 def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]:
-    """Gated reward:
-        no submission / not a single SELECT / doesn't bind -> -1
-        wrong on any held-out DB                            -> -1
-        textually different but same AST (trivial)          ->  0
-        equivalent                                          -> speed_reward(S) in (-1, 1)
-        rewrite times out on timing DB                      -> -1
-    Returning the original query unchanged scores 0: a safe fallback."""
+    """Gated reward in [-1, 1]:
+        no submission / not one SELECT / doesn't bind / timeout -> -1
+        wrong result on the dev DB or any held-out DB           -> -1
+        same AST as the original (cosmetic edit)                ->  0
+        same physical plan as the original on the timing DB     ->  0
+        otherwise: correct_bonus + w_speed * speed_reward(S)
+                   + w_resource * resource_reward(rows scanned, CPU time, peak memory)
+    The worst equivalent rewrite (0.10 - 0.75 - 0.15 = -0.80) stays above every
+    failure, and returning the original unchanged scores 0. The optional length
+    penalty depends on the completion, so callers subtract it (see reward_single)."""
     if not rewrite or not rewrite.strip():
         return -1.0, "no_submission"
     rewrite = rewrite.strip().rstrip(";")
@@ -282,18 +359,30 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
             return done(-1.0, f"not_equivalent@{os.path.basename(path)}: {detail[:80]}")
 
     if _strip_locations(ast_r) == _strip_locations(ast_o):
-        return done(0.0, "trivial")
+        return done(0.0, "trivial_ast")
 
     tcur = _db(CFG.timing_db).cursor()
-    if task_id not in _ORIG_TIME:
-        _ORIG_TIME[task_id] = _median_time(tcur, original, 300)
-    t_o = _ORIG_TIME[task_id]
+    if task_id not in _ORIG_PLAN:
+        _ORIG_PLAN[task_id] = plan_fingerprint(tcur, original)
+    if plan_fingerprint(tcur, rewrite) == _ORIG_PLAN[task_id]:
+        return done(0.0, "same_plan")
+
     try:
-        t_r = _median_time(tcur, rewrite, 3 * t_o + 0.5)
-    except duckdb.InterruptException:
+        t_o, t_r = _paired_times(tcur, original, rewrite)
+        with _TIMING_LOCK:   # cpu_time is sensitive to concurrent load
+            if task_id not in _ORIG_METRICS:
+                _ORIG_METRICS[task_id] = resource_metrics(
+                    profile_json(tcur, original, CFG.orig_timeout_s))
+            m_r = resource_metrics(profile_json(
+                tcur, rewrite, CFG.timeout_factor * t_o + CFG.timeout_slack_s))
+    except (_RewriteTimeout, duckdb.InterruptException):
         return done(-1.0, "timeout")
+
     s = t_o / max(t_r, 1e-6)
-    return done(speed_reward(s, CFG.neutral_band), f"speedup={s:.2f}x")
+    sp = speed_reward(s, CFG.neutral_band)
+    res = resource_reward(_ORIG_METRICS[task_id], m_r)
+    r = CFG.correct_bonus + CFG.w_speed * sp + CFG.w_resource * res
+    return done(r, f"speedup={s:.2f}x speed={sp:+.2f} resource={res:+.2f}")
 
 
 # ----------------------------------------------------------------------------
@@ -409,9 +498,18 @@ def _text(completion) -> str:
     return "".join(m.get("content") or "" for m in completion if m.get("role") == "assistant")
 
 
-def reward_single(completions, sql, task_id, **kwargs) -> list[float]:
-    return [score(str(t), o, extract_sql(_text(c)))[0]
-            for c, o, t in zip(completions, sql, task_id)]
+def reward_single(completions, sql, task_id, completion_ids=None, **kwargs) -> list[float]:
+    """score() per completion, minus the length penalty for equivalent rewrites.
+    TRL passes completion_ids (token ids) to reward functions; without them the
+    length term is skipped. Failures stay at exactly -1."""
+    ids = completion_ids if completion_ids is not None else [None] * len(completions)
+    out = []
+    for c, o, t, tok in zip(completions, sql, task_id, ids):
+        r = score(str(t), o, extract_sql(_text(c)))[0]
+        if r > -1.0:
+            r -= length_penalty(len(tok) if tok is not None else None)
+        out.append(r)
+    return out
 
 
 def original_profile(sql: str) -> str:

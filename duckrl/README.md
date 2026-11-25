@@ -29,15 +29,27 @@ python scripts/train_grpo.py --model mistralai/Mistral-Nemo-Instruct-2407 --mode
 
 ## Reward
 ```
-no submission / not one SELECT / doesn't bind   -1
-wrong result on dev or any verify DB            -1
-same AST as original (cosmetic edit)             0
-rewrite times out (3x original + 0.5s)          -1
-equivalent                                       tanh(max(0,|ln S| - ln 1.1) * sign(ln S) / ln 2)
+no submission / not one SELECT / doesn't bind    -1
+wrong result on dev or any verify DB             -1
+rewrite times out (3x original + 0.5s)           -1
+same AST as original (cosmetic edit)              0
+same physical plan as original (timing DB)        0
+otherwise   0.10                                  correct and the plan changed
+          + 0.75 * speed(S)                       S = original latency / rewrite latency
+          + 0.15 * mean(c(rows scanned), c(CPU time), c(peak memory))
+          - 0.05 * min(tokens / max_tokens, 1)    single-turn mode, when TRL passes token ids
+
+speed(S) = tanh(sign(ln S) * max(0, |ln S| - ln 1.1) / ln 2)    0 within ±10%
+c(x)     = clip(log2(x_original / x_rewrite), -1, 1)            ±1 at a 2x change
 ```
-S = original latency / rewrite latency. Within ±10% scores 0; 2× faster gives about +0.6,
-and the curve is continuous at the edges of the neutral band. Submitting the original
-unchanged scores 0, so it is always a safe fallback.
+Rewards stay in [-1, 1]. The worst equivalent rewrite scores -0.85, so it always beats a
+failure; 2× faster scores about +0.62 and 2× slower about -0.42 (before resource terms).
+Submitting the original unchanged scores 0, so it is always a safe fallback, and rewrites
+DuckDB plans identically are never timed, which keeps timer noise out of the reward.
+Latencies are medians of 5 runs per query, original and rewrite alternating after one
+warm-up each. Resource terms come from one DuckDB JSON profile per query on the timing
+DB (`cumulative_rows_scanned`, `cpu_time`, `system_peak_buffer_memory`). Weights,
+the neutral band and timeouts are fields of `env.Config`.
 
 ## Before real training
 - Replace `synthetic_schema` with TPC-H / TPC-DS / DSB (`INSTALL tpch; CALL dbgen(sf=...)`)
