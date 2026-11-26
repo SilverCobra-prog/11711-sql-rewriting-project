@@ -86,8 +86,8 @@ the frozen population, request keys, and generated SQL checksums.
 It retries transient HTTP 503 allocation failures up to three times, only when
 no VM reached `READY`; it never uses this retry policy for model requests.
 
-The first allocation attempt returned Colab HTTP 503 `Service Unavailable`
-before any runtime or model request started. Its operator logs were retained
+The first two allocation attempts returned Colab HTTP 503 `Service Unavailable`
+before any runtime or model request started. Their operator logs were retained
 separately and allocation was retried with the same prompts and A100 type.
 
 On completion, the GPU is released **before** local SQL evaluation. The existing
