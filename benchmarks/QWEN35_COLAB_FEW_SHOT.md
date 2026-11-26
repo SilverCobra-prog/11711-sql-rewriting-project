@@ -83,6 +83,8 @@ generation starts, the monitor downloads bulk checkpoints about once per
 minute. It creates a separate temporary CPU kernel on the same VM to archive
 files; this does not allocate another GPU VM. It validates archive integrity,
 the frozen population, request keys, and generated SQL checksums.
+It retries transient HTTP 503 allocation failures up to three times, only when
+no VM reached `READY`; it never uses this retry policy for model requests.
 
 The first allocation attempt returned Colab HTTP 503 `Service Unavailable`
 before any runtime or model request started. Its operator logs were retained

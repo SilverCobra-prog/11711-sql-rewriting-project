@@ -31,7 +31,7 @@ from pathlib import Path
 import json,os,subprocess,zipfile
 run=Path('/content/qwen35-9b-colab-nf4-test-v1')
 complete_at_start=(run/'generation_complete.json').exists()
-active=subprocess.run(['pgrep','-f',r'^(/usr/bin/python3|/content/qwen-vllm-env/bin/python) -u /content/11711-sql-rewriting-project/scripts/(colab_zero_shot.py generate|colab_vllm_zero_shot.py --work-dir)'],capture_output=True).returncode==0
+active=subprocess.run(['pgrep','-f',r'^(/usr/bin/python3|/content/qwen-vllm-env/bin/python) -u /content/11711-sql-rewriting-project/scripts/(colab_zero_shot.py generate|colab_vllm_zero_shot.py (--few-shot )?--work-dir)'],capture_output=True).returncode==0
 partial=Path('/content/qwen35-checkpoints.zip.part')
 with zipfile.ZipFile(partial,'w',compression=zipfile.ZIP_DEFLATED) as archive:
  for path in sorted(run.rglob('*')):

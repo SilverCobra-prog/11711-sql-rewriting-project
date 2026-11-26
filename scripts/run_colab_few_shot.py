@@ -92,4 +92,17 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    for attempt in range(1, 4):
+        try:
+            main()
+            break
+        except Exception:
+            log = WORK / 'runtime.log'
+            text = log.read_text() if log.exists() else ''
+            if attempt == 3 or 'Service Unavailable' not in text or 'Session READY' in text:
+                raise
+            # Retry resource allocation only. Once a VM is ready, any failure
+            # requires inspection rather than silently repeating model work.
+            (WORK / f'runtime.allocation-failure-{time.time_ns()}.log').write_text(text)
+            print('Colab A100 allocation unavailable; retrying without resending any model request', flush=True)
+            time.sleep(30)

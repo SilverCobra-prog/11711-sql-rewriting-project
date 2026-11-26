@@ -1,5 +1,7 @@
 import json
+import ast
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
@@ -9,6 +11,20 @@ from sagemaker_zero_shot import request_for as zero_request
 
 
 class FewShotTests(unittest.TestCase):
+    def test_snapshot_recognizes_few_shot_worker_before_applying_inactivity_cleanup(self):
+        tree = ast.parse(Path(__file__).with_name('monitor_colab_a100.py').read_text())
+        source = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == 'SNAPSHOT' for t in n.targets))
+        snapshot = ast.parse(source)
+        call = next(n for n in ast.walk(snapshot) if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute) and n.func.attr == 'run')
+        pattern = ast.literal_eval(call.args[0])[2]
+        prefix = '/content/qwen-vllm-env/bin/python -u /content/11711-sql-rewriting-project/scripts/'
+        for command in ['colab_vllm_zero_shot.py --work-dir /content/run --concurrency 4',
+                        'colab_vllm_zero_shot.py --few-shot --work-dir /content/run --concurrency 4']:
+            self.assertIsNotNone(re.search(pattern, prefix + command))
+        self.assertIsNone(re.search(pattern, prefix + 'unrelated.py'))
+
     def test_training_only_fixed_demonstrations_and_target_wrapper(self):
         examples = load_examples()
         self.assertEqual([e['query_index'] for e in examples], [1592, 5289, 274])
