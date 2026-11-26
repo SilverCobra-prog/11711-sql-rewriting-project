@@ -1,0 +1,31 @@
+{
+  "status": "complete",
+  "queries": 1121,
+  "stored_queries": 1085,
+  "benchmarked": 1085,
+  "terminal": 1121,
+  "outcomes": {
+    "error": 358,
+    "generation_error": 36,
+    "ok": 720,
+    "regression_limit": 6,
+    "timeout": 1
+  },
+  "pending": 0,
+  "running": null,
+  "updated_utc": "2026-11-26T21:55:32.708222+00:00",
+  "equivalence_status": "not_checked",
+  "error": null,
+  "generation_workers": 8,
+  "benchmark_workers": 1,
+  "regression_limit_factor": 4,
+  "csv_sha256": "affd01b12c44a2816354793ab2677cce22fab07131b177c90ec848c2c7b49b18",
+  "equivalence_verification_status": "complete",
+  "equivalence_checked": 1121,
+  "equivalence_statuses": {
+    "not_verified": 469,
+    "different": 163,
+    "equivalent": 489
+  },
+  "equivalence_updated_utc": "2026-11-26T23:32:45.170923+00:00"
+}

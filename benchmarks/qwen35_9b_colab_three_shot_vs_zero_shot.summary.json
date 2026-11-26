@@ -1,0 +1,45 @@
+{
+  "test_cases": 1121,
+  "both_equivalent_timing_pairs": 402,
+  "three_shot_faster_pairs": 295,
+  "three_shot_slower_pairs": 107,
+  "geometric_mean_speedup_three_shot_over_zero_shot": 1.1238248126708623,
+  "median_speedup_three_shot_over_zero_shot": 1.073821897962584,
+  "note": "Speedup >1 favors three-shot. Timing summary includes only pairs verified equivalent to the original on loaded data. All cases, including failures, remain in the paired CSV. Measurements are separate runs and do not establish statistical significance.",
+  "zero_shot": {
+    "generation_status": {
+      "generated": 1107,
+      "generation_interrupted": 1,
+      "invalid_generation": 13
+    },
+    "rewritten_status": {
+      "error": 204,
+      "ok": 894,
+      "generation_error": 14,
+      "regression_limit": 9
+    },
+    "equivalence_status": {
+      "not_verified": 302,
+      "equivalent": 652,
+      "different": 167
+    }
+  },
+  "three_shot": {
+    "generation_status": {
+      "generated": 1085,
+      "invalid_generation": 36
+    },
+    "rewritten_status": {
+      "error": 358,
+      "generation_error": 36,
+      "ok": 720,
+      "regression_limit": 6,
+      "timeout": 1
+    },
+    "equivalence_status": {
+      "not_verified": 469,
+      "different": 163,
+      "equivalent": 489
+    }
+  }
+}

@@ -1,10 +1,31 @@
 {
-  "status": "preparing_a100",
+  "status": "local_evaluation_complete",
   "experiment": "qwen35-9b-colab-nf4-three-shot-test-v1",
+  "hardware": "NVIDIA A100-SXM4-40GB",
   "queries": 1121,
   "unique_requests": 1114,
+  "saved_attempts": 1114,
   "shot_count": 3,
-  "saved_attempts": 0,
-  "bundle_sha256": "ba8c8ed445893ea20cf27e9051aee552676ff1f3a7e25f97190cd9d55692325a",
-  "updated_utc": "2026-11-26T19:29:45.559182+00:00"
+  "outcomes": {
+    "generated": 1078,
+    "invalid_generation": 36
+  },
+  "a100_generated": 1078,
+  "a100_mean_generation_seconds": 7.992593190514849,
+  "a100_by_engine": {
+    "vllm": {
+      "generated": 1078,
+      "mean_request_latency_seconds": 7.992593190514849
+    }
+  },
+  "vllm_throughput": {
+    "finished_in_session": 1114,
+    "wall_seconds": 2541.695948753,
+    "max_concurrency": 4,
+    "updated_utc": "2026-11-26T20:33:56.544208+00:00"
+  },
+  "drive_backup_url": null,
+  "drive_backup_error": "quota_project_required; using_local_backups",
+  "updated_utc": "2026-11-26T20:35:12.893112+00:00",
+  "gpu_released": true
 }
