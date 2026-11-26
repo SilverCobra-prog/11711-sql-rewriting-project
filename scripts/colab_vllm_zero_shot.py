@@ -52,13 +52,22 @@ def main():
     parser.add_argument('--concurrency', type=int, default=4)
     parser.add_argument('--limit', type=int, help='Optional number of NEXT first-pass attempts; saved candidates remain retained')
     parser.add_argument('--enforce-eager', action='store_true')
+    parser.add_argument('--few-shot', action='store_true', help='Use the separate frozen three-shot protocol')
     args = parser.parse_args()
+    if args.few_shot:
+        import colab_few_shot as experiment_protocol
+    else:
+        import colab_zero_shot as experiment_protocol
+    prepare = experiment_protocol.prepare
+    publish = experiment_protocol.publish
+    validate_record = experiment_protocol.validate_record
+    experiment = experiment_protocol.EXPERIMENT
     if not 1 <= args.concurrency <= 4: parser.error('This run is bounded to four concurrent requests')
     run = args.work_dir.resolve(); run.mkdir(parents=True, exist_ok=True)
     lock = (run / 'vllm.lock').open('a'); fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     inputs, requests, prepared = prepare(run)
     protocol = json.loads((run / 'colab_protocol.json').read_text())
-    if protocol.get('experiment') != EXPERIMENT or protocol.get('quantization') != 'bitsandbytes-nf4-double-quant':
+    if protocol.get('experiment') != experiment or protocol.get('quantization') != 'bitsandbytes-nf4-double-quant':
         raise ValueError('Existing experiment does not match the NF4 protocol')
     if protocol.get('test_manifest_sha256') != prepared['test_manifest_sha256']:
         raise ValueError('Frozen test population differs')
@@ -115,10 +124,12 @@ def main():
     def begin(row):
         key = row['request_key']; started[key] = time.perf_counter()
         record = {'request_key': key, 'input_sha256': row['input_sha256'], 'model_id': MODEL,
-            'model_revision': REVISION, 'experiment': EXPERIMENT, 'shot_count': 0, 'rewrite_attempt': 1,
+            'model_revision': REVISION, 'experiment': experiment, 'shot_count': prepared['shot_count'], 'rewrite_attempt': 1,
             'received_utc': now(), 'session': session, 'status': 'generation_interrupted',
             'error': 'Attempt admitted; completed response not yet saved',
             'prompt_token_ids_sha256': digest(json.dumps(rendered[key]))}
+        if args.few_shot:
+            record['examples_sha256'] = prepared['examples_sha256']
         save(run / 'responses' / (key + '.json'), record); records[key] = record
     def finish(row, output):
         key = row['request_key']; record = records[key]

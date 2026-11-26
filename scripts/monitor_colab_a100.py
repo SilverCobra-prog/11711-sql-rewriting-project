@@ -25,6 +25,7 @@ WORK = ROOT / 'benchmarks/results/colab-cli-a100'
 EXPERIMENT = 'qwen35-9b-colab-nf4-test-v1'
 PUBLIC = ROOT / 'benchmarks/qwen35_9b_colab_a100.status.json'
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
+ARTIFACT_PREFIX = 'qwen35_9b_colab_nf4'
 SNAPSHOT = r'''
 from pathlib import Path
 import json,os,subprocess,zipfile
@@ -39,6 +40,8 @@ with zipfile.ZipFile(partial,'w',compression=zipfile.ZIP_DEFLATED) as archive:
   archive.write(path,path.relative_to(run))
  log=Path('/content/qwen-vllm-run.log')
  if log.exists(): archive.write(log,'vllm-run.log')
+ receipt=Path('/content/qwen-vllm-setup-complete.json')
+ if receipt.exists(): archive.write(receipt,'kernel-build.json')
  archive.writestr('_cloud_process.json',json.dumps({'worker_active':active}))
 os.replace(partial,'/content/qwen35-checkpoints.zip')
 '''
@@ -107,24 +110,34 @@ def publish_results():
         return subprocess.check_output(['git', *arguments], cwd=ROOT, text=True).strip()
     if git('branch', '--show-current') != 'main' or git('remote', 'get-url', 'origin') != 'https://github.com/SilverCobra-prog/11711-sql-rewriting-project':
         raise ValueError('Repository identity changed; results remain local')
-    artifacts = [p for p in (ROOT / 'benchmarks').glob('qwen35_9b_colab_nf4*') if p.is_file()] + [PUBLIC]
+    artifacts = [p for p in (ROOT / 'benchmarks').glob(ARTIFACT_PREFIX + '*') if p.is_file()] + [PUBLIC]
     paths = [str(p.relative_to(ROOT)) for p in artifacts]
     if set(git('diff', '--cached', '--name-only').splitlines()) - set(paths):
         raise ValueError('Unrelated staged changes; results remain local')
     subprocess.run(['git', 'add', '--', *paths], cwd=ROOT, check=True)
     subprocess.run(['git', 'diff', '--cached', '--check'], cwd=ROOT, check=True)
     if git('diff', '--cached', '--name-only'):
-        subprocess.run(['git', 'commit', '-m', 'Record Qwen3.5-9B Colab zero-shot test benchmark and equivalence'], cwd=ROOT, check=True)
+        subprocess.run(['git', 'commit', '-m', 'Record Qwen3.5-9B Colab test benchmark: ' + EXPERIMENT], cwd=ROOT, check=True)
     subprocess.run(['git', 'push', 'origin', 'main'], cwd=ROOT, check=True)
 
 
 def main():
+    global WORK, EXPERIMENT, PUBLIC, SNAPSHOT, ARTIFACT_PREFIX
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--session', default='qwen35-test-a100')
     parser.add_argument('--max-hours', type=float, default=24)
     parser.add_argument('--skip-drive', action='store_true', help='Keep local backups when no Drive API quota project is configured')
     parser.add_argument('--no-push', action='store_true')
+    parser.add_argument('--few-shot', action='store_true', help='Monitor and evaluate the separate three-shot run')
     args = parser.parse_args()
+    if args.few_shot:
+        previous = EXPERIMENT
+        EXPERIMENT = 'qwen35-9b-colab-nf4-three-shot-test-v1'
+        WORK = ROOT / 'benchmarks/results/colab-cli-a100-few-shot'
+        PUBLIC = ROOT / 'benchmarks/qwen35_9b_colab_three_shot.status.json'
+        ARTIFACT_PREFIX = 'qwen35_9b_colab_three_shot'
+        SNAPSHOT = SNAPSHOT.replace(previous, EXPERIMENT)
+        if args.session == 'qwen35-test-a100': args.session = 'qwen35-three-shot-a100'
     if not 0 < args.max_hours <= 24: parser.error('Hard runtime limit must be at most 24 hours')
     WORK.mkdir(parents=True, exist_ok=True)
     lock = (WORK / 'monitor.lock').open('a')
@@ -159,7 +172,7 @@ def main():
                     group.append(row['generation_ms'] / 1000)
                 latest = {'status': 'generation_complete' if complete else 'generating' if active else 'waiting_for_worker',
                     'experiment': EXPERIMENT, 'hardware': 'NVIDIA A100-SXM4-40GB', 'queries': 1121,
-                    'unique_requests': 1114, 'saved_attempts': len(rows),
+                    'unique_requests': 1114, 'saved_attempts': len(rows), 'shot_count': 3 if args.few_shot else 0,
                     'outcomes': dict(outcomes), 'a100_generated': len(successful),
                     'a100_mean_generation_seconds': sum(times) / len(times) if times else None,
                     'a100_by_engine': {name: {'generated': len(values), 'mean_request_latency_seconds': sum(values) / len(values)}
@@ -195,9 +208,10 @@ def main():
              'status': 'generation_complete' if complete else 'needs_attention'})
     if not gpu_released: raise RuntimeError('GPU cleanup needs attention; local benchmarking not started')
     subprocess.run(['uv', 'run', '--with', 'duckdb==1.4.3', '--with', 'boto3', '--with', 'botocore[crt]',
-        '--with', 'tokenizers', 'python', 'scripts/colab_zero_shot.py', 'import', '--source', str(directory)], cwd=ROOT, check=True)
+        '--with', 'tokenizers', 'python', 'scripts/colab_few_shot.py' if args.few_shot else 'scripts/colab_zero_shot.py',
+        'import', '--source', str(directory)], cwd=ROOT, check=True)
     subprocess.run(['uv', 'run', 'scripts/benchmark_stored_heldout.py', '--colab', '--no-push',
-        '--work-dir', 'benchmarks/results/' + EXPERIMENT], cwd=ROOT, check=True)
+        *(['--few-shot'] if args.few_shot else []), '--work-dir', 'benchmarks/results/' + EXPERIMENT], cwd=ROOT, check=True)
     save(PUBLIC, {**latest, 'gpu_released': True, 'status': 'local_evaluation_complete'})
     if not args.no_push: publish_results()
 

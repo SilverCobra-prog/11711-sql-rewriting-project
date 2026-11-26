@@ -1,0 +1,177 @@
+{
+  "version": "v1",
+  "train_manifest_sha256": "632633de2276448ee9a7d4b0c0e5634337677aebbd1a9341fb02bb2d0758eb10",
+  "source_results_sha256": "6019e6858c9f376c2cded4c544126a97059606c4deba9812f312406f9e161497",
+  "source_equivalence_sha256": "d87da4140f7c40ea37220f10e526bd1600caabcd3014caaff47cf1aa7de773c8",
+  "selection": "Three compact training-only examples; inspected for preservation without unstated uniqueness assumptions. Historical measured speedups and loaded-data equality are evidence, not universal guarantees. No validation/test results used for selection.",
+  "examples": [
+    {
+      "query_index": 1592,
+      "dataset": "sqlstorm",
+      "query_id": "v1.0/job/queries/19598",
+      "split": "train",
+      "input_sql": "SELECT a.name, t.title, c.nr_order\nFROM aka_name a\nJOIN cast_info c ON a.person_id = c.person_id\nJOIN aka_title t ON c.movie_id = t.movie_id\nWHERE t.production_year = 2020\nORDER BY c.nr_order;\n",
+      "rewritten_sql": "WITH filtered_titles AS (\n    SELECT movie_id, title\n    FROM aka_title\n    WHERE production_year = 2020\n)\nSELECT a.name, t.title, c.nr_order\nFROM aka_name a\nJOIN cast_info c ON a.person_id = c.person_id\nJOIN filtered_titles t ON c.movie_id = t.movie_id\nORDER BY c.nr_order;",
+      "explanation": "Place the existing production-year filter in a projected relation before the joins. Keep all join predicates, duplicate multiplicity, output columns and ordering unchanged. This can expose a smaller join input; DuckDB may already perform the same pushdown.",
+      "input_sha256": "5b0d75ccc2e9bfd41e255565f43498f02def834e25d21e297ae0e5869975e43f",
+      "rewritten_sha256": "9885bf4bc0d3e9e2ad2bf5a9ad67e2403b8da80dccbecf4e53e16cc7da646d09",
+      "evidence": {
+        "source_model": "mistral.ministral-3-14b-instruct",
+        "baseline_execution_ms": 7.426374999340624,
+        "rewritten_execution_ms": 2.7733329916372895,
+        "speedup": 2.6777797768007376,
+        "equivalence": {
+          "duckdb_version": "1.4.3",
+          "setup_notes": "",
+          "setup_ms": 0,
+          "executed_sql": "WITH filtered_titles AS (\n    SELECT movie_id, title\n    FROM aka_title\n    WHERE production_year = 2020\n)\nSELECT a.name, t.title, c.nr_order\nFROM aka_name a\nJOIN cast_info c ON a.person_id = c.person_id\nJOIN filtered_titles t ON c.movie_id = t.movie_id\nORDER BY c.nr_order;",
+          "executed_sha256": "9885bf4bc0d3e9e2ad2bf5a9ad67e2403b8da80dccbecf4e53e16cc7da646d09",
+          "compatibility_notes": "",
+          "threads": 11,
+          "status": "ok",
+          "equivalence_status": "equivalent",
+          "equivalence_reason": "All result sets match on loaded test data",
+          "equivalence_scope": "loaded_test_data",
+          "equivalence_method": "exact_rows_sqlite_multiset_and_order",
+          "comparison_statements": [
+            {
+              "statement_index": 1,
+              "original_rows": 0,
+              "rewritten_rows": 0,
+              "ordered": true,
+              "order_matches": true,
+              "columns": [
+                [
+                  "name",
+                  "VARCHAR"
+                ],
+                [
+                  "title",
+                  "VARCHAR"
+                ],
+                [
+                  "nr_order",
+                  "INTEGER"
+                ]
+              ]
+            }
+          ],
+          "query_status": "ok",
+          "phase": "query",
+          "case_wall_ms": 99.37037498457357,
+          "diagnostics_path": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-equivalence/attempts/001592-equivalence-a7f993f5/queries/001592",
+          "regression_limit_ms": 29.705499997362494
+        }
+      },
+      "leakage_group": "60604c13343fc980d796cc3fc133bd51850c586f00eb26e8e03ee9d830b10dcf"
+    },
+    {
+      "query_index": 5289,
+      "dataset": "sqlstorm",
+      "query_id": "v1.0/tpch/queries/14294",
+      "split": "train",
+      "input_sql": "SELECT \n    SUM(l_extendedprice * (1 - l_discount)) AS revenue, \n    o_orderstatus \nFROM \n    lineitem \nJOIN \n    orders ON lineitem.l_orderkey = orders.o_orderkey \nWHERE \n    l_shipdate >= '1997-01-01' AND l_shipdate < '1998-01-01' \nGROUP BY \n    o_orderstatus \nORDER BY \n    revenue DESC;",
+      "rewritten_sql": "WITH filtered_lineitem AS (\n    SELECT *\n    FROM lineitem\n    WHERE l_shipdate >= '1997-01-01' AND l_shipdate < '1998-01-01'\n),\njoined_data AS (\n    SELECT\n        SUM(l_extendedprice * (1 - l_discount)) AS revenue,\n        o_orderstatus\n    FROM filtered_lineitem\n    JOIN orders ON filtered_lineitem.l_orderkey = orders.o_orderkey\n    GROUP BY o_orderstatus\n)\nSELECT\n    revenue,\n    o_orderstatus\nFROM joined_data\nORDER BY revenue DESC;",
+      "explanation": "Isolate the existing ship-date restriction before joining and aggregating, retaining the same SUM expression, grouping and ordering. This exposes filtering before aggregation without changing NULL or duplicate behavior; benefits depend on the optimizer and data.",
+      "input_sha256": "673b4c7caef650e2d56da447bbfd3c21d992b8e5b3037028cfa5993945efca7c",
+      "rewritten_sha256": "0f70320229083a1ff4d26e76bb13402dfd0c252cf00388c5254b22b6260fb953",
+      "evidence": {
+        "source_model": "mistral.ministral-3-14b-instruct",
+        "baseline_execution_ms": 6.162833000416867,
+        "rewritten_execution_ms": 2.6372910069767386,
+        "speedup": 2.3368043132568967,
+        "equivalence": {
+          "duckdb_version": "1.4.3",
+          "setup_notes": "",
+          "setup_ms": 0,
+          "executed_sql": "WITH filtered_lineitem AS (\n    SELECT *\n    FROM lineitem\n    WHERE l_shipdate >= '1997-01-01' AND l_shipdate < '1998-01-01'\n),\njoined_data AS (\n    SELECT\n        SUM(l_extendedprice * (1 - l_discount)) AS revenue,\n        o_orderstatus\n    FROM filtered_lineitem\n    JOIN orders ON filtered_lineitem.l_orderkey = orders.o_orderkey\n    GROUP BY o_orderstatus\n)\nSELECT\n    revenue,\n    o_orderstatus\nFROM joined_data\nORDER BY revenue DESC;",
+          "executed_sha256": "0f70320229083a1ff4d26e76bb13402dfd0c252cf00388c5254b22b6260fb953",
+          "compatibility_notes": "",
+          "threads": 11,
+          "status": "ok",
+          "equivalence_status": "equivalent",
+          "equivalence_reason": "All result sets match on loaded test data",
+          "equivalence_scope": "loaded_test_data",
+          "equivalence_method": "exact_rows_sqlite_multiset_and_order",
+          "comparison_statements": [
+            {
+              "statement_index": 1,
+              "original_rows": 1,
+              "rewritten_rows": 1,
+              "ordered": true,
+              "order_matches": true,
+              "columns": [
+                [
+                  "revenue",
+                  "DECIMAL(38,4)"
+                ],
+                [
+                  "o_orderstatus",
+                  "VARCHAR"
+                ]
+              ]
+            }
+          ],
+          "query_status": "ok",
+          "phase": "query",
+          "case_wall_ms": 93.34112500073388,
+          "diagnostics_path": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-equivalence/attempts/005289-equivalence-73fdf92c/queries/005289",
+          "regression_limit_ms": 24.65133200166747
+        }
+      },
+      "leakage_group": "1422ed9dfcdc775bba232522321d1108a3623708dea172e86adfa1a06c2808e6"
+    },
+    {
+      "query_index": 274,
+      "dataset": "duckdb",
+      "query_id": "micro/join/iejoin_employees",
+      "split": "train",
+      "input_sql": "SELECT COUNT(*) FROM (\n\tSELECT r.id, s.id\n\tFROM employees r, employees s\n\tWHERE r.salary < s.salary AND r.tax > s.tax\n) q1;\n",
+      "rewritten_sql": "WITH q1 AS (\n    SELECT COUNT(*)\n    FROM employees r\n    JOIN employees s ON r.salary < s.salary AND r.tax > s.tax\n)\nSELECT * FROM q1;",
+      "explanation": "Count the qualifying inequality-join pairs directly instead of projecting both IDs into a derived table first. Retain both inequalities and COUNT(*) so duplicates and empty-input count behavior are preserved. This can avoid unnecessary intermediate projection.",
+      "input_sha256": "b98e46ce0d50bc941b3d76299d94af1523f43dc986a9e7e14dc25cf3a5937212",
+      "rewritten_sha256": "c21541d215f45b44f92824eb013af236b5518ebb45101d2390a5f2d100157b0d",
+      "evidence": {
+        "source_model": "mistral.ministral-3-14b-instruct",
+        "baseline_execution_ms": 2556.7576670000562,
+        "rewritten_execution_ms": 1881.5573750034673,
+        "speedup": 1.3588518218825747,
+        "equivalence": {
+          "duckdb_version": "1.4.3",
+          "setup_notes": "",
+          "setup_ms": 1265.4412499978207,
+          "executed_sql": "WITH q1 AS (\n    SELECT COUNT(*)\n    FROM employees r\n    JOIN employees s ON r.salary < s.salary AND r.tax > s.tax\n)\nSELECT * FROM q1;",
+          "executed_sha256": "c21541d215f45b44f92824eb013af236b5518ebb45101d2390a5f2d100157b0d",
+          "compatibility_notes": "",
+          "threads": 11,
+          "status": "ok",
+          "equivalence_status": "equivalent",
+          "equivalence_reason": "All result sets match on loaded test data",
+          "equivalence_scope": "loaded_test_data",
+          "equivalence_method": "exact_rows_sqlite_multiset_and_order",
+          "comparison_statements": [
+            {
+              "statement_index": 1,
+              "original_rows": 1,
+              "rewritten_rows": 1,
+              "ordered": false,
+              "order_matches": true,
+              "columns": [
+                [
+                  "count_star()",
+                  "BIGINT"
+                ]
+              ]
+            }
+          ],
+          "query_status": "ok",
+          "phase": "query",
+          "case_wall_ms": 5316.71629199991,
+          "diagnostics_path": "/Users/sumukhvenkatesh/11711-sql-rewriting-project/benchmarks/results/ministral-14b-equivalence/attempts/000274-equivalence-3faba605/queries/000274",
+          "regression_limit_ms": 10227.030668000225
+        }
+      },
+      "leakage_group": "f37c6316bb5a3db131738a4b81b3e6ce26d87f71256db0ec6e44e7cd5117ee9e"
+    }
+  ]
+}

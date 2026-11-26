@@ -38,8 +38,11 @@ def main():
     parser.add_argument('--wait', action='store_true')
     parser.add_argument('--no-push', action='store_true')
     parser.add_argument('--colab', action='store_true', help='Evaluate imported Colab NF4 outputs, without AWS access')
+    parser.add_argument('--few-shot', action='store_true', help='Evaluate the separate frozen three-shot Colab run')
     args = parser.parse_args(); run = args.work_dir.resolve()
-    prefix = 'qwen35_9b_colab_nf4' if args.colab else 'qwen35_9b'
+    if args.few_shot: args.colab = True
+    experiment = 'qwen35-9b-colab-nf4-three-shot-test-v1' if args.few_shot else 'qwen35-9b-colab-nf4-test-v1'
+    prefix = 'qwen35_9b_colab_three_shot' if args.few_shot else 'qwen35_9b_colab_nf4' if args.colab else 'qwen35_9b'
     public = BASE / (prefix + '_benchmark.status.json')
     def progress(phase, **extra):
         save(public, {'status': phase, 'model_id': 'Qwen/Qwen3.5-9B',
@@ -48,7 +51,7 @@ def main():
         if args.colab:
             if not (run / 'generation_complete.json').exists(): return False
             receipt = json.loads((run / 'generation_complete.json').read_text())
-            return receipt.get('experiment') == 'qwen35-9b-colab-nf4-test-v1' and receipt.get('phase') == 'complete'
+            return receipt.get('experiment') == experiment and receipt.get('phase') == 'complete'
         if not all((run / name).exists() for name in ('generation_complete.json', 'cleanup.json', 'deployment.json')):
             return False
         cleanup = json.loads((run / 'cleanup.json').read_text())
@@ -94,7 +97,7 @@ def main():
                 save(checkpoint, record)
             records.append(record)
         write_csv(baseline_path, records)
-        output = BASE / (prefix + '_zero_shot.csv')
+        output = BASE / (prefix + ('_rewrites.csv' if args.few_shot else '_zero_shot.csv'))
         runner = StreamingBenchmark(run, run / 'benchmark', baseline_path, output, inputs, 300, 3600, 8)
         progress('benchmarking', queries=len(inputs))
         for request in requests:
@@ -107,16 +110,17 @@ def main():
         generations = {r['query_index']: json.loads((run / 'responses' / (r['request_key'] + '.json')).read_text())
                        for r in inputs} if args.colab else {}
         for row in rows:
-            row.update(split=splits[int(row['query_index'])], shot_count=0, rewrite_attempt=1,
+            row.update(split=splits[int(row['query_index'])], shot_count=prepared['shot_count'], rewrite_attempt=1,
                        model_revision=prepared['model_revision'])
             if args.colab:
                 session = generations[int(row['query_index'])].get('session', {})
-                row.update(experiment='qwen35-9b-colab-nf4-test-v1', quantization='nf4', compute_dtype='float16',
+                row.update(experiment=experiment, quantization='nf4', compute_dtype='float16',
                     generation_engine=session.get('engine', 'transformers'),
                     generation_runtime_variant=session.get('runtime_variant', 'transformers-nf4-single-request'),
                     generation_gpu=session.get('gpu', ''), generation_concurrency=session.get('max_concurrency', 1),
                     generation_software=json.dumps(session.get('software', {}), sort_keys=True),
                     generation_runner_sha256=session.get('runner_sha256', ''))
+                if args.few_shot: row['examples_sha256'] = prepared['examples_sha256']
         write_csv(output, rows)
         progress('checking_equivalence', queries=len(inputs))
         subprocess.run(['uv', 'run', 'scripts/verify_rewrite_results.py', '--input', str(output),
@@ -131,6 +135,8 @@ def main():
         summary['by_split'] = {split: summarize([r for r in qualified_rows if r['split'] == split])
                                for split in ('id_test', 'ood_test')}
         save(summary_path, summary)
+        if args.few_shot:
+            subprocess.run([sys.executable, 'scripts/compare_colab_shots.py'], cwd=ROOT, check=True)
         progress('complete', queries=len(inputs))
         if args.colab:
             # No AWS credentials, upload fees or repository credentials needed on Colab.
