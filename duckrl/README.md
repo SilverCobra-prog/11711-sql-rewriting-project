@@ -37,12 +37,11 @@ same physical plan as original (timing DB)        0
 otherwise   0.10                                  correct and the plan changed
           + 0.75 * speed(S)                       S = original latency / rewrite latency
           + 0.15 * mean(c(rows scanned), c(CPU time), c(peak memory))
-          - 0.05 * min(tokens / max_tokens, 1)    single-turn mode, when TRL passes token ids
 
 speed(S) = tanh(sign(ln S) * max(0, |ln S| - ln 1.1) / ln 2)    0 within ±10%
 c(x)     = clip(log2(x_original / x_rewrite), -1, 1)            ±1 at a 2x change
 ```
-Rewards stay in [-1, 1]. The worst equivalent rewrite scores -0.85, so it always beats a
+Rewards stay in [-1, 1]. The worst equivalent rewrite scores -0.80, so it always beats a
 failure; 2× faster scores about +0.62 and 2× slower about -0.42 (before resource terms).
 Submitting the original unchanged scores 0, so it is always a safe fallback, and rewrites
 DuckDB plans identically are never timed, which keeps timer noise out of the reward.
@@ -51,12 +50,21 @@ warm-up each. Resource terms come from one DuckDB JSON profile per query on the 
 DB (`cumulative_rows_scanned`, `cpu_time`, `system_peak_buffer_memory`). Weights,
 the neutral band and timeouts are fields of `env.Config`.
 
+Completion length, time spent generating a completion, and time spent verifying
+equivalence do not reduce the GRPO reward. Verification runs without a deadline
+by default (`verify_timeout_s=None`), including the agent's `check_results` tool;
+it can be explicitly capped through `env.Config` when needed. SQL execution
+speedup and resource terms still measure the rewritten query itself. Query
+timing/profiling deadlines and the trainer's generation token budget remain
+separate controls.
+
 ## Real schemas and per-task databases
 `db.build_tpc(out_dir, "tpch" | "tpcds")` builds the same dev / verify_* / timing roles on
 real TPC-H or TPC-DS data with DuckDB's generators (SF 0.01 dev, SF 0.02 and perturbed
 SF 0.01 verify, SF 0.1 timing). `env.register_task_dbs(task_id, dev, timing, verify)`
 scores a task against its own schema's databases; unregistered tasks use `env.CFG`.
 The Qwen3.5-9B GRPO benchmark uses both (see `benchmarks/QWEN35_COLAB_GRPO.md`).
+
 
 ## Before real training
 - Replace `synthetic_schema` with TPC-H / TPC-DS / DSB (`INSTALL tpch; CALL dbgen(sf=...)`)

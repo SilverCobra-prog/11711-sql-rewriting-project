@@ -39,7 +39,7 @@ class Config:
     threads: int = 2               # fixed thread count -> comparable timings
     memory_limit: str = "4GB"
     tool_timeout_s: float = 10.0
-    verify_timeout_s: float = 20.0
+    verify_timeout_s: float | None = None  # equivalence checks run to completion
     timing_reps: int = 5           # timed runs per query, original/rewrite interleaved
     neutral_band: float = 0.10     # +-10% counts as "no change"
     max_tool_calls: int = 8
@@ -48,8 +48,6 @@ class Config:
     correct_bonus: float = 0.10
     w_speed: float = 0.75
     w_resource: float = 0.15
-    w_length: float = 0.05         # applied only when token counts are available
-    max_completion_tokens: int = 0  # set by the trainer; 0 disables the length term
     orig_timeout_s: float = 300.0
     timeout_factor: float = 3.0    # rewrite deadline = factor * original + slack
     timeout_slack_s: float = 0.5
@@ -123,15 +121,17 @@ def is_ordered(ast: dict) -> bool:
     return any(m["type"] == "ORDER_MODIFIER" for m in ast["statements"][0]["node"]["modifiers"])
 
 
-def _run(cur, sql: str, timeout: float):
-    timer = threading.Timer(timeout, cur.interrupt)
-    timer.start()
+def _run(cur, sql: str, timeout: float | None):
+    timer = threading.Timer(timeout, cur.interrupt) if timeout is not None else None
+    if timer is not None:
+        timer.start()
     try:
         t0 = time.perf_counter()
         rows = cur.execute(sql).fetchall()
         return rows, time.perf_counter() - t0
     finally:
-        timer.cancel()
+        if timer is not None:
+            timer.cancel()
 
 
 def _norm(v):
@@ -140,7 +140,7 @@ def _norm(v):
     return v
 
 
-def compare(cur, original: str, rewrite: str, ordered: bool, timeout: float):
+def compare(cur, original: str, rewrite: str, ordered: bool, timeout: float | None):
     """Returns (status, detail). status in {match, mismatch, orig_error, rew_error}."""
     try:
         a, _ = _run(cur, original, timeout)
@@ -328,13 +328,6 @@ def resource_reward(orig: dict[str, float], rew: dict[str, float]) -> float:
     return sum(terms) / len(terms)
 
 
-def length_penalty(n_tokens: int | None) -> float:
-    """CFG.w_length * fraction of the completion budget used; 0 when unknown."""
-    if not n_tokens or CFG.max_completion_tokens <= 0:
-        return 0.0
-    return CFG.w_length * min(n_tokens / CFG.max_completion_tokens, 1.0)
-
-
 def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]:
     """Gated reward in [-1, 1]:
         no submission / not one SELECT / doesn't bind / timeout -> -1
@@ -344,8 +337,8 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
         otherwise: correct_bonus + w_speed * speed_reward(S)
                    + w_resource * resource_reward(rows scanned, CPU time, peak memory)
     The worst equivalent rewrite (0.10 - 0.75 - 0.15 = -0.80) stays above every
-    failure, and returning the original unchanged scores 0. The optional length
-    penalty depends on the completion, so callers subtract it (see reward_single)."""
+    failure, and returning the original unchanged scores 0. Completion length,
+    generation duration and equivalence-check duration do not affect reward."""
     if not rewrite or not rewrite.strip():
         return -1.0, "no_submission"
     rewrite = rewrite.strip().rstrip(";")
@@ -462,7 +455,7 @@ class RewriteEnv:
         """
         self._guard(sql)
         ordered = is_ordered(parse_select(self._cur, self.original))
-        status, detail = compare(self._cur, self.original, sql, ordered, CFG.tool_timeout_s)
+        status, detail = compare(self._cur, self.original, sql, ordered, CFG.verify_timeout_s)
         return {"match": "MATCH", "mismatch": "MISMATCH", "rew_error": "ERROR",
                 "orig_error": "ERROR (original)"}[status] + f": {detail}"
 
@@ -513,17 +506,12 @@ def _text(completion) -> str:
 
 
 def reward_single(completions, sql, task_id, completion_ids=None, **kwargs) -> list[float]:
-    """score() per completion, minus the length penalty for equivalent rewrites.
-    TRL passes completion_ids (token ids) to reward functions; without them the
-    length term is skipped. Failures stay at exactly -1."""
-    ids = completion_ids if completion_ids is not None else [None] * len(completions)
-    out = []
-    for c, o, t, tok in zip(completions, sql, task_id, ids):
-        r = score(str(t), o, extract_sql(_text(c)))[0]
-        if r > -1.0:
-            r -= length_penalty(len(tok) if tok is not None else None)
-        out.append(r)
-    return out
+    """Score SQL correctness, speed and resources, independently of completion length.
+
+    completion_ids is accepted for TRL compatibility and does not alter reward.
+    """
+    return [score(str(t), o, extract_sql(_text(c)))[0]
+            for c, o, t in zip(completions, sql, task_id)]
 
 
 def original_profile(sql: str) -> str:
