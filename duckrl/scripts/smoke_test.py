@@ -52,11 +52,10 @@ for name, sql in C2.items():
     print(f"{r:+.3f}  {name:50s} {why}  ({time.time()-t:.1f}s)")
 print("\nsingle-turn parse:", env.reward_single(
     [[{"role": "assistant", "content": "<think>try</think>Answer: <sql>" + ORIG + "</sql>"}]], [ORIG], ["t1"]))
-env.configure(max_completion_tokens=1000)
 good = C2["EXISTS + NOT IN kept (correct, faster)"]
 msg = [{"role": "assistant", "content": "<sql>" + good + "</sql>"}]
 bad = [{"role": "assistant", "content": "<sql>SELEC 1</sql>"}]
-print("length penalty (score, 0 tok, 500 tok, 1000 tok, invalid @1000):",
+print("length-independent reward (score, 0 tok, 500 tok, 1000 tok, invalid @1000):",
       round(env.score("t2", ORIG2, good)[0], 3),
       [round(x, 3) for x in env.reward_single([msg, msg, msg, bad], [ORIG2] * 4, ["t2"] * 4,
                                              completion_ids=[[], [0] * 500, [0] * 1000, [0] * 1000])])

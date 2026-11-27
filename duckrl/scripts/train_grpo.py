@@ -115,7 +115,6 @@ def main():
         save_steps=50,
         report_to="trackio",
     )
-    env.configure(max_completion_tokens=cfg.max_completion_length)  # length term in reward_single
     peft = LoraConfig(r=args.lora_r, lora_alpha=2 * args.lora_r, lora_dropout=0.0,
                       target_modules="all-linear", task_type="CAUSAL_LM")
 
