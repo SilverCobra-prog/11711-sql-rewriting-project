@@ -1,0 +1,41 @@
+{
+  "status": "stopped_by_user",
+  "experiment": "qwen35-9b-colab-nf4-grpo3-test-v1",
+  "hardware": "NVIDIA A100-SXM4-40GB",
+  "queries": 1121,
+  "unique_requests": 1114,
+  "saved_attempts": 1013,
+  "shot_count": 0,
+  "grpo_num_generations": 3,
+  "outcomes": {
+    "generated": 1000,
+    "generation_interrupted": 0,
+    "invalid_generation": 9,
+    "generation_in_progress": 4
+  },
+  "a100_generated": 1000,
+  "a100_mean_generation_seconds": 5.649804938650989,
+  "a100_by_engine": {
+    "vllm": {
+      "generated": 1000,
+      "mean_request_latency_seconds": 5.649804938650989
+    }
+  },
+  "vllm_throughput": {
+    "finished_in_session": 1009,
+    "wall_seconds": 1434.3653098210007,
+    "max_concurrency": 4,
+    "updated_utc": "2026-11-27T06:30:39.624795+00:00"
+  },
+  "drive_backup_url": null,
+  "drive_backup_error": "quota_project_required; using_local_backups",
+  "updated_utc": "2026-11-27T19:24:31.814434+00:00",
+  "gpu_released": true,
+  "controller_error_type": "RuntimeError",
+  "gpu": "A100",
+  "max_steps": 50,
+  "train_hours": 2.5,
+  "bundle_sha256": "fe6d05f4c84d1437060a518d29cd21f0a9e7da7890be9c8d34670b3ed0755ece",
+  "tasks_sha256": "f6d90a990fff1f23504273cb0262703fab604fd5fb3c3cc17e2956e2de731c88",
+  "note": "Run 1 (A100) trained 50 updates; the VM became unreachable after 1,013 of 1,114 test prompts and the adapter was lost with it, so its partial test responses cannot be completed. Run 2 was stopped by the user during training to revise the reward (copies of the input dominated run 1). Counts above are from run 1. No GRPO results are published yet."
+}

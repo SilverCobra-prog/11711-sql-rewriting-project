@@ -1,0 +1,119 @@
+# Qwen3.5-9B GRPO (3 rewrites per prompt) A100 benchmark
+
+This experiment trains LoRA adapters on Qwen3.5-9B with GRPO, sampling **three
+candidate rewrites per training prompt**, then rewrites the frozen test set once
+per query with the trained weights. The test pass, benchmarking and equivalence
+checks are those of the zero-shot and three-shot runs, so results use the same
+CSV format. Experiment identifier: `qwen35-9b-colab-nf4-grpo3-test-v1`.
+
+**Status: implemented and unit-tested; not yet run.** No GPU has been allocated
+and no weights have been trained.
+
+## Training data
+
+[grpo/v1/train_tasks.jsonl](grpo/v1/train_tasks.jsonl) is frozen by
+`scripts/prepare_grpo_tasks.py` from the 4,400-query training split only:
+SQLStorm queries on the TPC-H and TPC-DS schemas (2,020 candidates), kept in
+seeded hash order, one per leakage family. A task must be one SELECT that
+returns at least one row on the SF 0.01 database within 5 s, with at most 700
+SQL tokens so a full rewrite fits the 1,024-token completion cap. Empty-result
+originals are excluded because any empty query would match them. **1,226 tasks**
+remain (719 TPC-H, 507 TPC-DS); exclusion counts are in
+[grpo/v1/manifest.json](grpo/v1/manifest.json). Disjointness from validation and
+test is checked by query index, SQL hash and leakage family.
+
+JOB, StackOverflow and DuckDB-fixture training queries are not used: their
+databases (4.3 GB or per-query fixtures) are not reproducible on the VM, whereas
+TPC-H/TPC-DS are regenerated there with DuckDB's own generators. A pilot needs
+at most a few hundred prompts. Training-schema overlap with the OOD TPC-H/TPC-DS
+test queries is the same source-level overlap documented for the split.
+
+## Reward
+
+`duckrl.env.score`, per task on its schema's databases built on the VM:
+
+| Database | Data | Used for |
+| --- | --- | --- |
+| dev | SF 0.01 (same generator output as `tpch`/`tpcds` locally) | parse, first equivalence check |
+| verify_a | SF 0.02 | equivalence on other data |
+| verify_nulls / dups / sparse | SF 0.01 with NULLs, duplicate rows, 90% deletions | equivalence edge cases |
+| timing | SF 0.1 | paired median-of-5 latency, profiler resources |
+
+Completions are parsed with the test pass's own `extract_candidate`; a
+completion cut off at the token cap scores −1. Then: invalid, non-equivalent on
+any database, or timeout −1; unchanged AST or physical plan 0; otherwise
+0.10 + 0.75·speed + 0.15·resources (see [duckrl/README.md](../duckrl/README.md)).
+No length term is used. Tasks whose original fails or takes over 10 s on the
+timing database are skipped in frozen order. A local probe found a median
+original latency of 33 ms at SF 0.1 (38% ≥ 50 ms), so many speed rewards sit
+inside the ±10% neutral band; plan gating keeps unchanged plans at exactly 0.
+
+## Training
+
+- Prompt: the **zero-shot test instruction unchanged** (checked by test), thinking disabled.
+- Base model loaded in NF4 (double quantization, bf16 compute); LoRA rank 16,
+  alpha 32, all linear layers; TRL 1.18.2 `GRPOTrainer`, PEFT 0.21.3.
+- `loss_type='grpo'`, `beta=0` (no reference model), `num_generations=3`,
+  4 prompts × 3 rewrites = 12 completions per update, temperature 1.0,
+  constant learning rate 1e-5, no vLLM during training.
+- Default 50 updates with a 2.5 h wall-clock cap; the adapter at the cap is kept
+  and the receipt records `optimizer_steps` and `stopped_by_wall_clock`.
+
+## Test pass
+
+The adapter is merged into the released checkpoint's shards (same tensor names,
+layout and config; vision and MTP weights untouched), and the merged weights go
+through the **unchanged vLLM NF4 path**: same pins, kernels, greedy decoding,
+seed, 8,192-token cap, four-way batching and the released tokenizer. Prompts are
+byte-identical to zero-shot; request keys add the adapter checksum so outputs of
+the base model or another adapter cannot be mixed in. One attempt per unique
+prompt, no repair.
+
+## Running
+
+```bash
+uv run scripts/prepare_grpo_tasks.py                                   # already done; frozen
+uvx --from google-colab-cli python scripts/run_colab_grpo.py --train-only --max-steps 5 --train-hours 0.5  # pilot
+uvx --from google-colab-cli python scripts/run_colab_grpo.py --max-steps 50 --train-hours 2.5             # full
+```
+
+Both use existing Colab compute units on one A100. The pilot trains, downloads
+the adapter and logs to `benchmarks/results/colab-cli-a100-grpo/grpo-adapter.zip`
+and releases the GPU, so step time and memory can be measured before a full run.
+The full run continues to merge, the test pass and checkpoint monitoring, then
+releases the GPU. Setup (30 min), training plus merge (cap + 1.5 h) and
+generation (4 h) have separate limits.
+
+**Local evaluation must run on the machine that measured the baselines.** The
+benchmark carries baseline timings from `execution_profiled_fair.csv` (macOS
+arm64), so rewritten SQL must be timed on that machine. The controller therefore
+stops after downloading outputs unless `--evaluate` is passed. On that machine:
+
+```bash
+uv run --with duckdb==1.4.3 --with boto3 --with 'botocore[crt]' --with tokenizers \
+  python scripts/colab_grpo.py import --source benchmarks/results/colab-cli-a100-grpo/downloaded-outputs
+uv run scripts/benchmark_stored_heldout.py --grpo --no-push \
+  --work-dir benchmarks/results/qwen35-9b-colab-nf4-grpo3-test-v1
+```
+
+## Artifacts
+
+`benchmarks/qwen35_9b_colab_grpo3*`, matching the three-shot set:
+
+- `_rewrites.csv`: the zero-shot/three-shot columns plus `adapter_sha256`,
+  `grpo_num_generations` and `grpo_optimizer_steps` (`shot_count` is 0).
+- `_baseline.csv`, `_equivalence.csv`, `_timing_comparison.csv` and summary JSON files.
+- `_vs_zero_shot.csv` and `.summary.json`: all 1,121 cases paired with zero-shot;
+  speedups only where both are verified equivalent.
+- `.status.json`: controller and monitor progress.
+
+The training receipt (`grpo_training.json`: steps, time, versions, database and
+adapter checksums), the training pool, per-step logs and per-batch reward
+outcomes are in the run directory and the downloaded archive.
+
+Sources: [controller](../scripts/run_colab_grpo.py),
+[runtime setup](../scripts/colab_grpo_bootstrap.py),
+[training, merge and protocol](../scripts/colab_grpo.py),
+[shared constants](../scripts/grpo_common.py),
+[task freezing](../scripts/prepare_grpo_tasks.py) and
+[reward environment](../duckrl/duckrl/env.py).

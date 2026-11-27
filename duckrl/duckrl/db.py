@@ -50,24 +50,34 @@ def synthetic_schema(con: duckdb.DuckDBPyConnection, scale: int, seed: int) -> N
 
 def perturb(con: duckdb.DuckDBPyConnection, kind: str) -> None:
     """Edge cases that catch classic unsafe rewrites (NOT IN vs NOT EXISTS,
-    DISTINCT vs GROUP BY, outer vs inner join, ...)."""
+    DISTINCT vs GROUP BY, outer vs inner join, ...).
+
+    Declared constraints are respected: a NOT NULL column never gets NULLs and a
+    table with a PRIMARY KEY or UNIQUE constraint never gets duplicate rows, since
+    no valid instance of the schema contains them and a rewrite may rely on them."""
     tables = [r[0] for r in con.execute(
-        "SELECT table_name FROM information_schema.tables WHERE table_schema='main'").fetchall()]
+        "SELECT table_name FROM information_schema.tables "
+        "WHERE table_schema='main' AND table_type='BASE TABLE'").fetchall()]
     if kind == "nulls":
         for t in tables:
             cols = con.execute(
                 "SELECT column_name FROM information_schema.columns "
-                "WHERE table_name=? AND ordinal_position > 1", [t]).fetchall()
+                "WHERE table_schema='main' AND table_name=? AND ordinal_position > 1 "
+                "AND is_nullable='YES'", [t]).fetchall()
             for (c,) in cols:  # keep the first (key) column intact
-                con.execute(f'UPDATE {t} SET "{c}" = NULL WHERE random() < 0.05')
+                con.execute(f'UPDATE "{t}" SET "{c}" = NULL WHERE random() < 0.05')
     elif kind == "dups":
+        keyed = {r[0] for r in con.execute(
+            "SELECT DISTINCT table_name FROM duckdb_constraints() WHERE schema_name='main' "
+            "AND constraint_type IN ('PRIMARY KEY', 'UNIQUE')").fetchall()}
         for t in tables:
-            con.execute(f"INSERT INTO {t} SELECT * FROM {t} USING SAMPLE 5 PERCENT (bernoulli)")
+            if t not in keyed:
+                con.execute(f'INSERT INTO "{t}" SELECT * FROM "{t}" USING SAMPLE 5 PERCENT (bernoulli)')
     elif kind == "sparse":
         # Thin every table independently so many parents have no children:
         # exposes inner-vs-outer join and COUNT-vs-0 mistakes.
         for t in tables:
-            con.execute(f"DELETE FROM {t} WHERE random() < 0.9")
+            con.execute(f'DELETE FROM "{t}" WHERE random() < 0.9')
 
 
 def build_all(out_dir: str, schema=synthetic_schema,
@@ -90,6 +100,46 @@ def build_all(out_dir: str, schema=synthetic_schema,
             if kind:
                 perturb(con, kind)
             con.close()
+        paths[name] = p
+    return {"dev": paths["dev"], "timing": paths["timing"],
+            "verify": [v for k, v in paths.items() if k.startswith("verify")]}
+
+
+TPC_GENERATORS = {"tpch": "dbgen", "tpcds": "dsdgen"}
+# name -> (scale factor, perturbation seed, perturbation). dev uses the same SF 0.01
+# data as the benchmark's local tpch/tpcds databases; timing is 10x larger so that
+# original queries take long enough for latency differences to rise above noise.
+TPC_SPECS = {
+    "dev": (0.01, None, None),
+    "timing": (0.1, None, None),
+    "verify_a": (0.02, None, None),     # dsdgen crashes below SF 0.01
+    "verify_nulls": (0.01, 12, "nulls"),
+    "verify_dups": (0.01, 13, "dups"),
+    "verify_sparse": (0.01, 14, "sparse"),
+}
+
+
+def build_tpc(out_dir: str, kind: str, specs=TPC_SPECS) -> dict[str, str | list[str]]:
+    """dev / timing / verify_* databases for the real TPC-H or TPC-DS schema, generated
+    with DuckDB's tpch/tpcds extension. Verify variants use another scale factor, or
+    SF 0.01 data perturbed with NULLs, duplicate rows or sparse tables."""
+    generator = TPC_GENERATORS[kind]
+    os.makedirs(out_dir, exist_ok=True)
+    paths = {}
+    for name, (sf, seed, perturbation) in specs.items():
+        p = os.path.join(out_dir, f"{kind}-{name}.duckdb")
+        if not os.path.exists(p):
+            part = p + ".part"
+            if os.path.exists(part):
+                os.remove(part)
+            con = duckdb.connect(part)
+            con.execute(f"INSTALL {kind}; LOAD {kind}; CALL {generator}(sf={sf})")
+            if perturbation:
+                con.execute(f"SELECT setseed({seed / 1000})")
+                perturb(con, perturbation)
+            con.execute("CHECKPOINT")
+            con.close()
+            os.replace(part, p)
         paths[name] = p
     return {"dev": paths["dev"], "timing": paths["timing"],
             "verify": [v for k, v in paths.items() if k.startswith("verify")]}

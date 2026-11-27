@@ -1,0 +1,85 @@
+{
+  "created_utc": "2026-11-26T22:38:35.789070+00:00",
+  "duckdb_version": "1.4.3",
+  "source": "benchmarks/splits/v1/train.jsonl",
+  "train_manifest_sha256": "632633de2276448ee9a7d4b0c0e5634337677aebbd1a9341fb02bb2d0758eb10",
+  "schemas": [
+    "tpch",
+    "tpcds"
+  ],
+  "candidates": 2020,
+  "tasks": 1101,
+  "tasks_by_schema": {
+    "tpch": 643,
+    "tpcds": 458
+  },
+  "excluded": {
+    "empty_result_on_dev": 671,
+    "dev_error": 58,
+    "nondeterministic_result": 118,
+    "dev_slower_than_1s": 10,
+    "same_family_as_earlier_task": 49,
+    "sql_over_token_budget": 13
+  },
+  "order": "sha256(\"grpo-train-order-v1:\" + query_index), ascending; first task per leakage family kept",
+  "criteria": {
+    "single_select": true,
+    "nonempty_on_sf0.01_dev": true,
+    "dev_timeout_seconds": 30.0,
+    "max_dev_seconds": 1.0,
+    "identical_result_on_three_runs": true,
+    "max_sql_tokens": 700,
+    "max_completion_tokens": 1024
+  },
+  "dev_databases": {
+    "tpch": {
+      "path": "tpch/data/tpch-sf0.01.duckdb",
+      "sha256": "864f1b5bce91f9298af45d3838d07cd3eaf948fce2835745e985007793a279f6"
+    },
+    "tpcds": {
+      "path": "tpcds/data/tpcds-sf0.01.duckdb",
+      "sha256": "cd4bfc0d4c52f5f3543619eea5fae5ae6e0e56ffa383011bf321e8712df9ded1"
+    }
+  },
+  "tokenizer": {
+    "model": "Qwen/Qwen3.5-9B",
+    "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+  },
+  "instruction_sha256": "0b120d80025597994f396eed8705df58311f734dfbae837574720a9d82fa743a",
+  "disjoint_from": [
+    "validation.jsonl",
+    "test.jsonl"
+  ],
+  "disjoint_by": [
+    "query_index",
+    "input_sha256",
+    "leakage_group"
+  ],
+  "held_out_checks": [
+    {
+      "checked_against": "validation.jsonl + test.jsonl",
+      "held_out_rows_signatures": 1671,
+      "training_tasks": 1101,
+      "overlap": 0,
+      "by": [
+        "query_index",
+        "exact_sql_sha256",
+        "recomputed_family_fingerprint"
+      ]
+    },
+    {
+      "checked_against": "qwen35_9b_colab_nf4_zero_shot.csv",
+      "held_out_rows_signatures": 1121,
+      "training_tasks": 1101,
+      "overlap": 0,
+      "by": [
+        "query_index",
+        "exact_sql_sha256",
+        "recomputed_family_fingerprint"
+      ]
+    }
+  ],
+  "tasks_sha256": "f6d90a990fff1f23504273cb0262703fab604fd5fb3c3cc17e2956e2de731c88",
+  "note": "Selection uses no model output, rewrite, timing threshold or test information. Colab drops tasks whose original fails or exceeds the timing limit on the SF 0.1 timing database."
+}

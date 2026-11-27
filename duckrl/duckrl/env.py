@@ -56,6 +56,9 @@ class Config:
 
 
 CFG = Config()
+# Optional per-task databases: task_id -> {"dev": path, "timing": path, "verify": [paths]}.
+# Tasks not listed use CFG.dev_db / CFG.timing_db / CFG.verify_dbs.
+_TASK_DBS: dict[str, dict] = {}
 _DB: dict[str, duckdb.DuckDBPyConnection] = {}
 _DB_LOCK = threading.Lock()
 _TIMING_LOCK = threading.Lock()    # never time two queries at once
@@ -68,6 +71,16 @@ _SCORE_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
 def configure(**kw) -> None:
     for k, v in kw.items():
         setattr(CFG, k, v)
+
+
+def register_task_dbs(task_id: str, dev: str, timing: str, verify: list[str]) -> None:
+    """Score `task_id` against its own schema's databases instead of the defaults."""
+    _TASK_DBS[str(task_id)] = {"dev": dev, "timing": timing, "verify": list(verify)}
+
+
+def task_dbs(task_id: str) -> dict:
+    return _TASK_DBS.get(str(task_id)) or {
+        "dev": CFG.dev_db, "timing": CFG.timing_db, "verify": list(CFG.verify_dbs)}
 
 
 def _db(path: str) -> duckdb.DuckDBPyConnection:
@@ -344,7 +357,8 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
         _SCORE_CACHE[key] = (r, why)
         return r, why
 
-    cur = _db(CFG.dev_db).cursor()
+    dbs = task_dbs(task_id)
+    cur = _db(dbs["dev"]).cursor()
     try:
         ast_r = parse_select(cur, rewrite)
         ast_o = parse_select(cur, original)
@@ -353,7 +367,7 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
         return done(-1.0, f"invalid: {str(e)[:80]}")
 
     ordered = is_ordered(ast_o)
-    for path in [CFG.dev_db] + list(CFG.verify_dbs):
+    for path in [dbs["dev"]] + dbs["verify"]:
         status, detail = compare(_db(path).cursor(), original, rewrite, ordered, CFG.verify_timeout_s)
         if status in ("mismatch", "rew_error"):
             return done(-1.0, f"not_equivalent@{os.path.basename(path)}: {detail[:80]}")
@@ -361,7 +375,7 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
     if _strip_locations(ast_r) == _strip_locations(ast_o):
         return done(0.0, "trivial_ast")
 
-    tcur = _db(CFG.timing_db).cursor()
+    tcur = _db(dbs["timing"]).cursor()
     if task_id not in _ORIG_PLAN:
         _ORIG_PLAN[task_id] = plan_fingerprint(tcur, original)
     if plan_fingerprint(tcur, rewrite) == _ORIG_PLAN[task_id]:
@@ -403,7 +417,7 @@ class RewriteEnv:
         self.submitted = None
         self.calls = 0
         self.reward, self.outcome = 0.0, ""
-        self._cur = _db(CFG.dev_db).cursor()
+        self._cur = _db(task_dbs(self.task_id)["dev"]).cursor()
         prof = profile(self._cur, self.original, CFG.tool_timeout_s, CFG.max_profile_lines)
         return "Profile of the ORIGINAL query on the dev database:\n" + prof
 

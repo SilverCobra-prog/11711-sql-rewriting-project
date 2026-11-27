@@ -1,4 +1,5 @@
-"""Pair frozen test cases, including failures, for zero-shot versus three-shot."""
+"""Pair frozen test cases, including failures, for zero-shot versus three-shot or GRPO."""
+import argparse
 from collections import Counter
 import csv
 import hashlib
@@ -10,7 +11,7 @@ import statistics
 BASE = Path(__file__).resolve().parents[1] / 'benchmarks'
 
 
-def comparison(zero, few):
+def comparison(zero, few, label='three_shot'):
     if zero.keys() != few.keys():
         raise ValueError('Experiment populations differ')
     paired = []
@@ -20,10 +21,10 @@ def comparison(zero, few):
             raise ValueError('Frozen input SQL differs')
         row = {'query_index': index, 'dataset': b['dataset'], 'query_id': b['query_id'],
             'split': b['split']}
-        for label, source in [('zero_shot', a), ('three_shot', b)]:
+        for name, source in [('zero_shot', a), (label, b)]:
             for field in ('generation_status', 'rewritten_status', 'equivalence_status',
                           'baseline_execution_ms', 'rewritten_execution_ms', 'error'):
-                row[label + '_' + field] = source.get(field, '')
+                row[name + '_' + field] = source.get(field, '')
         valid = all(r.get('rewritten_status') == 'ok' and r.get('equivalence_status') == 'equivalent'
                     for r in (a, b))
         try:
@@ -32,26 +33,30 @@ def comparison(zero, few):
         except (KeyError, TypeError, ValueError):
             valid = False
         row['both_equivalent_with_valid_timing'] = valid
-        row['speedup_three_shot_over_zero_shot'] = av / bv if valid else ''
+        row[f'speedup_{label}_over_zero_shot'] = av / bv if valid else ''
         paired.append(row)
-    ratios = [r['speedup_three_shot_over_zero_shot'] for r in paired
+    ratios = [r[f'speedup_{label}_over_zero_shot'] for r in paired
               if r['both_equivalent_with_valid_timing']]
     summary = {'test_cases': len(paired), 'both_equivalent_timing_pairs': len(ratios),
-        'three_shot_faster_pairs': sum(r > 1 for r in ratios),
-        'three_shot_slower_pairs': sum(r < 1 for r in ratios),
-        'geometric_mean_speedup_three_shot_over_zero_shot':
+        f'{label}_faster_pairs': sum(r > 1 for r in ratios),
+        f'{label}_slower_pairs': sum(r < 1 for r in ratios),
+        f'geometric_mean_speedup_{label}_over_zero_shot':
             math.exp(statistics.mean(math.log(r) for r in ratios)) if ratios else None,
-        'median_speedup_three_shot_over_zero_shot': statistics.median(ratios) if ratios else None,
-        'note': 'Speedup >1 favors three-shot. Timing summary includes only pairs verified equivalent '
+        f'median_speedup_{label}_over_zero_shot': statistics.median(ratios) if ratios else None,
+        'note': f'Speedup >1 favors {label.replace("_", "-")}. Timing summary includes only pairs verified equivalent '
                 'to the original on loaded data. All cases, including failures, remain in the paired CSV. '
                 'Measurements are separate runs and do not establish statistical significance.'}
-    for label, source in [('zero_shot', zero), ('three_shot', few)]:
-        summary[label] = {field: dict(Counter(r.get(field, '') for r in source.values()))
+    for name, source in [('zero_shot', zero), (label, few)]:
+        summary[name] = {field: dict(Counter(r.get(field, '') for r in source.values()))
             for field in ('generation_status', 'rewritten_status', 'equivalence_status')}
     return paired, summary
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--grpo', action='store_true', help='Compare the GRPO run instead of three-shot')
+    args = parser.parse_args()
+    label, prefix = ('grpo3', 'qwen35_9b_colab_grpo3') if args.grpo else ('three_shot', 'qwen35_9b_colab_three_shot')
     csv.field_size_limit(2**31 - 1)
     def read(name):
         with (BASE / name).open(newline='') as source:
@@ -60,8 +65,8 @@ def main():
             raise ValueError('Expected all frozen test cases exactly once')
         return {int(r['query_index']): r for r in rows}
     paired, summary = comparison(read('qwen35_9b_colab_nf4_zero_shot.csv'),
-        read('qwen35_9b_colab_three_shot_rewrites.csv'))
-    path = BASE / 'qwen35_9b_colab_three_shot_vs_zero_shot.csv'
+        read(prefix + '_rewrites.csv'), label)
+    path = BASE / (prefix + '_vs_zero_shot.csv')
     with path.open('w', newline='') as target:
         writer = csv.DictWriter(target, fieldnames=list(paired[0]))
         writer.writeheader()
