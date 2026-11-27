@@ -59,7 +59,8 @@ def status(**fields):
 RUN_REMOTE = 'content/' + EXPERIMENT
 # Files on the VM that prove a marker was reached, for when the output stream is lost
 # (e.g. a local network blip): the kernel keeps running, so poll the VM instead.
-REMOTE_EVIDENCE = {'GRPO_TRAINING_FINISHED': [('content', 'grpo-adapter.zip')],
+REMOTE_EVIDENCE = {'GRPO_TRAINING_STARTING': [('content', 'grpo-train.log')],
+                   'GRPO_TRAINING_FINISHED': [('content', 'grpo-adapter.zip')],
                    'GRPO_GENERATION_STARTING': [('content/grpo-merged', 'grpo_merge.json'),
                                                 (RUN_REMOTE, 'requests.jsonl')]}
 
@@ -77,7 +78,8 @@ def remote_names(path):
         return set()
 
 
-PHASE_LOGS = {'GRPO_TRAINING_FINISHED': ['/content/grpo-train.log'],
+PHASE_LOGS = {'GRPO_TRAINING_STARTING': ['/content/grpo-bootstrap-error.json'],
+             'GRPO_TRAINING_FINISHED': ['/content/grpo-train.log'],
               'GRPO_GENERATION_STARTING': ['/content/grpo-merge.log']}
 
 
@@ -91,7 +93,7 @@ def failed_remotely(marker):
             ContentsClient(state.get_session(SESSION)).download(remote, str(local))
         except Exception:
             continue   # missing log or transient error: not proof of failure
-        if 'Traceback (most recent call last)' in local.read_text(errors='replace'):
+        if remote.endswith('grpo-bootstrap-error.json') or 'Traceback (most recent call last)' in local.read_text(errors='replace'):
             return remote
     return None
 
@@ -116,7 +118,7 @@ def wait_for(marker, process, log_path, seconds, phase):
             if marker not in REMOTE_EVIDENCE:
                 raise RuntimeError(f'Colab run ended during {phase}; inspect {log_path}')
             if not detached:
-                print(f'Lost the Colab output stream during {phase}; polling the VM instead', flush=True)
+                print(f'Colab launcher finished or disconnected during {phase}; polling saved VM progress', flush=True)
                 detached = True
             if reached_remotely(marker):
                 if marker == 'GRPO_GENERATION_STARTING':
@@ -154,6 +156,16 @@ def main(args):
         '\nBUNDLE_SHA256=' + repr(sha) + f'\nMAX_STEPS={args.max_steps!r}\nTRAIN_HOURS={args.train_hours!r}'
         f'\nTRAIN_ONLY={args.train_only!r}\nALLOW_NON_A100_TEST_PASS={args.allow_non_a100_test_pass!r}\n' +
         file_bytes(ROOT / 'scripts/colab_grpo_bootstrap.py').decode(), newline='\n')
+    launcher = WORK / 'launch_detached.py'
+    launcher.write_text('''from pathlib import Path
+import subprocess,sys
+source = ''' + repr(bootstrap.read_text()) + '''
+Path('/content/grpo-bootstrap.py').write_text(source)
+with Path('/content/grpo-bootstrap.log').open('a') as log:
+    process = subprocess.Popen([sys.executable, '-u', '/content/grpo-bootstrap.py'],
+        stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+print('GRPO_DETACHED_BOOTSTRAP_STARTED', process.pid, flush=True)
+''', newline='\n')
     (WORK / 'launch.json').write_text(json.dumps({'session': SESSION, 'bundle_sha256': sha, 'gpu': args.gpu,
         'startup_limit_minutes': 30, 'max_steps': args.max_steps, 'train_hours': args.train_hours,
         'train_only': args.train_only,
@@ -166,7 +178,7 @@ def main(args):
     try:
         with log_path.open('w') as log:
             process = subprocess.Popen(CLI + ['run', '--gpu', args.gpu, '--session', SESSION,
-                '--keep', '--timeout', '0', str(bootstrap)], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+                '--keep', '--timeout', '0', str(launcher)], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
             wait_for('GRPO_TRAINING_STARTING', process, log_path, 1800, f'Preparing {args.gpu} runtime')
             status(status='training')
             wait_for('GRPO_TRAINING_FINISHED', process, log_path, (args.train_hours + 1) * 3600, 'GRPO training')

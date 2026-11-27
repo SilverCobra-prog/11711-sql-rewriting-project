@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 from colab_grpo import TRAINING_RECEIPT, load_tasks, make_reward, prepare, validate_record
 from compare_colab_shots import comparison
@@ -133,6 +134,18 @@ class NotebookTests(unittest.TestCase):
         notebook = json.loads((ROOT / 'notebooks/qwen35_9b_grpo3_colab.ipynb').read_text())
         self.assertIn(repr(sha), ''.join(''.join(c['source']) for c in notebook['cells']),
                       'Notebook is stale: run python scripts/build_grpo_notebook.py')
+
+
+class ControllerRecoveryTests(unittest.TestCase):
+    def test_setup_polls_remote_progress_after_launcher_exits(self):
+        import run_colab_grpo as controller
+        self.assertIn('GRPO_TRAINING_STARTING', controller.REMOTE_EVIDENCE)
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / 'runtime.log'
+            log.write_text('GRPO_DETACHED_BOOTSTRAP_STARTED 123\n')
+            with patch.object(controller, 'reached_remotely', return_value=True) as reached:
+                controller.wait_for('GRPO_TRAINING_STARTING', Mock(poll=lambda: 0), log, 30, 'setup')
+                reached.assert_called_once_with('GRPO_TRAINING_STARTING')
 
 
 class MergeMappingTests(unittest.TestCase):

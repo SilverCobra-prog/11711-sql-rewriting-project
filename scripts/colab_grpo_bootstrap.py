@@ -208,9 +208,14 @@ def test_pass():
 
 
 if not globals().get('NOTEBOOK'):
-    extract(BUNDLE_BASE64, BUNDLE_SHA256)
-    install()
-    train(MAX_STEPS, TRAIN_HOURS)
-    package_adapter()
-    if not TRAIN_ONLY:   # a pilot stops here; the controller downloads the zip
-        test_pass()
+    try:
+        extract(BUNDLE_BASE64, BUNDLE_SHA256)
+        install()
+        train(MAX_STEPS, TRAIN_HOURS)
+        package_adapter()
+        if not TRAIN_ONLY:   # a pilot stops here; the controller downloads the zip
+            test_pass()
+    except BaseException as error:
+        Path('/content/grpo-bootstrap-error.json').write_text(json.dumps({
+            'error_type': type(error).__name__, 'error': str(error)}))
+        raise

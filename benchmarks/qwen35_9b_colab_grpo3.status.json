@@ -13,6 +13,6 @@
   "grpo_num_generations": 3,
   "outcomes": {},
   "training_run_id": "updated-reward-20261127",
-  "updated_utc": "2026-11-27T20:34:23.510984+00:00",
-  "note": "New A100 run with no completion-length penalty and unlimited verification. Prior tracked run counts were archived separately."
+  "updated_utc": "2026-11-27T20:45:11.903966+00:00",
+  "note": "Retrying setup with a detached process after CLI connection failed before training"
 }
