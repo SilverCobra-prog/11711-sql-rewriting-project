@@ -184,6 +184,14 @@ class MergeTests(unittest.TestCase):
 
 
 class RewardTests(unittest.TestCase):
+    def test_training_keeps_verification_unlimited(self):
+        tree = ast.parse(Path(__file__).with_name('colab_grpo.py').read_text())
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                 and isinstance(n.func, ast.Attribute) and n.func.attr == 'configure']
+        configured = {k.arg: ast.literal_eval(k.value) for call in calls for k in call.keywords}
+        self.assertIsNone(configured['verify_timeout_s'])
+        self.assertNotIn('max_completion_tokens', configured)
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()

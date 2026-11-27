@@ -144,8 +144,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         raise ValueError('Training already finished for this run; use a new work directory')
     tasks, manifest = load_tasks()
     sets, db_receipt = build_databases(db_dir)
-    env.configure(threads=2, memory_limit='4GB', verify_timeout_s=20.0, orig_timeout_s=60.0,
-                  max_completion_tokens=0)   # no length term: the test prompt asks for SQL only
+    env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None, orig_timeout_s=60.0)
     for task in tasks:
         s = sets[task['schema']]
         env.register_task_dbs(str(task['query_index']), s['dev'], s['timing'], s['verify'])
@@ -219,7 +218,8 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
                    'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': MAX_COMPLETION_TOKENS,
                    'thinking': False, 'prompt': 'zero-shot test instruction, unchanged',
                    'reward': 'duckrl.env.score; -1 unparsed/incomplete/invalid/non-equivalent/timeout, '
-                             '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources'},
+                             '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources',
+                   'verification_timeout_seconds': None, 'completion_length_penalty': False},
         'resumed_from_checkpoint': resume, 'test_set_leakage_check': leakage_check,
         'tasks_sha256': manifest['tasks_sha256'], 'train_pool_sha256': checksum(run / 'train_pool.jsonl'),
         'train_pool_size': len(pool), 'timing_filter_skipped': skipped, 'timing_limit_seconds': TIMING_LIMIT_S,

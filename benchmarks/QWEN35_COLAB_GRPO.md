@@ -41,9 +41,13 @@ test queries is the same source-level overlap documented for the split.
 
 Completions are parsed with the test pass's own `extract_candidate`; a
 completion cut off at the token cap scores −1. Then: invalid, non-equivalent on
-any database, or timeout −1; unchanged AST or physical plan 0; otherwise
+any database, or timed-query execution timeout −1; unchanged AST or physical plan 0; otherwise
 0.10 + 0.75·speed + 0.15·resources (see [duckrl/README.md](../duckrl/README.md)).
-No length term is used. Tasks whose original fails or takes over 10 s on the
+Completion length and time spent generating or verifying a candidate do not
+reduce its reward. Equivalence verification has no time limit
+(`verify_timeout_s=None`); SQL speedup/resource rewards and query-timing
+deadlines remain. The embedded Colab notebook includes this reward policy.
+Tasks whose original fails or takes over 10 s on the
 timing database are skipped in frozen order. A local probe found a median
 original latency of 33 ms at SF 0.1 (38% ≥ 50 ms), so many speed rewards sit
 inside the ±10% neutral band; plan gating keeps unchanged plans at exactly 0.
