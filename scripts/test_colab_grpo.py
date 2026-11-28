@@ -230,6 +230,50 @@ class RewardTests(unittest.TestCase):
         self.assertGreaterEqual(self.score('```sql\n' + rewrite + '\n```', original), -0.85)
         self.assertGreater(Path(self.tmp.name, 'reward.jsonl').stat().st_size, 0)
 
+    def test_reward_v2_penalizes_copies_and_no_effect_rewrites(self):
+        from unittest import mock
+        from grpo_common import REWARD_SETTINGS
+        original = ('SELECT o_orderkey FROM orders WHERE (SELECT count(*) FROM lineitem '
+                    'WHERE l_orderkey = o_orderkey) > 0 ORDER BY o_orderkey')
+        rewrite = ('SELECT o_orderkey FROM orders WHERE EXISTS (SELECT 1 FROM lineitem '
+                   'WHERE l_orderkey = o_orderkey) ORDER BY o_orderkey')
+        defaults = {k: getattr(env.CFG, k) for k in REWARD_SETTINGS}
+        def fresh(**settings):
+            env.configure(**settings); env._SCORE_CACHE.clear(); env._ORIG_METRICS.clear()
+        try:
+            fresh(**REWARD_SETTINGS)
+            self.assertAlmostEqual(self.score(original, original), -0.2)                 # verbatim copy
+            self.assertAlmostEqual(self.score(original.replace(' ', '\n  '), original), -0.2)  # whitespace only
+            self.assertEqual(self.score('SELECT o_orderkey FROM orders ORDER BY o_orderkey', original), -1.0)
+            # A correct plan change with no measured benefit earns no correctness bonus in v2 ...
+            flat = {'rows_scanned': 10.0, 'cpu_time': 1.0, 'peak_memory': 4096.0}
+            with mock.patch.object(env, '_paired_times', return_value=(1.0, 1.0)), \
+                 mock.patch.object(env, 'profile_json', return_value={}), \
+                 mock.patch.object(env, 'resource_metrics', return_value=flat), \
+                 mock.patch.object(env, 'plan_fingerprint', side_effect=lambda cur, sql: sql):
+                self.assertAlmostEqual(self.score(rewrite, original), 0.0)
+                fresh(**defaults)                                                         # ... v1 paid +0.10
+                self.assertAlmostEqual(self.score(rewrite, original), 0.10)
+                fresh(**REWARD_SETTINGS)
+                with mock.patch.object(env, '_paired_times', return_value=(2.0, 1.0)):   # 2x faster
+                    self.assertGreater(self.score(rewrite, original), 0.10)
+            # Ordering: real change without benefit > same plan > copy > failure.
+            self.assertLess(-REWARD_SETTINGS['trivial_penalty'], -REWARD_SETTINGS['same_plan_penalty'])
+        finally:
+            fresh(**defaults)
+
+    def test_compare_handles_nested_result_values(self):
+        # LIST/STRUCT/MAP columns come back as list/dict, which crashed Counter during GRPO.
+        import duckdb
+        cur = duckdb.connect().cursor()
+        q = ("SELECT * FROM (VALUES (1, [1.0, 2.0], {'a': 1}, MAP {'k': [3]}), "
+             "(2, [], {'a': NULL}, MAP {})) t(i, l, s, m)")
+        self.assertEqual(env.compare(cur, q, q, False, 10)[0], 'match')
+        self.assertEqual(env.compare(cur, q + ' ORDER BY i', q + ' ORDER BY i DESC', True, 10)[0], 'mismatch')
+        other = q.replace('[1.0, 2.0]', '[2.0, 1.0]')                          # list order matters
+        self.assertEqual(env.compare(cur, q, other, False, 10)[0], 'mismatch')
+        self.assertEqual(env.compare(cur, 'SELECT [1.0000001::DOUBLE]', 'SELECT [1.0::DOUBLE]', False, 10)[0], 'match')
+
 
 if __name__ == '__main__':
     unittest.main()

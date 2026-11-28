@@ -46,6 +46,14 @@ class Config:
     max_profile_lines: int = 25
     # Reward weights (see score()). Worst equivalent rewrite stays above -1.
     correct_bonus: float = 0.10
+    # Defaults keep the original reward. trivial/same_plan penalties make returning the
+    # original (or an edit the optimizer undoes) cost something; bonus_requires_benefit pays
+    # correct_bonus only when speed leaves the neutral band or the resource term reaches
+    # resource_benefit_min, so a no-effect plan change is not preferred over the original.
+    trivial_penalty: float = 0.0
+    same_plan_penalty: float = 0.0
+    bonus_requires_benefit: bool = False
+    resource_benefit_min: float = 0.1
     w_speed: float = 0.75
     w_resource: float = 0.15
     orig_timeout_s: float = 300.0
@@ -135,8 +143,20 @@ def _run(cur, sql: str, timeout: float | None):
 
 
 def _norm(v):
+    """A hashable, comparable form of one result value. DuckDB returns LIST/ARRAY as list,
+    STRUCT/MAP as dict, which Counter cannot hash; they become tagged tuples, recursively."""
     if isinstance(v, float):
         return float(f"{v:.6g}")       # tolerate float summation-order noise
+    if isinstance(v, (list, tuple)):
+        return ("__list__",) + tuple(_norm(x) for x in v)
+    if isinstance(v, dict):
+        return ("__dict__",) + tuple((k, _norm(x)) for k, x in v.items())
+    if isinstance(v, (set, frozenset)):
+        return ("__set__",) + tuple(sorted((_norm(x) for x in v), key=repr))
+    try:
+        hash(v)
+    except TypeError:                  # any other unhashable value: compare by repr
+        return ("__repr__", repr(v))
     return v
 
 
@@ -332,10 +352,12 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
     """Gated reward in [-1, 1]:
         no submission / not one SELECT / doesn't bind / timeout -> -1
         wrong result on the dev DB or any held-out DB           -> -1
-        same AST as the original (cosmetic edit)                ->  0
-        same physical plan as the original on the timing DB     ->  0
+        same AST as the original (cosmetic edit)                -> -trivial_penalty (default 0)
+        same physical plan as the original on the timing DB     -> -same_plan_penalty (default 0)
         otherwise: correct_bonus + w_speed * speed_reward(S)
                    + w_resource * resource_reward(rows scanned, CPU time, peak memory)
+                   (with bonus_requires_benefit, correct_bonus only if speed_reward > 0
+                    or resource_reward >= resource_benefit_min)
     The worst equivalent rewrite (0.10 - 0.75 - 0.15 = -0.80) stays above every
     failure, and returning the original unchanged scores 0. Completion length,
     generation duration and equivalence-check duration do not affect reward."""
@@ -366,13 +388,13 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
             return done(-1.0, f"not_equivalent@{os.path.basename(path)}: {detail[:80]}")
 
     if _strip_locations(ast_r) == _strip_locations(ast_o):
-        return done(0.0, "trivial_ast")
+        return done(0.0 - CFG.trivial_penalty, "trivial_ast")
 
     tcur = _db(dbs["timing"]).cursor()
     if task_id not in _ORIG_PLAN:
         _ORIG_PLAN[task_id] = plan_fingerprint(tcur, original)
     if plan_fingerprint(tcur, rewrite) == _ORIG_PLAN[task_id]:
-        return done(0.0, "same_plan")
+        return done(0.0 - CFG.same_plan_penalty, "same_plan")
 
     try:
         t_o, t_r = _paired_times(tcur, original, rewrite)
@@ -388,7 +410,9 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
     s = t_o / max(t_r, 1e-6)
     sp = speed_reward(s, CFG.neutral_band)
     res = resource_reward(_ORIG_METRICS[task_id], m_r)
-    r = CFG.correct_bonus + CFG.w_speed * sp + CFG.w_resource * res
+    benefit = sp > 0 or res >= CFG.resource_benefit_min
+    bonus = CFG.correct_bonus if benefit or not CFG.bonus_requires_benefit else 0.0
+    r = bonus + CFG.w_speed * sp + CFG.w_resource * res
     return done(r, f"speedup={s:.2f}x speed={sp:+.2f} resource={res:+.2f}")
 
 

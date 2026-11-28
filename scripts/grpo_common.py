@@ -11,8 +11,21 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'benchmarks'
-EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-test-v1'
-ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3'
+# v2 = same training setup as v1 with the revised reward below. v1 (reward v1) produced no
+# published results: its adapter was lost with the VM, so its partial test pass cannot finish.
+EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-v2-test-v1'
+ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3_v2'
+WORK_NAME = 'colab-cli-grpo3-v2'      # local folder under benchmarks/results
+SESSION = 'qwen35-grpo3-v2'           # Colab session name
+# duckrl.env.score settings. v1 gave 0 to a verbatim copy of the input, which training
+# collapsed into (32% of completions); v2 makes copying and no-effect edits cost something.
+REWARD_VERSION = 'v2'
+REWARD_SETTINGS = {
+    'trivial_penalty': 0.2,          # same AST as the original (a copy): -0.2
+    'same_plan_penalty': 0.05,       # a real edit that compiles to the same plan: -0.05
+    'bonus_requires_benefit': True,  # +0.10 correctness bonus only with a measured benefit:
+    'resource_benefit_min': 0.1,     #   speed beyond the +-10% band, or resource term >= 0.1
+}
 MODEL = 'Qwen/Qwen3.5-9B'
 REVISION = 'c202236235762e1c871ad0ccb60c8ee5ba337b9a'
 NUM_GENERATIONS = 3          # GRPO group size: candidate rewrites sampled per training prompt

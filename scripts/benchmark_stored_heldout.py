@@ -43,9 +43,10 @@ def main():
     args = parser.parse_args(); run = args.work_dir.resolve()
     if args.few_shot and args.grpo: parser.error('Choose one experiment')
     if args.few_shot or args.grpo: args.colab = True
-    experiment = ('qwen35-9b-colab-nf4-grpo3-test-v1' if args.grpo else
+    import grpo_common
+    experiment = (grpo_common.EXPERIMENT if args.grpo else
                   'qwen35-9b-colab-nf4-three-shot-test-v1' if args.few_shot else 'qwen35-9b-colab-nf4-test-v1')
-    prefix = ('qwen35_9b_colab_grpo3' if args.grpo else 'qwen35_9b_colab_three_shot' if args.few_shot else
+    prefix = (grpo_common.ARTIFACT_PREFIX if args.grpo else 'qwen35_9b_colab_three_shot' if args.few_shot else
               'qwen35_9b_colab_nf4' if args.colab else 'qwen35_9b')
     public = BASE / (prefix + '_benchmark.status.json')
     def progress(phase, **extra):

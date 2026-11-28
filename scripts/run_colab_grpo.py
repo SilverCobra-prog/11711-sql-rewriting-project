@@ -18,10 +18,10 @@ import sys
 import time
 import zipfile
 
-from grpo_common import ARTIFACT_PREFIX, EXPERIMENT, NUM_GENERATIONS, ROOT, TASK_MANIFEST, TASKS, file_bytes, read_jsonl
+from grpo_common import (ARTIFACT_PREFIX, EXPERIMENT, NUM_GENERATIONS, REWARD_VERSION, ROOT, SESSION, TASK_MANIFEST,
+    TASKS, WORK_NAME, file_bytes, read_jsonl)
 
-WORK = ROOT / 'benchmarks/results/colab-cli-a100-grpo'
-SESSION = 'qwen35-grpo3-a100'
+WORK = ROOT / 'benchmarks/results' / WORK_NAME
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
 PUBLIC = ROOT / 'benchmarks' / (ARTIFACT_PREFIX + '.status.json')
 SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py',
@@ -154,7 +154,8 @@ def main(args):
     bootstrap = WORK / 'bootstrap.py'
     bootstrap.write_text('BUNDLE_BASE64=' + repr(base64.b64encode(raw).decode()) +
         '\nBUNDLE_SHA256=' + repr(sha) + f'\nMAX_STEPS={args.max_steps!r}\nTRAIN_HOURS={args.train_hours!r}'
-        f'\nTRAIN_ONLY={args.train_only!r}\nALLOW_NON_A100_TEST_PASS={args.allow_non_a100_test_pass!r}\n' +
+        f'\nTRAIN_ONLY={args.train_only!r}\nALLOW_NON_A100_TEST_PASS={args.allow_non_a100_test_pass!r}\n'
+        f'RUN_DIR={"/content/" + EXPERIMENT!r}\n' +
         file_bytes(ROOT / 'scripts/colab_grpo_bootstrap.py').decode(), newline='\n')
     launcher = WORK / 'launch_detached.py'
     launcher.write_text('''from pathlib import Path
@@ -170,7 +171,7 @@ print('GRPO_DETACHED_BOOTSTRAP_STARTED', process.pid, flush=True)
         'startup_limit_minutes': 30, 'max_steps': args.max_steps, 'train_hours': args.train_hours,
         'train_only': args.train_only,
         'training_and_merge_limit_hours': args.train_hours + 1.5, 'generation_limit_hours': 4}, indent=2) + '\n')
-    status(status='preparing_' + args.gpu.lower(), gpu=args.gpu, experiment=EXPERIMENT, queries=1121, unique_requests=1114,
+    status(status='preparing_' + args.gpu.lower(), gpu=args.gpu, experiment=EXPERIMENT, reward_version=REWARD_VERSION, queries=1121, unique_requests=1114,
            grpo_num_generations=NUM_GENERATIONS, max_steps=args.max_steps, train_hours=args.train_hours,
            bundle_sha256=sha, tasks_sha256=json.loads(TASK_MANIFEST.read_text())['tasks_sha256'])
     log_path = WORK / 'runtime.log'
@@ -214,7 +215,7 @@ print('GRPO_DETACHED_BOOTSTRAP_STARTED', process.pid, flush=True)
         print('GRPO training pilot complete; adapter and logs in ' + str(WORK / 'grpo-adapter.zip'), flush=True)
         return
     print('GRPO training and test pass complete' + (' with local evaluation' if args.evaluate else
-          '; outputs in benchmarks/results/colab-cli-a100-grpo/downloaded-outputs'), flush=True)
+          '; outputs in ' + str(WORK / 'downloaded-outputs')), flush=True)
 
 
 if __name__ == '__main__':

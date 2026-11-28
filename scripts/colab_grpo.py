@@ -21,7 +21,7 @@ import sys
 import time
 
 from grpo_common import (BASE, EXPERIMENT, MAX_COMPLETION_TOKENS, MODEL, NUM_GENERATIONS,
-    REVISION, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
+    REVISION, REWARD_SETTINGS, REWARD_VERSION, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
     digest, held_out_signatures, lora_targets, prompt_content, read_jsonl)
 
 TRAINING_RECEIPT = 'grpo_training.json'
@@ -144,7 +144,8 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         raise ValueError('Training already finished for this run; use a new work directory')
     tasks, manifest = load_tasks()
     sets, db_receipt = build_databases(db_dir)
-    env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None, orig_timeout_s=60.0)
+    env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None, orig_timeout_s=60.0,
+                  **REWARD_SETTINGS)
     for task in tasks:
         s = sets[task['schema']]
         env.register_task_dbs(str(task['query_index']), s['dev'], s['timing'], s['verify'])
@@ -218,7 +219,9 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
                    'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': MAX_COMPLETION_TOKENS,
                    'thinking': False, 'prompt': 'zero-shot test instruction, unchanged',
                    'reward': 'duckrl.env.score; -1 unparsed/incomplete/invalid/non-equivalent/timeout, '
-                             '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources',
+                             '-0.2 unchanged AST, -0.05 unchanged plan, else 0.75 speed + 0.15 resources '
+                             '+ 0.10 only with a measured benefit',
+                   'reward_version': REWARD_VERSION, 'reward_settings': REWARD_SETTINGS,
                    'verification_timeout_seconds': None, 'completion_length_penalty': False},
         'resumed_from_checkpoint': resume, 'test_set_leakage_check': leakage_check,
         'tasks_sha256': manifest['tasks_sha256'], 'train_pool_sha256': checksum(run / 'train_pool.jsonl'),
@@ -337,7 +340,8 @@ def prepare(run):
                 'quantization': QUANTIZATION, 'compute_dtype': 'float16', 'shot_count': 0,
                 'rewrite_attempt': 1, 'max_new_tokens': 8192, 'context_limit': 32768,
                 'test_manifest_sha256': receipt['test_manifest_sha256'],
-                'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256']}
+                'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256'],
+                'grpo_reward_version': REWARD_VERSION}
     path = run / 'colab_protocol.json'
     if path.exists() and json.loads(path.read_text()) != protocol:
         raise ValueError('Existing GRPO protocol differs')

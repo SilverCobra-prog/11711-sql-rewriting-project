@@ -25,7 +25,7 @@ import zipfile
 REPO = Path('/content/11711-sql-rewriting-project')
 VENV = Path('/content/qwen-vllm-env')
 PYTHON = str(VENV / 'bin/python')
-RUN = Path(globals().get('RUN_DIR', '/content/qwen35-9b-colab-nf4-grpo3-test-v1'))
+RUN = Path(globals().get('RUN_DIR', '/content/qwen35-9b-colab-nf4-grpo3-v2-test-v1'))
 TRAIN = Path(globals().get('TRAIN_DIR', '/content/grpo-train'))
 SCRIPT = str(REPO / 'scripts/colab_grpo.py')
 ENV = os.environ.copy()
