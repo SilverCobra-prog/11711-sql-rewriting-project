@@ -4,10 +4,99 @@ This experiment trains LoRA adapters on Qwen3.5-9B with GRPO, sampling **three
 candidate rewrites per training prompt**, then rewrites the frozen test set once
 per query with the trained weights. The test pass, benchmarking and equivalence
 checks are those of the zero-shot and three-shot runs, so results use the same
-CSV format. Experiment identifier: `qwen35-9b-colab-nf4-grpo3-test-v1`.
+CSV format. Experiment identifiers: `qwen35-9b-colab-nf4-grpo3-test-v1` (reward v1)
+and `qwen35-9b-colab-nf4-grpo3-v2-test-v1` (reward v2, current in `grpo_common.py`).
 
-**Status: implemented and unit-tested; not yet run.** No GPU has been allocated
-and no weights have been trained.
+**Status:** the reward-v2 run finished training and the test pass on an A100
+(November 28); its outputs await local evaluation. Reward v1 produced no
+publishable test results. See [Runs so far](#runs-so-far).
+
+## Runs so far
+
+All runs used 50 GRPO updates (4 prompts × 3 rewrites, 600 scored training
+completions, 200 distinct training prompts) on a Colab A100, with the frozen
+training tasks only. Every run's leakage check found **0 overlap** with the
+1,121 test rows by query index, exact SQL hash and recomputed family
+fingerprint.
+
+### Reward v1 vs v2
+
+| Outcome | v1 | v2 |
+| --- | --- | --- |
+| unparsed, cut off, invalid, not equivalent, timeout | −1 | −1 |
+| same AST as the input (a copy, or whitespace/alias-only edits) | 0 | **−0.2** |
+| real edit that DuckDB plans identically | 0 | **−0.05** |
+| equivalent with a different plan | 0.10 + 0.75·speed + 0.15·resources | 0.75·speed + 0.15·resources, **+0.10 only with a measured benefit** (speed beyond ±10%, or resource term ≥ 0.1) |
+
+v2 exists because v1 training collapsed into copying the input: a copy scored
+0, safely above the −1 most real attempts received. v2 is configured by
+`REWARD_SETTINGS` in [scripts/grpo_common.py](../scripts/grpo_common.py); the
+`duckrl.env.Config` defaults still give v1, so other duckrl users are unaffected.
+
+### Run 1: reward v1 (November 26–27)
+
+- 50 updates in 101 min. Adapter SHA-256 `08ecdfe7…`.
+- **Results unusable:** the VM disappeared after 1,013 of 1,114 test prompts,
+  and the adapter was only on the VM, so the test pass cannot be completed with
+  the same weights. The controller now downloads the adapter as soon as training ends.
+- A second v1 run was stopped by the user during training so the reward could be revised.
+- Local copies: `benchmarks/results/colab-cli-a100-grpo/failed-run-1/`
+  (training receipt, completion log, the 1,013 partial responses).
+
+### Run 2: reward v2 (November 27–28)
+
+Two attempts failed before the successful one:
+
+1. **L4, lost at update 14.** The CLI's output stream dropped, training kept
+   running, and Colab reclaimed the VM about 10 minutes later. Every stream drop
+   so far was followed by VM loss within 10–40 minutes; keeping the controlling
+   laptop awake and online avoided it in the successful attempt.
+2. **L4, crashed at update 6.** A generated rewrite returned a LIST column and
+   the training equivalence check (`env.compare`) could not hash it. Fixed by
+   normalizing LIST/STRUCT/MAP values to tagged tuples (regression test in
+   `scripts/test_colab_grpo.py`).
+3. **A100, completed.** 50 updates in 106 min, then merge and the test pass:
+   1,114 prompts, 1,102 rewrites generated, 12 without usable SQL. Adapter
+   SHA-256 `dd89a8ee…`, 1,121 test cases → status `awaiting_local_evaluation`.
+   About 21 Colab compute units.
+
+This run used `verify_timeout_s=20` for training equivalence checks. The
+branch now uses `verify_timeout_s=None` and no completion-length term (see
+[GRPO_A100_RUN_2026_11_27.md](GRPO_A100_RUN_2026_11_27.md)); account for that
+when comparing against a rerun.
+
+Local copies: `benchmarks/results/colab-cli-grpo3-v2/` (`grpo-adapter.zip`,
+`downloaded-outputs/` with responses, training receipt and `completion_log.jsonl`),
+the failed attempts in `colab-cli-grpo3-v2-failed-run-{1,2}/`, and
+`benchmarks/qwen35_9b_colab_grpo3_v2.status.json`.
+
+### What training did
+
+Share of the 120 training completions in each block of 10 updates (%):
+
+| Updates | Run | Copies | Same plan | Changed plan, equivalent | Invalid | Not equivalent | Unparsed/cut off | Mean reward |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1–10 | v1 | 12 | 3 | 15 | 33 | 18 | 18 | −0.69 |
+| 1–10 | v2 | 16 | 7 | 12 | 25 | 21 | 19 | −0.69 |
+| 21–30 | v1 | 32 | 8 | 7 | 17 | 26 | 11 | −0.53 |
+| 21–30 | v2 | 26 | 7 | 5 | 22 | 23 | 17 | −0.68 |
+| 41–50 | v1 | 52 | 4 | 9 | 12 | 19 | 4 | −0.35 |
+| 41–50 | v2 | 47 | 8 | 12 | 9 | 17 | 8 | −0.44 |
+
+Over all 600 completions: copies 32% (v1) vs 27% (v2); equivalent plan changes
+9% vs 11%. **The −0.2 penalty slowed copying but did not stop it**: by the last
+block about half the completions copied the input again, and entropy fell to
+about 0.04. With most real rewrites still scoring −1, a copy at −0.2 remains the
+safest choice.
+
+On the test set, a rough check (whitespace- and comment-insensitive text
+comparison with the input, not the official evaluation) finds **69% copies**
+for v2 (774 of 1,114) against 73% for run 1's partial pass (736 of 1,013). The
+official equivalence and speedup numbers for v2 need the local evaluation below.
+
+Likely next change (v3): a copy penalty around −0.5 to −0.7, still below the −1
+for failures, and possibly a small reward for a correct plan change that is not
+faster, so the model has a safe alternative to copying.
 
 ## Training data
 
@@ -43,6 +132,8 @@ Completions are parsed with the test pass's own `extract_candidate`; a
 completion cut off at the token cap scores −1. Then: invalid, non-equivalent on
 any database, or timed-query execution timeout −1; unchanged AST or physical plan 0; otherwise
 0.10 + 0.75·speed + 0.15·resources (see [duckrl/README.md](../duckrl/README.md)).
+That is reward v1; the current reward v2 penalizes unchanged ASTs and plans and
+pays the 0.10 only with a measured benefit (see [Reward v1 vs v2](#reward-v1-vs-v2)).
 Completion length and time spent generating or verifying a candidate do not
 reduce its reward. Equivalence verification has no time limit
 (`verify_timeout_s=None`); SQL speedup/resource rewards and query-timing
@@ -81,9 +172,11 @@ uvx --from google-colab-cli python scripts/run_colab_grpo.py --train-only --max-
 uvx --from google-colab-cli python scripts/run_colab_grpo.py --max-steps 50 --train-hours 2.5             # full
 ```
 
-Both use existing Colab compute units on one A100. The pilot trains, downloads
-the adapter and logs to `benchmarks/results/colab-cli-a100-grpo/grpo-adapter.zip`
-and releases the GPU, so step time and memory can be measured before a full run.
+Both use existing Colab compute units on one A100 (`--gpu L4` also works; the
+test pass on a non-A100 needs `--allow-non-a100-test-pass`). Outputs go to
+`benchmarks/results/<WORK_NAME>/`, set in `grpo_common.py`
+(`colab-cli-grpo3-v2` for reward v2). The pilot trains, downloads the adapter
+and logs to `grpo-adapter.zip` there and releases the GPU, so step time and memory can be measured before a full run.
 The full run continues to merge, the test pass and checkpoint monitoring, then
 releases the GPU. Setup (30 min), training plus merge (cap + 1.5 h) and
 generation (4 h) have separate limits.
@@ -95,14 +188,18 @@ stops after downloading outputs unless `--evaluate` is passed. On that machine:
 
 ```bash
 uv run --with duckdb==1.4.3 --with boto3 --with 'botocore[crt]' --with tokenizers \
-  python scripts/colab_grpo.py import --source benchmarks/results/colab-cli-a100-grpo/downloaded-outputs
+  python scripts/colab_grpo.py import --source benchmarks/results/colab-cli-grpo3-v2/downloaded-outputs
 uv run scripts/benchmark_stored_heldout.py --grpo --no-push \
-  --work-dir benchmarks/results/qwen35-9b-colab-nf4-grpo3-test-v1
+  --work-dir benchmarks/results/qwen35-9b-colab-nf4-grpo3-v2-test-v1
 ```
+
+The v2 outputs are not in git (`benchmarks/results/` is ignored), so copy
+`benchmarks/results/colab-cli-grpo3-v2/downloaded-outputs/` to that machine
+first. The experiment, artifact prefix and folders come from `grpo_common.py`.
 
 ## Artifacts
 
-`benchmarks/qwen35_9b_colab_grpo3*`, matching the three-shot set:
+`benchmarks/qwen35_9b_colab_grpo3_v2*` (reward v1 used `qwen35_9b_colab_grpo3*`), matching the three-shot set:
 
 - `_rewrites.csv`: the zero-shot/three-shot columns plus `adapter_sha256`,
   `grpo_num_generations` and `grpo_optimizer_steps` (`shot_count` is 0).
