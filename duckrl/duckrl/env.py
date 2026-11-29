@@ -53,6 +53,8 @@ class Config:
     timeout_slack_s: float = 0.5
 
 
+BAD_OUTPUT_REWARD = -2.0
+
 CFG = Config()
 _DB: dict[str, duckdb.DuckDBPyConnection] = {}
 _DB_LOCK = threading.Lock()
@@ -316,9 +318,9 @@ def resource_reward(orig: dict[str, float], rew: dict[str, float]) -> float:
 
 
 def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]:
-    """Gated reward in [-1, 1]:
-        no submission / not one SELECT / doesn't bind / timeout -> -1
-        wrong result on the dev DB or any held-out DB           -> -1
+    """Gated reward in [-2, 1]:
+        no submission / not one SELECT / doesn't bind / timeout -> -2
+        wrong result on the dev DB or any held-out DB           -> -2
         same AST as the original (cosmetic edit)                ->  0
         same physical plan as the original on the timing DB     ->  0
         otherwise: correct_bonus + w_speed * speed_reward(S)
@@ -327,7 +329,7 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
     failure, and returning the original unchanged scores 0. Completion length,
     generation duration and equivalence-check duration do not affect reward."""
     if not rewrite or not rewrite.strip():
-        return -1.0, "no_submission"
+        return BAD_OUTPUT_REWARD, "no_submission"
     rewrite = rewrite.strip().rstrip(";")
     key = (task_id, rewrite)
     if key in _SCORE_CACHE:
@@ -343,13 +345,13 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
         ast_o = parse_select(cur, original)
         cur.execute(f"EXPLAIN {rewrite}")
     except (ValueError, duckdb.Error) as e:
-        return done(-1.0, f"invalid: {str(e)[:80]}")
+        return done(BAD_OUTPUT_REWARD, f"invalid: {str(e)[:80]}")
 
     ordered = is_ordered(ast_o)
     for path in [CFG.dev_db] + list(CFG.verify_dbs):
         status, detail = compare(_db(path).cursor(), original, rewrite, ordered, CFG.verify_timeout_s)
         if status in ("mismatch", "rew_error"):
-            return done(-1.0, f"not_equivalent@{os.path.basename(path)}: {detail[:80]}")
+            return done(BAD_OUTPUT_REWARD, f"not_equivalent@{os.path.basename(path)}: {detail[:80]}")
 
     if _strip_locations(ast_r) == _strip_locations(ast_o):
         return done(0.0, "trivial_ast")
@@ -369,7 +371,7 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
             m_r = resource_metrics(profile_json(
                 tcur, rewrite, CFG.timeout_factor * t_o + CFG.timeout_slack_s))
     except (_RewriteTimeout, duckdb.InterruptException):
-        return done(-1.0, "timeout")
+        return done(BAD_OUTPUT_REWARD, "timeout")
 
     s = t_o / max(t_r, 1e-6)
     sp = speed_reward(s, CFG.neutral_band)
@@ -467,7 +469,7 @@ def reward_env(environments, **kwargs) -> list[float]:
     out = []
     for env in environments:
         if env.submitted is None:
-            env.reward, env.outcome = -1.0, "no_submission"
+            env.reward, env.outcome = BAD_OUTPUT_REWARD, "no_submission"
         out.append(env.reward)
     return out
 

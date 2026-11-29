@@ -9,6 +9,17 @@ from duckrl import env
 
 
 class RewardTests(unittest.TestCase):
+    def test_bad_outputs_are_minus_two_and_unchanged_stays_zero(self):
+        self.assertEqual(env.score('empty', 'SELECT 1', None), (-2.0, 'no_submission'))
+        with duckdb.connect() as con, patch.object(env, '_db', return_value=con), \
+                patch.object(env, 'CFG', env.Config()), patch.object(env, '_SCORE_CACHE', {}):
+            self.assertEqual(env.score('noop', 'SELECT 1', 'SELECT 1')[0], 0.0)
+            self.assertEqual(env.score('invalid', 'SELECT 1', 'SELEC 1')[0], -2.0)
+            self.assertEqual(env.score('wrong', 'SELECT 1', 'SELECT 2')[0], -2.0)
+        agent = env.RewriteEnv()
+        agent.submitted = None
+        self.assertEqual(env.reward_env([agent]), [-2.0])
+
     def test_completion_tokens_do_not_change_reward_including_noop_and_failure(self):
         completions = ['<sql>SELECT 1</sql>'] * 3
         for reward in (0.65, 0.0, -0.25, -1.0):
