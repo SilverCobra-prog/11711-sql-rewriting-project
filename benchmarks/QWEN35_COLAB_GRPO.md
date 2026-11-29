@@ -295,3 +295,34 @@ References: [TRL vLLM integration](https://huggingface.co/docs/trl/vllm_integrat
 Allocation retries now reuse an immutable ZIP created and syntax-validated before
 provisioning. Both the extracted code and bootstrap come from that ZIP; merging
 working-tree changes during a pending allocation cannot change retry code.
+
+## Persistent A100 allocation retries
+
+The user subsequently requested continued allocation retries until an A100 is
+assigned. This operator command has no three-attempt limit:
+
+```bash
+uvx --from google-colab-cli python scripts/retry_colab_a100_probe.py
+```
+
+It retries only HTTP 503 allocation failures before any VM reports `READY`.
+Backoff starts at two minutes, grows to ten minutes between requests, and adds
+a small jitter. One local controller lock prevents duplicate launchers. The
+validated source bundle is frozen once for the controller's lifetime. No
+subscription or additional compute units are purchased, and unallocated
+attempts do not hold a GPU.
+
+After assignment, `nvidia-smi` must identify the requested A100 before the
+worker starts. That confirmation and the allocation time are recorded in
+`benchmarks/qwen35_9b_colab_grpo3_v3_a100_retry.status.json`; a shared-results
+checkout mirrors it into the main workspace. The controller then runs exactly
+one two-update compatibility probe. It does not automatically repeat training
+failures, and releases the GPU through the normal cleanup path when the probe
+finishes or fails. Authentication and other unexpected errors require inspection.
+
+Logs, each attempt's allocation history and the frozen source ZIP are under
+`benchmarks/results/colab-cli-a100-grpo-vllm-probe/`; the continuous log is
+`allocation-retry.log`. On macOS, a temporary `caffeinate` assertion prevents
+idle sleep while this controller runs. The laptop still needs to remain open,
+powered, and connected. Waiting for capacity does not establish vLLM compatibility
+or complete the full training run.

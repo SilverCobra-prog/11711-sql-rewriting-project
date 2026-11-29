@@ -182,8 +182,15 @@ def main(args):
         zipfile.ZipFile(io.BytesIO(raw)).read('scripts/colab_grpo_bootstrap.py').decode(), newline='\n')
     launcher = WORK / 'launch_detached.py'
     launcher.write_text('''from pathlib import Path
-import subprocess,sys,time
+import subprocess,sys,time,json
 source = ''' + repr(bootstrap.read_text()) + '''
+expected_gpu = ''' + repr(args.gpu) + '''
+hardware = subprocess.check_output(['nvidia-smi', '--query-gpu=name,memory.total',
+    '--format=csv,noheader'], text=True).strip()
+if expected_gpu not in hardware:
+    raise RuntimeError('Allocated GPU differs from requested GPU: ' + hardware)
+Path('/content/grpo-hardware.json').write_text(json.dumps({'expected_gpu': expected_gpu, 'hardware': hardware}))
+print('GRPO_ALLOCATED_GPU ' + hardware, flush=True)
 Path('/content/grpo-bootstrap.py').write_text(source)
 with Path('/content/grpo-bootstrap.log').open('a') as log:
     process = subprocess.Popen([sys.executable, '-u', '/content/grpo-bootstrap.py'],
