@@ -175,17 +175,20 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'frozen test set (zero-shot inputs)')
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, padding_side='left')
-    # Preserve the existing context budget; refuse oversize prompts, never truncate SQL.
-    for row in dataset:
-        ids = tokenizer.apply_chat_template(row['prompt'], tokenize=True, add_generation_prompt=True,
-                                            enable_thinking=False, return_dict=False)
-        if len(ids) + MAX_COMPLETION_TOKENS > 4096:
-            raise ValueError(f'EXPLAIN ANALYZE prompt exceeds the existing 4096-token rollout budget: {row["task_id"]}')
+    from grpo_explain import fit_training_prompt
+    dataset = dataset.map(lambda row: {'prompt': fit_training_prompt(row['sql'],
+        analysis_inputs[row['task_id']], tokenizer, MAX_COMPLETION_TOKENS)})
+    prompt_rows = ''.join(json.dumps({'task_id': row['task_id'], 'input_sha256': digest(row['sql']),
+        'messages': row['prompt']}) + '\n' for row in dataset)
+    frozen_prompts = run / 'train_prompt_inputs.jsonl'
+    if frozen_prompts.exists() and frozen_prompts.read_text() != prompt_rows:
+        raise ValueError('Frozen training prompt inputs changed on resume')
+    frozen_prompts.write_text(prompt_rows)
     model = Qwen3_5ForCausalLM.from_pretrained(MODEL, revision=REVISION,
         quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4',
             bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16),
         dtype=torch.bfloat16, device_map={'': 0})
-    from grpo_vllm import rollout_options, audit_sync, validate_probe
+    from grpo_vllm import rollout_options, audit_sync, validate_probe, install_adapter_sync, benchmark_rollouts
     if vllm_rollouts:
         from huggingface_hub import snapshot_download
         model.name_or_path = snapshot_download(MODEL, revision=REVISION)
@@ -215,6 +218,8 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
             if time.monotonic() > deadline:
                 control.should_training_stop = True   # wall-clock budget; keep the adapter so far
 
+    if vllm_rollouts:
+        install_adapter_sync(run, audit_base=vllm_probe)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset, processing_class=tokenizer,
                           peft_config=peft_config, callbacks=[Budget()],
                           reward_funcs=make_reward(env, run / 'reward_log.jsonl', MAX_COMPLETION_TOKENS))
@@ -225,6 +230,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     resume = any((train_dir / 'checkpoints').glob('checkpoint-*'))
     trainer.train(resume_from_checkpoint=True if resume else None)
     if vllm_probe:
+        benchmark_rollouts(trainer, tokenizer, dataset, run)
         validate_probe(run)
     adapter = train_dir / 'adapter'
     trainer.model.save_pretrained(str(adapter))
@@ -242,6 +248,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
                    'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': MAX_COMPLETION_TOKENS,
                    'thinking': False, 'prompt': INPUT_POLICY,
                    'train_explain_analyze_sha256': checksum(run / 'train_explain_analyze.jsonl'),
+                   'train_prompt_inputs_sha256': checksum(run / 'train_prompt_inputs.jsonl'),
                    'reward': 'duckrl.env.score; -2 unparsed/incomplete/invalid/non-equivalent/timeout, '
                              '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources',
                    'reward_version': REWARD_VERSION, 'reward_settings': REWARD_SETTINGS,
@@ -431,7 +438,7 @@ def import_results(source, run):
         raise ValueError('Import source and destination must differ')
     run.mkdir(parents=True, exist_ok=True)
     for name in (TRAINING_RECEIPT, 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl',
-                 'train_explain_analyze.jsonl', 'test_explain_analyze.jsonl'):
+                 'train_explain_analyze.jsonl', 'train_prompt_inputs.jsonl', 'test_explain_analyze.jsonl'):
         if (source / name).exists():
             if (run / name).exists() and checksum(run / name) != checksum(source / name):
                 raise ValueError('Refusing to replace a different training record: ' + name)

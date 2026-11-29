@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import duckdb
-from grpo_explain import analyze, bounded, load_test_inputs, prompt, POLICY, sha, training_inputs
+from grpo_explain import analyze, bounded, load_test_inputs, prompt, POLICY, sha, training_inputs, fit_training_prompt
 
 
 class ExplainInputsTests(unittest.TestCase):
@@ -50,6 +50,18 @@ class ExplainInputsTests(unittest.TestCase):
             self.assertEqual(load_test_inputs(path, tests), {sha('SELECT 1'): '1'})
             with self.assertRaises(ValueError):
                 load_test_inputs(path, tests[:1])
+
+    def test_token_budget_trims_only_analysis(self):
+        class Tokenizer:
+            def apply_chat_template(self, messages, **kwargs):
+                return list(range(len(messages[0]['content']) // 4 + 20))
+        sql = 'SELECT 42 AS unchanged_sql'
+        messages = fit_training_prompt(sql, 'X' * 20000, Tokenizer(), 1024)
+        self.assertIn(sql, messages[0]['content'])
+        self.assertIn('truncated to fit', messages[0]['content'])
+        self.assertLessEqual(len(Tokenizer().apply_chat_template(messages)) + 1024, 4096)
+        with self.assertRaisesRegex(ValueError, 'SQL alone'):
+            fit_training_prompt('SELECT ' + 'X' * 20000, 'plan', Tokenizer(), 1024)
 
     def test_analysis_bound_never_truncates_sql(self):
         sql = 'SELECT ' + 'x' * 20000

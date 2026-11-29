@@ -178,8 +178,8 @@ def package_adapter():
     with zipfile.ZipFile('/content/grpo-adapter.zip.part', 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted((TRAIN / 'adapter').iterdir()):
             archive.write(path, 'adapter/' + path.name)
-        for name in ('grpo_training.json', 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl', 'train_explain_analyze.jsonl',
-                     'vllm-sync.jsonl', 'vllm-probe.json'):
+        for name in ('grpo_training.json', 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl', 'train_explain_analyze.jsonl', 'train_prompt_inputs.jsonl',
+                     'vllm-sync.jsonl', 'vllm-probe.json', 'rollout_generation.jsonl', 'rollout_benchmark.json'):
             if (RUN / name).exists():
                 archive.write(RUN / name, name)
         if Path('/content/grpo-train.log').exists():

@@ -24,8 +24,10 @@ it does not silently remove a query or substitute a SQL-only input.
 
 The existing 4,096-token training rollout budget is checked before model loading.
 Only analysis text is bounded at 10,000 characters, with an explicit truncation
-marker; input SQL is complete. Oversize full prompts fail preflight rather than
-changing the context budget or truncating SQL. A representative GPU pilot is
+marker; input SQL is complete. Training analysis text is further bounded using the released tokenizer to fit
+the unchanged context budget, with an explicit truncation marker. Exact messages
+are frozen in `train_prompt_inputs.jsonl`; SQL is never truncated. If SQL alone
+cannot fit, preflight fails. A representative GPU pilot is
 still required to establish memory fit and throughput.
 
 ## Frozen test inputs on the baseline Mac

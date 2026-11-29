@@ -185,3 +185,28 @@ if __name__ == '__main__':
     if args.timeout <= 0 or (args.limit is not None and args.limit < 1):
         parser.error('Timeout and optional limit must be positive')
     collect(args.output.resolve(), args.limit, args.timeout)
+
+
+def fit_training_prompt(sql, analysis, tokenizer, completion_tokens, context_limit=4096):
+    """Fit original-only analysis to the existing rollout budget; never trim SQL."""
+    marker = '\n[EXPLAIN ANALYZE output truncated to fit the existing context budget]'
+    def encoded(text):
+        messages = [{'role': 'user', 'content': prompt(sql, text)}]
+        ids = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
+                                            enable_thinking=False, return_dict=False)
+        return messages, len(ids)
+    messages, length = encoded(analysis)
+    if length + completion_tokens <= context_limit:
+        return messages
+    low, high = 0, len(analysis)
+    best, length = encoded(marker)
+    if length + completion_tokens > context_limit:
+        raise ValueError('Original SQL alone exceeds the rollout context budget')
+    while low <= high:
+        middle = (low + high) // 2
+        messages, length = encoded(analysis[:middle] + marker)
+        if length + completion_tokens <= context_limit:
+            best = messages; low = middle + 1
+        else:
+            high = middle - 1
+    return best
