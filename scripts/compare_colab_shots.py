@@ -56,7 +56,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--grpo', action='store_true', help='Compare the GRPO run instead of three-shot')
     args = parser.parse_args()
-    label, prefix = ('grpo3', 'qwen35_9b_colab_grpo3') if args.grpo else ('three_shot', 'qwen35_9b_colab_three_shot')
+    if args.grpo:
+        from grpo_common import ARTIFACT_PREFIX as prefix
+        label = prefix.removeprefix('qwen35_9b_colab_')
+    else:
+        label, prefix = 'three_shot', 'qwen35_9b_colab_three_shot'
     csv.field_size_limit(2**31 - 1)
     def read(name):
         with (BASE / name).open(newline='') as source:

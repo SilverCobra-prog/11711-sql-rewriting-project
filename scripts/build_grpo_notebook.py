@@ -96,7 +96,7 @@ The LoRA adapter, training receipt, per-step logs and reward outcomes (a few hun
 **For a pilot, stop here** and disconnect the runtime to stop using compute units.'''),
         code('''import shutil
 from google.colab import files
-shutil.copy('/content/grpo-adapter.zip', DRIVE / 'qwen35-9b-colab-nf4-grpo3-adapter.zip')
+shutil.copy('/content/grpo-adapter.zip', DRIVE_RUN_DIR + '-adapter.zip')
 files.download('/content/grpo-adapter.zip')'''),
         md('''## 3. Test pass
 Merges the adapter into the released checkpoint layout, then rewrites the 1,121 frozen test cases

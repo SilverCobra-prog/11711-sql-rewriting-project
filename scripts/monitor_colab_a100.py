@@ -142,12 +142,13 @@ def main():
     if args.few_shot and args.grpo: parser.error('Choose one experiment')
     if args.grpo:
         previous = EXPERIMENT
-        EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-test-v1'
-        WORK = ROOT / 'benchmarks/results/colab-cli-a100-grpo'
-        PUBLIC = ROOT / 'benchmarks/qwen35_9b_colab_grpo3.status.json'
-        ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3'
+        import grpo_common
+        EXPERIMENT = grpo_common.EXPERIMENT
+        WORK = ROOT / 'benchmarks/results' / grpo_common.WORK_NAME
+        ARTIFACT_PREFIX = grpo_common.ARTIFACT_PREFIX
+        PUBLIC = ROOT / 'benchmarks' / (ARTIFACT_PREFIX + '.status.json')
         SNAPSHOT = SNAPSHOT.replace(previous, EXPERIMENT)
-        if args.session == 'qwen35-test-a100': args.session = 'qwen35-grpo3-a100'
+        if args.session == 'qwen35-test-a100': args.session = grpo_common.SESSION
     if args.few_shot:
         previous = EXPERIMENT
         EXPERIMENT = 'qwen35-9b-colab-nf4-three-shot-test-v1'

@@ -11,8 +11,20 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'benchmarks'
-EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-test-v1'
-ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3'
+# Active v3 follows the latest user reward policy. v1/v2 artifacts remain separate.
+EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-v3-test-v1'
+ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3_v3'
+WORK_NAME = 'colab-cli-grpo3-v3'      # local folder under benchmarks/results
+SESSION = 'qwen35-grpo3-v3'           # Colab session name
+REWARD_VERSION = 'v3'
+# v3 follows the user's latest clarification: unchanged SQL/plan = 0; bad = -2.
+REWARD_SETTINGS = {
+    'trivial_penalty': 0.0,
+    'same_plan_penalty': 0.0,
+    'bonus_requires_benefit': False,
+    'resource_benefit_min': 0.1,
+}
+
 MODEL = 'Qwen/Qwen3.5-9B'
 REVISION = 'c202236235762e1c871ad0ccb60c8ee5ba337b9a'
 NUM_GENERATIONS = 3          # GRPO group size: candidate rewrites sampled per training prompt

@@ -21,7 +21,7 @@ import sys
 import time
 
 from grpo_common import (BASE, EXPERIMENT, MAX_COMPLETION_TOKENS, MODEL, NUM_GENERATIONS,
-    REVISION, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
+    REVISION, REWARD_SETTINGS, REWARD_VERSION, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
     digest, held_out_signatures, lora_targets, prompt_content, read_jsonl)
 
 TRAINING_RECEIPT = 'grpo_training.json'
@@ -152,7 +152,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     tasks, manifest = load_tasks()
     sets, db_receipt = build_databases(db_dir)
     env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None, orig_timeout_s=60.0,
-                  verify_workers=verification_workers)
+                  verify_workers=verification_workers, **REWARD_SETTINGS)
     for task in tasks:
         s = sets[task['schema']]
         env.register_task_dbs(str(task['query_index']), s['dev'], s['timing'], s['verify'])
@@ -235,6 +235,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
                    'thinking': False, 'prompt': 'zero-shot test instruction, unchanged',
                    'reward': 'duckrl.env.score; -2 unparsed/incomplete/invalid/non-equivalent/timeout, '
                              '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources',
+                   'reward_version': REWARD_VERSION, 'reward_settings': REWARD_SETTINGS,
                    'verification_timeout_seconds': None, 'completion_length_penalty': False},
         'vllm_rollouts': vllm_rollouts, 'verification_workers': verification_workers,
         'resumed_from_checkpoint': resume, 'test_set_leakage_check': leakage_check,
@@ -354,7 +355,8 @@ def prepare(run):
                 'quantization': QUANTIZATION, 'compute_dtype': 'float16', 'shot_count': 0,
                 'rewrite_attempt': 1, 'max_new_tokens': 8192, 'context_limit': 32768,
                 'test_manifest_sha256': receipt['test_manifest_sha256'],
-                'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256']}
+                'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256'],
+                'grpo_reward_version': REWARD_VERSION}
     path = run / 'colab_protocol.json'
     if path.exists() and json.loads(path.read_text()) != protocol:
         raise ValueError('Existing GRPO protocol differs')

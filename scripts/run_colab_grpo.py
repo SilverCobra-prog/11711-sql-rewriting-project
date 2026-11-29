@@ -7,6 +7,7 @@ do so on the machine that measured the baselines in execution_profiled_fair.csv,
 timing comparison carries those baseline timings.
 """
 import argparse
+import ast
 import base64
 from datetime import datetime, timezone
 import hashlib
@@ -18,15 +19,18 @@ import sys
 import time
 import zipfile
 
-from grpo_common import ARTIFACT_PREFIX, EXPERIMENT, NUM_GENERATIONS, ROOT, TASK_MANIFEST, TASKS, file_bytes, read_jsonl
+from grpo_common import (ARTIFACT_PREFIX, EXPERIMENT, NUM_GENERATIONS, REWARD_VERSION, ROOT, SESSION, TASK_MANIFEST,
+    TASKS, WORK_NAME, file_bytes, read_jsonl)
 
-WORK = ROOT / 'benchmarks/results/colab-cli-a100-grpo'
-SESSION = 'qwen35-grpo3-a100'
+WORK = ROOT / 'benchmarks/results' / WORK_NAME
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
 PUBLIC = ROOT / 'benchmarks' / (ARTIFACT_PREFIX + '.status.json')
 SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py', 'grpo_vllm.py',
            'colab_grpo_bootstrap.py', 'create_dataset_splits.py', 'sagemaker_zero_shot.py', 'benchmark_duckdb.py', 'blind_rewrite_pass.py', 'duckdb_compat.py',
            'execute_all_queries.py', 'query_diagnostics.py')
+
+
+_FROZEN_BUNDLE = None
 
 
 def bundle():
@@ -153,15 +157,29 @@ def download_adapter():
     print(json.dumps({k: receipt[k] for k in ('optimizer_steps', 'train_seconds', 'adapter_sha256')}), flush=True)
 
 
-def main(args):
+def frozen_bundle():
+    global _FROZEN_BUNDLE
     WORK.mkdir(parents=True, exist_ok=True)
-    raw, sha = bundle()
+    if _FROZEN_BUNDLE is None:
+        raw, sha = bundle()
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            for name in archive.namelist():
+                if name.endswith('.py'):
+                    ast.parse(archive.read(name).decode(), filename=name)
+        _FROZEN_BUNDLE = raw, sha
+        (WORK / 'source-bundle.zip').write_bytes(raw)
+    return _FROZEN_BUNDLE
+
+
+def main(args):
+    raw, sha = frozen_bundle()
     bootstrap = WORK / 'bootstrap.py'
     bootstrap.write_text('BUNDLE_BASE64=' + repr(base64.b64encode(raw).decode()) +
         '\nBUNDLE_SHA256=' + repr(sha) + f'\nMAX_STEPS={args.max_steps!r}\nTRAIN_HOURS={args.train_hours!r}'
         f'\nTRAIN_ONLY={args.train_only!r}\nALLOW_NON_A100_TEST_PASS={args.allow_non_a100_test_pass!r}\n'
-        f'\nVLLM_ROLLOUTS={args.vllm_rollouts!r}\nVLLM_PROBE={args.vllm_probe!r}\nVERIFICATION_WORKERS={args.verification_workers!r}\n' +
-        file_bytes(ROOT / 'scripts/colab_grpo_bootstrap.py').decode(), newline='\n')
+        f'\nVLLM_ROLLOUTS={args.vllm_rollouts!r}\nVLLM_PROBE={args.vllm_probe!r}\nVERIFICATION_WORKERS={args.verification_workers!r}\n'
+        f'RUN_DIR={"/content/" + EXPERIMENT!r}\n' +
+        zipfile.ZipFile(io.BytesIO(raw)).read('scripts/colab_grpo_bootstrap.py').decode(), newline='\n')
     launcher = WORK / 'launch_detached.py'
     launcher.write_text('''from pathlib import Path
 import subprocess,sys,time
@@ -182,7 +200,7 @@ if process.returncode:
         'startup_limit_minutes': 30, 'max_steps': args.max_steps, 'train_hours': args.train_hours,
         'train_only': args.train_only,
         'training_and_merge_limit_hours': args.train_hours + 1.5, 'generation_limit_hours': 4}, indent=2) + '\n')
-    status(status='preparing_' + args.gpu.lower(), gpu=args.gpu, experiment=EXPERIMENT, queries=1121, unique_requests=1114,
+    status(status='preparing_' + args.gpu.lower(), gpu=args.gpu, experiment=EXPERIMENT, reward_version=REWARD_VERSION, queries=1121, unique_requests=1114,
            grpo_num_generations=NUM_GENERATIONS, max_steps=args.max_steps, train_hours=args.train_hours,
            bundle_sha256=sha, tasks_sha256=json.loads(TASK_MANIFEST.read_text())['tasks_sha256'])
     log_path = WORK / 'runtime.log'
@@ -226,7 +244,7 @@ if process.returncode:
         print('GRPO training pilot complete; adapter and logs in ' + str(WORK / 'grpo-adapter.zip'), flush=True)
         return
     print('GRPO training and test pass complete' + (' with local evaluation' if args.evaluate else
-          '; outputs in benchmarks/results/colab-cli-a100-grpo/downloaded-outputs'), flush=True)
+          '; outputs in ' + str(WORK / 'downloaded-outputs')), flush=True)
 
 
 if __name__ == '__main__':
