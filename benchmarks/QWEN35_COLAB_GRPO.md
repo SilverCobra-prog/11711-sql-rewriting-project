@@ -1,5 +1,10 @@
 # Qwen3.5-9B GRPO (3 rewrites per prompt) A100 benchmark
 
+**Next run:** original DuckDB `EXPLAIN ANALYZE` is added to the prompt, with reward v3
+and all other modeling/training settings retained. See [GRPO_EXPLAIN_INPUT.md](GRPO_EXPLAIN_INPUT.md).
+The v1/v2 results below are historical SQL-only runs.
+
+
 **Current code: reward v3.** Following the latest user clarification, unchanged
 SQL/plan scores 0, bad outputs score -2, and equivalent changed plans retain
 `0.10 + 0.75 speed + 0.15 resources`. Active runs and artifacts use

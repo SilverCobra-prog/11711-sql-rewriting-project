@@ -20,12 +20,12 @@ import time
 import zipfile
 
 from grpo_common import (ARTIFACT_PREFIX, EXPERIMENT, NUM_GENERATIONS, REWARD_VERSION, ROOT, SESSION, TASK_MANIFEST,
-    TASKS, WORK_NAME, file_bytes, read_jsonl)
+    TASKS, WORK_NAME, TEST_ANALYSES, file_bytes, read_jsonl)
 
 WORK = ROOT / 'benchmarks/results' / WORK_NAME
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
 PUBLIC = ROOT / 'benchmarks' / (ARTIFACT_PREFIX + '.status.json')
-SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py', 'grpo_vllm.py',
+SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py', 'grpo_vllm.py', 'grpo_explain.py',
            'colab_grpo_bootstrap.py', 'create_dataset_splits.py', 'sagemaker_zero_shot.py', 'benchmark_duckdb.py', 'blind_rewrite_pass.py', 'duckdb_compat.py',
            'execute_all_queries.py', 'query_diagnostics.py')
 
@@ -40,6 +40,10 @@ def bundle():
     paths.update(Path('duckrl/duckrl') / name for name in ('__init__.py', 'db.py', 'env.py'))
     paths.update(Path('benchmarks/splits/v1') / name for name in ('test.jsonl', 'summary.json', 'execution_tasks.jsonl'))
     paths.update(p.relative_to(ROOT) for p in (TASKS, TASK_MANIFEST))
+    if TEST_ANALYSES.exists():
+        from grpo_explain import load_test_inputs
+        load_test_inputs(TEST_ANALYSES, tests)
+        paths.add(TEST_ANALYSES.relative_to(ROOT))
     paths.update(Path('benchmarks') / row['source_path'] for row in tests)
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
@@ -172,6 +176,9 @@ def frozen_bundle():
 
 
 def main(args):
+    if not args.train_only:
+        from grpo_explain import load_test_inputs
+        load_test_inputs(TEST_ANALYSES, read_jsonl(ROOT / 'benchmarks/splits/v1/test.jsonl'))
     raw, sha = frozen_bundle()
     bootstrap = WORK / 'bootstrap.py'
     bootstrap.write_text('BUNDLE_BASE64=' + repr(base64.b64encode(raw).decode()) +

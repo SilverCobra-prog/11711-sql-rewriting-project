@@ -21,14 +21,22 @@ from duckrl import db, env  # noqa: E402
 
 def fake_receipt(run, adapter='a' * 64, steps=7):
     run.mkdir(parents=True, exist_ok=True)
+    from grpo_explain import POLICY, sha
+    tests = read_jsonl(ROOT / 'benchmarks/splits/v1/test.jsonl')
+    (run / 'test_explain_analyze.jsonl').write_text(''.join(json.dumps({
+        'query_index': t['query_index'], 'input_sha256': t['input_sha256'], 'policy': POLICY,
+        'analysis': 'original test plan', 'analysis_sha256': sha('original test plan')}) + '\n' for t in tests))
     (run / TRAINING_RECEIPT).write_text(json.dumps({'experiment': EXPERIMENT, 'num_generations': NUM_GENERATIONS,
                                                     'adapter_sha256': adapter, 'optimizer_steps': steps}))
 
 
 class GrpoProtocolTests(unittest.TestCase):
-    def test_training_prompt_is_the_zero_shot_test_prompt(self):
+    def test_prompt_adds_only_original_explain_analyze(self):
         sql = 'SELECT 42 FROM t'
-        self.assertEqual(prompt_content(sql), zero_request(sql)['messages'][0]['content'])
+        prompt = prompt_content(sql, 'HASH_JOIN rows=42')
+        self.assertIn('<sql>\n' + sql + '\n</sql>', prompt)
+        self.assertIn('HASH_JOIN rows=42', prompt)
+        self.assertNotIn('Schema:', prompt)
 
     def test_frozen_training_pool_is_training_only_and_fits_budget(self):
         tasks, manifest = load_tasks()
@@ -50,7 +58,8 @@ class GrpoProtocolTests(unittest.TestCase):
             _, zero_requests, _ = zero_prepare(Path(temporary) / 'zero')
             other = Path(temporary) / 'b'; fake_receipt(other, adapter='b' * 64)
             _, other_requests, _ = prepare(other)
-            self.assertEqual([r['request'] for r in requests], [r['request'] for r in zero_requests])
+            self.assertNotEqual([r['request'] for r in requests], [r['request'] for r in zero_requests])
+            self.assertTrue(all('original_explain_analyze' in r['request']['messages'][0]['content'] for r in requests))
             self.assertEqual([r['request'] for r in requests], [r['request'] for r in other_requests])
             keys = {r['request_key'] for r in requests}
             self.assertFalse(keys & {r['request_key'] for r in other_requests})

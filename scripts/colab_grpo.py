@@ -5,7 +5,7 @@ Actions (all run on the Colab GPU VM except `import`):
           Reward: duckrl.env.score on per-schema DuckDB databases built on the VM.
   merge   Add the LoRA deltas to the released checkpoint shards, keeping its layout, so the
           test pass serves the trained weights through the unchanged vLLM NF4 path.
-  prepare Freeze the 1,121-case test prompts (identical to zero-shot) for this experiment.
+  prepare Freeze the 1,121-case test prompts with original EXPLAIN ANALYZE inputs.
   import  Copy saved test-pass responses into a local run directory for evaluation.
 
 The test pass itself is colab_vllm_zero_shot.py --grpo, which imports this module as its protocol.
@@ -21,7 +21,7 @@ import sys
 import time
 
 from grpo_common import (BASE, EXPERIMENT, MAX_COMPLETION_TOKENS, MODEL, NUM_GENERATIONS,
-    REVISION, REWARD_SETTINGS, REWARD_VERSION, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
+    REVISION, REWARD_SETTINGS, REWARD_VERSION, INPUT_POLICY, TEST_ANALYSES, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
     digest, held_out_signatures, lora_targets, prompt_content, read_jsonl)
 
 TRAINING_RECEIPT = 'grpo_training.json'
@@ -164,7 +164,9 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
             != [t['query_index'] for t in pool]:
         raise ValueError('Training pool differs from the interrupted run; use a new work directory')
     previous_pool.write_text(pool_rows)
-    dataset = Dataset.from_list([{'prompt': [{'role': 'user', 'content': prompt_content(t['sql'])}],
+    from grpo_explain import training_inputs
+    analysis_inputs = training_inputs(pool, sets, env, run / 'train_explain_analyze.jsonl')
+    dataset = Dataset.from_list([{'prompt': [{'role': 'user', 'content': prompt_content(t['sql'], analysis_inputs[str(t['query_index'])])}],
                                   'sql': t['sql'], 'task_id': str(t['query_index'])} for t in pool])
     # Last guard on exactly what the trainer will see: no index, SQL or query family of the
     # frozen test set (the zero-shot inputs) may reach a prompt or reward.
@@ -173,6 +175,12 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'frozen test set (zero-shot inputs)')
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, padding_side='left')
+    # Preserve the existing context budget; refuse oversize prompts, never truncate SQL.
+    for row in dataset:
+        ids = tokenizer.apply_chat_template(row['prompt'], tokenize=True, add_generation_prompt=True,
+                                            enable_thinking=False, return_dict=False)
+        if len(ids) + MAX_COMPLETION_TOKENS > 4096:
+            raise ValueError(f'EXPLAIN ANALYZE prompt exceeds the existing 4096-token rollout budget: {row["task_id"]}')
     model = Qwen3_5ForCausalLM.from_pretrained(MODEL, revision=REVISION,
         quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4',
             bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16),
@@ -232,7 +240,8 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'config': {'loss_type': 'grpo', 'beta': 0.0, 'learning_rate': learning_rate, 'lora_rank': lora_rank,
                    'lora_alpha': 2 * lora_rank, 'target_modules': 'all-linear', 'base_quantization': QUANTIZATION,
                    'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': MAX_COMPLETION_TOKENS,
-                   'thinking': False, 'prompt': 'zero-shot test instruction, unchanged',
+                   'thinking': False, 'prompt': INPUT_POLICY,
+                   'train_explain_analyze_sha256': checksum(run / 'train_explain_analyze.jsonl'),
                    'reward': 'duckrl.env.score; -2 unparsed/incomplete/invalid/non-equivalent/timeout, '
                              '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources',
                    'reward_version': REWARD_VERSION, 'reward_settings': REWARD_SETTINGS,
@@ -322,18 +331,23 @@ def training_receipt(run):
 def prepare(run):
     from sagemaker_zero_shot import prepare as prepare_zero
     trained = training_receipt(run)
-    # The exact zero-shot prompts and frozen population; keys add the adapter so responses
-    # from the base model or another adapter can never be mixed in.
+    # The same frozen query population, with original-query EXPLAIN ANALYZE appended.
+    # Keys include the full prompt and adapter, isolating earlier SQL-only experiments.
     inputs, zero_requests, original = prepare_zero(run / '_frozen-input-reference')
-    zero_bodies = {r['request_key']: r['request'] for r in zero_requests}
+    from grpo_explain import load_test_inputs
+    # Freeze original-only observations; candidate outputs cannot alter these prompts.
+    context_path = run / 'test_explain_analyze.jsonl'
+    if not context_path.exists():
+        if not TEST_ANALYSES.exists():
+            raise ValueError('Collect original EXPLAIN ANALYZE test inputs on the baseline Mac first; see GRPO_EXPLAIN_INPUT.md')
+        shutil.copy2(TEST_ANALYSES, context_path)
+    analyses = load_test_inputs(context_path, inputs)
     requests = {}
     for row in inputs:
-        body = {'model': MODEL, 'messages': [{'role': 'user', 'content': prompt_content(row['input_sql'])}],
+        body = {'model': MODEL, 'messages': [{'role': 'user', 'content': prompt_content(row['input_sql'], analyses[row['input_sha256']])}],
                 'temperature': 0.0, 'max_tokens': 8192, 'seed': 0,
                 'chat_template_kwargs': {'enable_thinking': False},
                 'stream': True, 'stream_options': {'include_usage': True}}
-        if body != zero_bodies[row['request_key']]:
-            raise ValueError('GRPO test prompt differs from the zero-shot prompt')
         key = digest(json.dumps({'revision': REVISION, 'adapter_sha256': trained['adapter_sha256'],
                                  'body': body}, sort_keys=True))
         row['request_key'] = key
@@ -349,6 +363,7 @@ def prepare(run):
     receipt = {**original, 'experiment': EXPERIMENT, 'shot_count': 0,
                'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256'],
                'grpo_optimizer_steps': trained['optimizer_steps'],
+               'input_policy': INPUT_POLICY, 'test_explain_analyze_sha256': checksum(context_path),
                **{n + '_sha256': checksum(run / n) for n in ('inputs.jsonl', 'requests.jsonl')}}
     save(run / 'prepare.json', receipt)
     protocol = {'experiment': EXPERIMENT, 'model_id': MODEL, 'model_revision': REVISION,
@@ -356,7 +371,8 @@ def prepare(run):
                 'rewrite_attempt': 1, 'max_new_tokens': 8192, 'context_limit': 32768,
                 'test_manifest_sha256': receipt['test_manifest_sha256'],
                 'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256'],
-                'grpo_reward_version': REWARD_VERSION}
+                'grpo_reward_version': REWARD_VERSION, 'input_policy': INPUT_POLICY,
+                'test_explain_analyze_sha256': checksum(context_path)}
     path = run / 'colab_protocol.json'
     if path.exists() and json.loads(path.read_text()) != protocol:
         raise ValueError('Existing GRPO protocol differs')
@@ -414,7 +430,8 @@ def import_results(source, run):
     if source.resolve() == run.resolve():
         raise ValueError('Import source and destination must differ')
     run.mkdir(parents=True, exist_ok=True)
-    for name in (TRAINING_RECEIPT, 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl'):
+    for name in (TRAINING_RECEIPT, 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl',
+                 'train_explain_analyze.jsonl', 'test_explain_analyze.jsonl'):
         if (source / name).exists():
             if (run / name).exists() and checksum(run / name) != checksum(source / name):
                 raise ValueError('Refusing to replace a different training record: ' + name)
