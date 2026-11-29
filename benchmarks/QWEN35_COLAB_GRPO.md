@@ -326,3 +326,13 @@ Logs, each attempt's allocation history and the frozen source ZIP are under
 idle sleep while this controller runs. The laptop still needs to remain open,
 powered, and connected. Waiting for capacity does not establish vLLM compatibility
 or complete the full training run.
+
+The user also requested an alert on assignment. `notify_a100_allocation.py`
+watches the retry status and requests one local macOS desktop notification
+only when an A100 model name is confirmed. Waiting/retry states do not announce
+success; a stopped controller or failed probe gets a separate attention alert.
+The watcher is running with the existing controller. Its log and notification
+request receipt are `notification.log` and `notification.json` in the operator
+directory. Receipt success means macOS accepted the notification request;
+visible delivery depends on the laptop's notification settings. No email or
+third-party messages are sent.
