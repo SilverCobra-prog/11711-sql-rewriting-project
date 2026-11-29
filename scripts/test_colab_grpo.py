@@ -201,8 +201,8 @@ class RewardTests(unittest.TestCase):
         tree = ast.parse(Path(__file__).with_name('colab_grpo.py').read_text())
         calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
                  and isinstance(n.func, ast.Attribute) and n.func.attr == 'configure']
-        configured = {k.arg: ast.literal_eval(k.value) for call in calls for k in call.keywords}
-        self.assertIsNone(configured['verify_timeout_s'])
+        configured = {k.arg: k.value for call in calls for k in call.keywords}
+        self.assertIsNone(ast.literal_eval(configured['verify_timeout_s']))
         self.assertNotIn('max_completion_tokens', configured)
 
     @classmethod
@@ -224,9 +224,9 @@ class RewardTests(unittest.TestCase):
         rewrite = ('SELECT o_orderkey FROM orders WHERE EXISTS (SELECT 1 FROM lineitem '
                    'WHERE l_orderkey = o_orderkey) ORDER BY o_orderkey')
         self.assertEqual(self.score(original, original), 0.0)                       # unchanged
-        self.assertEqual(self.score('SELECT o_orderkey FROM orders ORDER BY o_orderkey', original), -1.0)
-        self.assertEqual(self.score(rewrite, original, tokens=1024), -1.0)           # cut off at the cap
-        self.assertEqual(self.score('DELETE FROM orders', original), -1.0)
+        self.assertEqual(self.score('SELECT o_orderkey FROM orders ORDER BY o_orderkey', original), -2.0)
+        self.assertEqual(self.score(rewrite, original, tokens=1024), -2.0)           # cut off at the cap
+        self.assertEqual(self.score('DELETE FROM orders', original), -2.0)
         self.assertGreaterEqual(self.score('```sql\n' + rewrite + '\n```', original), -0.85)
         self.assertGreater(Path(self.tmp.name, 'reward.jsonl').stat().st_size, 0)
 

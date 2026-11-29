@@ -40,8 +40,8 @@ test queries is the same source-level overlap documented for the split.
 | timing | SF 0.1 | paired median-of-5 latency, profiler resources |
 
 Completions are parsed with the test pass's own `extract_candidate`; a
-completion cut off at the token cap scores −1. Then: invalid, non-equivalent on
-any database, or timed-query execution timeout −1; unchanged AST or physical plan 0; otherwise
+completion cut off at the token cap scores −2. Then: invalid, non-equivalent on
+any database, or timed-query execution timeout −2; unchanged AST or physical plan 0; otherwise
 0.10 + 0.75·speed + 0.15·resources (see [duckrl/README.md](../duckrl/README.md)).
 Completion length and time spent generating or verifying a candidate do not
 reduce its reward. Equivalence verification has no time limit
@@ -121,3 +121,67 @@ Sources: [controller](../scripts/run_colab_grpo.py),
 [shared constants](../scripts/grpo_common.py),
 [task freezing](../scripts/prepare_grpo_tasks.py) and
 [reward environment](../duckrl/duckrl/env.py).
+
+Updated reward baseline: unchanged SQL/plan remains 0; invalid, incomplete,
+incorrect and timed-out candidates receive -2. Other equivalent rewrites keep
+the existing speed/resource score. A uniform subtraction of 1 is not used.
+
+## Parallel correctness and optional vLLM rollouts (November 29)
+
+The training reward parses all responses first, then verifies distinct
+`(task_id, original SQL, candidate SQL)` tuples with two CPU worker threads.
+DuckDB executes its C++ work concurrently on independent cursors. Equivalent
+repeats share verification and the process-local scored-result cache. All
+workers finish and the executor shuts down before the first paired latency
+measurement or resource profile. A scoring-phase lock also prevents another
+batch or direct `score` call from interleaving with this phase. Result order is
+preserved, and an original-side verification error is rejected as unverifiable.
+Verification still has no time limit. Performance measurements remain serial.
+
+`--verification-workers` controls this pool (default 2; each DuckDB connection
+keeps the existing two-thread setting). This is a batch barrier, not simply
+a lock between timers while correctness work continues in the background.
+
+Training generation can now opt into TRL's colocated vLLM backend with
+`--vllm-rollouts`. It uses the same A100 as training, sleep mode, tensor
+parallel size 1, a 4,096-token training context and 0.4 GPU-memory utilization
+for the inference engine. The training model stays NF4/LoRA; the inference
+model is loaded from the pinned local Hugging Face snapshot, rather than an
+unpinned current revision. This feature remains opt-in until tested on GPU.
+
+The separate compatibility probe is:
+
+```bash
+uvx --from google-colab-cli python scripts/run_colab_grpo.py \
+  --vllm-rollouts --vllm-probe --verification-workers 2 \
+  --train-only --max-steps 2 --train-hours 1 --run-label vllm-probe
+```
+
+It uses only training prompts, performs two actual optimizer updates, and
+does not run or replace the frozen test pass. Operator logs and the downloaded
+adapter archive go to `benchmarks/results/colab-cli-a100-grpo-vllm-probe/`.
+Its status is `qwen35_9b_colab_grpo3_vllm_probe.status.json` in the training
+checkout. The launch uses a supervising notebook cell waiting for the actual
+detached compute process, so the training is both independently recoverable
+after an output-stream failure and represented as executing work in the kernel.
+
+The synchronization audit records optimizer step, LoRA policy checksum,
+a sample checksum of inference parameters, and whether synchronization changes
+the frozen NF4 base. It fails immediately if that base changes. A passing
+probe also requires synchronization at two optimizer steps and observed changes
+in both the policy and sampled inference weights. These checks establish
+basic update propagation, not numerical identity of all inference/training
+logits. An unsupported loader, failed update, memory error or unchanged sample
+is reported as a failed/unconfirmed probe, never silently replaced by the slow
+generation backend. The adapter archive includes the sync journal and probe
+receipt. Full training is not marked vLLM-validated until the GPU probe passes.
+
+CPU validation: six shared reward tests check reward values, completion-length
+independence, unlimited verification, actual duplicate/mismatch handling,
+parallel worker overlap and the verification/timing barrier. Sixteen Colab
+protocol/reward tests passed before submission, and the launcher recovery test
+was rechecked after adding supervision. The GPU probe was submitted separately;
+CPU test success is not a claim of successful GPU training.
+
+References: [TRL vLLM integration](https://huggingface.co/docs/trl/vllm_integration),
+[pinned TRL 1.18.2 generation backend](https://github.com/huggingface/trl/blob/v1.18.2/trl/generation/vllm_generation.py).

@@ -167,7 +167,10 @@ def train(max_steps, train_hours):
     if (RUN / 'grpo_training.json').exists():
         print('Training already finished for this run', flush=True); return
     stream([PYTHON, '-u', SCRIPT, 'train', '--work-dir', str(RUN), '--train-dir', str(TRAIN),
-            '--max-steps', str(max_steps), '--train-hours', str(train_hours)], 'grpo-train.log')
+            '--max-steps', str(max_steps), '--train-hours', str(train_hours),
+            '--verification-workers', str(globals().get('VERIFICATION_WORKERS', 2)),
+            *(['--vllm-rollouts'] if globals().get('VLLM_ROLLOUTS') else []),
+            *(['--vllm-probe'] if globals().get('VLLM_PROBE') else [])], 'grpo-train.log')
 
 
 def package_adapter():
@@ -175,7 +178,8 @@ def package_adapter():
     with zipfile.ZipFile('/content/grpo-adapter.zip.part', 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted((TRAIN / 'adapter').iterdir()):
             archive.write(path, 'adapter/' + path.name)
-        for name in ('grpo_training.json', 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl'):
+        for name in ('grpo_training.json', 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl',
+                     'vllm-sync.jsonl', 'vllm-probe.json'):
             if (RUN / name).exists():
                 archive.write(RUN / name, name)
         if Path('/content/grpo-train.log').exists():
