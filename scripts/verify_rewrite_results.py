@@ -19,6 +19,23 @@ from blind_rewrite_pass import read_jsonl,digest
 from query_diagnostics import save
 
 
+def exact_query_identity(row):
+    """Semantic identity proof for successfully executed, byte-identical SQL.
+
+    Remove only outer whitespace. Do not normalize literals, case, comments,
+    aliases or plans. This is not a claim that two nondeterministic executions
+    would produce identical samples.
+    """
+    if (row.get('generation_status') == 'generated' and row.get('baseline_status') == 'ok'
+            and row.get('rewritten_status') == 'ok' and row.get('input_sql', '').strip()
+            and row['input_sql'].strip() == row.get('rewritten_sql', '').strip()):
+        return {'equivalence_status': 'equivalent',
+                'equivalence_reason': 'Original and rewrite are byte-identical SQL after outer whitespace removal',
+                'equivalence_scope': 'identical_sql_semantics',
+                'equivalence_method': 'byte_identical_sql_ignoring_outer_whitespace'}
+    return None
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input',type=Path,default=BASE/'ministral_14b_combined.csv')
@@ -57,6 +74,21 @@ def main():
     with args.baseline.open(newline='') as source:baseline={int(r['query_index']):r for r in csv.DictReader(source)}
     journal=directory/'equivalence.jsonl';observed={}
     if journal.exists():observed={r['query_index']:r for r in read_jsonl(journal)}
+    # Identity proofs cover every successful unchanged query, including previously
+    # attempted comparisons. Keep earlier execution evidence in the journal/diagnostics.
+    with journal.open('a') as identity_log:
+        for row in rows:
+            identity = exact_query_identity(row)
+            index = int(row['query_index'])
+            previous = observed.get(index, {})
+            if identity and previous.get('equivalence_method') != identity['equivalence_method']:
+                record = {**previous, 'query_index': index, **identity,
+                          'equivalence_checked_utc': datetime.now(timezone.utc).isoformat()}
+                if previous:
+                    record['equivalence_previous_execution_status'] = previous.get('equivalence_status')
+                    record['equivalence_previous_execution_reason'] = previous.get('equivalence_reason')
+                identity_log.write(json.dumps(record) + '\n')
+                observed[index] = record
     shared=directory/'databases';shared.mkdir(exist_ok=True);last_publish=0;current=None
     fields=['query_index','equivalence_status','equivalence_reason','equivalence_scope',
         'equivalence_method','equivalence_diagnostics_path','equivalence_checked_utc']

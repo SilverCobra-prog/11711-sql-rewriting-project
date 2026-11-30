@@ -135,7 +135,7 @@ def main():
         subprocess.run(['uv', 'run', 'scripts/verify_rewrite_results.py', '--input', str(output),
             '--output', str(BASE / (prefix + '_equivalence.csv')), '--work-dir', str(run / 'equivalence'),
             '--wait-for', str(run / 'generation_complete.json'), '--tasks-from', str(run / 'inputs.jsonl'),
-            '--baseline', str(baseline_path)], cwd=ROOT, check=True)
+            '--baseline', str(baseline_path), '--upgrade-runner'], cwd=ROOT, check=True)
         subprocess.run([sys.executable, 'scripts/summarize_rewrite_timings.py', '--input', str(output),
             '--output', str(BASE / (prefix + '_timing_comparison.csv'))], cwd=ROOT, check=True)
         summary_path = BASE / (prefix + '_timing_comparison.summary.json')

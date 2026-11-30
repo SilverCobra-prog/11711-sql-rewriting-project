@@ -16,7 +16,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def timing_row(row):
     record={k:row.get(k,'') for k in ('query_index','dataset','query_id','role','model_id','split',
         'rewrite_attempt','baseline_status','rewritten_status','baseline_execution_ms',
-        'rewritten_execution_ms','equivalence_status','equivalence_reason')}
+        'rewritten_execution_ms','equivalence_status','equivalence_reason','equivalence_method','equivalence_scope')}
     record.update(time_saved_ms='',time_reduction_percent='',speedup_baseline_over_rewrite='',
         correctness_qualified=False)
     if row['baseline_status']!='ok' or row['rewritten_status']!='ok':return record
@@ -63,7 +63,7 @@ def main():
         'csv_sha256':hashlib.sha256(args.output.read_bytes()).hexdigest(),
         'formulas':{'time_saved_ms':'baseline_ms - rewrite_ms','time_reduction_percent':'100 * (baseline_ms - rewrite_ms) / baseline_ms',
                     'speedup_baseline_over_rewrite':'baseline_ms / rewrite_ms'},
-        'scope':'Observed single-sample timings. Aggregates include only successful executions with equivalent outputs on loaded test data. Unverified checks may still be pending; not a repeated paired performance trial.'}
+        'scope':'Observed single-sample timings. Aggregates include only successful executions verified equivalent by the recorded method (loaded-data output comparison or identical SQL semantics). Unverified checks may still be pending; not a repeated paired performance trial.'}
     temporary=args.output.with_suffix('.summary.json.part');temporary.write_text(json.dumps(summary,indent=2)+'\n')
     temporary.replace(args.output.with_suffix('.summary.json'))
     print(json.dumps(summary,indent=2))
