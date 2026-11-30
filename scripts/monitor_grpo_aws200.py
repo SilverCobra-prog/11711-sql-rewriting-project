@@ -72,7 +72,13 @@ def main():
         if verified['status']!='compatibility_complete' or any(r['optimizer_steps']!=2 or r['stopped_by_wall_clock'] for r in receipts):
             raise ValueError('Compatibility receipt did not prove two completed updates')
         if any(r['vllm_rollouts'] for r in receipts):raise ValueError('Unexpected compatibility backend')
+        kernel_receipt=WORK/'compatibility-kernel-build.json'
+        s3.download_file(BUCKET,compatibility['prefix']+'/artifacts/kernel-build.json',str(kernel_receipt))
+        kernel=json.loads(kernel_receipt.read_text())
+        if kernel['status']!='ready':raise ValueError('AWS fast kernel check failed')
         save(WORK/'compatibility-ok.json',{'optimizer_steps':2,'source_bundle_sha256':compatibility['source_bundle_sha256'],
+            'input_manifest_sha256':checksum(WORK/'compatibility-downloaded/inputs/manifest.json'),
+            'kernel_sha256':kernel['reused_wheel_sha256'],
             'job_name':compatibility['job_name'],'gpu':receipts[0]['gpu'],'candidate_counts':[3,8]})
         path=WORK/'launch.json';settings=json.loads(path.read_text()) if path.exists() else launch(False)
         completed=wait(settings,'training')

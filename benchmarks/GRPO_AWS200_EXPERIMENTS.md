@@ -1,6 +1,6 @@
 # Four-L4, 200-query GRPO pilots
 
-Status: preparing the single-L4 compatibility test; four-GPU training has not started. This design is recorded before observing new model outputs.
+Status: AWS accepted single-L4 job `qwen-grpo200-compat-20261130175116-cda307`; its latest observed state is Pending, waiting for capacity. Four-GPU training has not started. The supervisor will verify both group sizes, source, frozen input and kernel hashes before submitting the four-L4 job. This design was recorded before observing new model outputs.
 
 The user requested four parallel 200-query pilots with Qwen3.5-9B, then removed the project runtime cutoff. AWS account `617847241307`, region `us-east-2`. Training uses one SageMaker `ml.g6.12xlarge` instance containing four L4 GPUs. There is no inference endpoint or warm pool. SageMaker releases the managed instance after the container exits successfully or fails.
 

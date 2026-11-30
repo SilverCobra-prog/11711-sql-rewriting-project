@@ -105,6 +105,10 @@ def launch(compatibility=False):
         proof=json.loads((WORK/'compatibility-ok.json').read_text())
         if proof['source_bundle_sha256']!=checksum(WORK/'source-bundle.zip') or proof['optimizer_steps']!=2 or proof['candidate_counts']!=[3,8]:
             raise ValueError('A successful compatibility test of this exact source is required')
+        if proof['input_manifest_sha256']!=checksum(BASE/'grpo/aws200-v1/manifest.json'):
+            raise ValueError('Frozen inputs changed after compatibility')
+        if proof['kernel_sha256']!=json.loads((WORK/'kernel/receipt.json').read_text())['sha256']:
+            raise ValueError('Kernel changed after compatibility')
     name='qwen-grpo200-'+('compat-' if compatibility else '')+datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')+'-'+uuid.uuid4().hex[:6]
     prefix='datasets/v1/experiments/'+VERSION+'/'+name
     role_name='QwenGrpo200-'+name.removeprefix('qwen-grpo200-')
