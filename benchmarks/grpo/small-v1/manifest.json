@@ -1,0 +1,125 @@
+{
+  "version": "grpo-small-v1",
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "train_queries": 40,
+  "validation_queries": 32,
+  "headroom_train_indices": [
+    5971,
+    4285,
+    6165,
+    4680,
+    6180,
+    4542,
+    5207,
+    4306,
+    5651,
+    4675,
+    5757,
+    4696,
+    5099,
+    4434,
+    5480,
+    4703
+  ],
+  "arms": [
+    {
+      "id": "sql-current-3g-5s",
+      "input_mode": "sql",
+      "reward_mode": "current",
+      "generations": 3,
+      "steps": 5
+    },
+    {
+      "id": "explain-current-3g-5s",
+      "input_mode": "explain",
+      "reward_mode": "current",
+      "generations": 3,
+      "steps": 5
+    },
+    {
+      "id": "explain-speed-3g-10s",
+      "input_mode": "explain",
+      "reward_mode": "speed",
+      "generations": 3,
+      "steps": 10
+    },
+    {
+      "id": "explain-speed-8g-5s",
+      "input_mode": "explain",
+      "reward_mode": "speed",
+      "generations": 8,
+      "steps": 5
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "base-sql",
+      "input_mode": "sql",
+      "adapter": null
+    },
+    {
+      "id": "base-explain",
+      "input_mode": "explain",
+      "adapter": null
+    },
+    {
+      "id": "sql-current-3g-5s",
+      "input_mode": "sql",
+      "adapter": "sql-current-3g-5s/adapter"
+    },
+    {
+      "id": "explain-current-3g-5s",
+      "input_mode": "explain",
+      "adapter": "explain-current-3g-5s/adapter"
+    },
+    {
+      "id": "explain-speed-3g-5s",
+      "input_mode": "explain",
+      "adapter": "explain-speed-3g-10s/step5-adapter"
+    },
+    {
+      "id": "explain-speed-3g-10s",
+      "input_mode": "explain",
+      "adapter": "explain-speed-3g-10s/adapter"
+    },
+    {
+      "id": "explain-speed-8g-5s",
+      "input_mode": "explain",
+      "adapter": "explain-speed-8g-5s/adapter"
+    }
+  ],
+  "selection_seed": "grpo-small-v1",
+  "source_split_sha256": {
+    "execution_tasks.jsonl": "fc1927d5c51b222d70861326d7002a167d3f98e2545d7421ec097903e33be222",
+    "id_test.jsonl": "0a762660d30f5316c92f60884d399f5115268e45eb476f2ad2185ca3ee1ce5d0",
+    "ood_test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "replaced_for_overlap.jsonl": "e15cbd9bd176a692069b1efa0bb3ebf08aeb4a7e4083944fc348857cc563c71d",
+    "test.jsonl": "845d9d36a4ffc003db46d7c1978c6a18827a44c45bed30ec202897809762b79c",
+    "train.jsonl": "632633de2276448ee9a7d4b0c0e5634337677aebbd1a9341fb02bb2d0758eb10",
+    "validation.jsonl": "9fb402b66bd18324b462c9d6289db73362d06b7563c44c4a764a851db5debe6e"
+  },
+  "train_rejections": {
+    "outside_training_timing_band": 365,
+    "ValueError": 29,
+    "InterruptException": 2,
+    "empty_unstable_or_slow_dev": 2
+  },
+  "validation_rejections": {
+    "empty_unstable_or_slow_dev": 24,
+    "BinderException": 1,
+    "ValueError": 5,
+    "too_many_sql_tokens": 1
+  },
+  "tokenizer_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+  "files": {
+    "train.jsonl": "2e2a44314d19ad52cca389f0bb0aa2706cdf3ba2ac3962f0d8e93a5dc2eb4c1b",
+    "train_manifest.json": "795878ee261af62914a7fabdcc5e816aa285863ada2654a6c9bf6e50da2ce996",
+    "validation.jsonl": "008534c851bea9a1bcb61c44a6a19a7ce074d95747e05751c209d03675e56165"
+  },
+  "selection": "Original SQL only; nonempty stable dev results, <=10000 rows, <=700 SQL tokens, <=1s dev; training median-of-three timing between 50ms and 1s; validation timing <=10s; balanced schemas and prefixes",
+  "test_use": "Disjointness signatures only; no generation, training, reward or tuning",
+  "max_gpu_hours": 4,
+  "max_compute_units": 40,
+  "scope": "Single-seed small diagnostic. Validation subset only; not the 1121-case test benchmark."
+}

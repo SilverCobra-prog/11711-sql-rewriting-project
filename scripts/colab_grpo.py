@@ -136,7 +136,7 @@ def make_reward(env, log_path, max_tokens):
 
 
 def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_rate,
-          vllm_rollouts=False, verification_workers=2, vllm_probe=False):
+          vllm_rollouts=False, verification_workers=2, vllm_probe=False, pilot=None):
     import importlib.metadata
     import torch
     from datasets import Dataset
@@ -149,10 +149,20 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     run.mkdir(parents=True, exist_ok=True); train_dir.mkdir(parents=True, exist_ok=True)
     if (run / TRAINING_RECEIPT).exists():
         raise ValueError('Training already finished for this run; use a new work directory')
+    pilot = pilot or {}
+    generations = int(pilot.get('generations', NUM_GENERATIONS))
+    input_mode = pilot.get('input_mode', 'explain')
+    if input_mode not in ('sql', 'explain') or pilot.get('reward_mode', 'current') not in ('current', 'speed'):
+        raise ValueError('Unknown pilot configuration')
+    from grpo_small_common import microbatch, speed_only_reward
+    batch_size, accumulation = microbatch(generations)
     tasks, manifest = load_tasks()
     sets, db_receipt = build_databases(db_dir)
     env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None, orig_timeout_s=60.0,
                   verify_workers=verification_workers, **REWARD_SETTINGS)
+    if pilot.get('reward_mode') == 'speed':
+        env.configure(correct_bonus=0.0, w_speed=1.0, w_resource=0.0)
+        env.speed_reward = speed_only_reward
     for task in tasks:
         s = sets[task['schema']]
         env.register_task_dbs(str(task['query_index']), s['dev'], s['timing'], s['verify'])
@@ -166,7 +176,11 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     previous_pool.write_text(pool_rows)
     from grpo_explain import training_inputs
     analysis_inputs = training_inputs(pool, sets, env, run / 'train_explain_analyze.jsonl')
-    dataset = Dataset.from_list([{'prompt': [{'role': 'user', 'content': prompt_content(t['sql'], analysis_inputs[str(t['query_index'])])}],
+    from grpo_common import instruction
+    def sql_prompt(sql):
+        return [{'role': 'user', 'content': instruction() + '\n<sql>\n' + sql + '\n</sql>'}]
+    dataset = Dataset.from_list([{'prompt': sql_prompt(t['sql']) if input_mode == 'sql' else
+                                  [{'role': 'user', 'content': prompt_content(t['sql'], analysis_inputs[str(t['query_index'])])}],
                                   'sql': t['sql'], 'task_id': str(t['query_index'])} for t in pool])
     # Last guard on exactly what the trainer will see: no index, SQL or query family of the
     # frozen test set (the zero-shot inputs) may reach a prompt or reward.
@@ -176,8 +190,14 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, padding_side='left')
     from grpo_explain import fit_training_prompt
-    dataset = dataset.map(lambda row: {'prompt': fit_training_prompt(row['sql'],
-        analysis_inputs[row['task_id']], tokenizer, MAX_COMPLETION_TOKENS)})
+    if input_mode == 'explain':
+        dataset = dataset.map(lambda row: {'prompt': fit_training_prompt(row['sql'],
+            analysis_inputs[row['task_id']], tokenizer, MAX_COMPLETION_TOKENS)})
+    for row in dataset:
+        ids = tokenizer.apply_chat_template(row['prompt'], tokenize=True, add_generation_prompt=True,
+            enable_thinking=False, return_dict=False)
+        if len(ids) + MAX_COMPLETION_TOKENS > 4096:
+            raise ValueError('Pilot prompt exceeds unchanged context budget')
     prompt_rows = ''.join(json.dumps({'task_id': row['task_id'], 'input_sha256': digest(row['sql']),
         'messages': row['prompt']}) + '\n' for row in dataset)
     frozen_prompts = run / 'train_prompt_inputs.jsonl'
@@ -194,15 +214,15 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         model.name_or_path = snapshot_download(MODEL, revision=REVISION)
     config = GRPOConfig(
         output_dir=str(train_dir / 'checkpoints'), seed=0, data_seed=0,
-        loss_type='grpo', beta=0.0, num_generations=NUM_GENERATIONS,
-        per_device_train_batch_size=NUM_GENERATIONS, gradient_accumulation_steps=PROMPTS_PER_UPDATE,
+        loss_type='grpo', beta=0.0, num_generations=generations,
+        per_device_train_batch_size=batch_size, gradient_accumulation_steps=accumulation,
         max_completion_length=MAX_COMPLETION_TOKENS, mask_truncated_completions=True,
         temperature=1.0, top_p=1.0, shuffle_dataset=False,
         chat_template_kwargs={'enable_thinking': False},
         learning_rate=learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=max_steps, bf16=True, gradient_checkpointing=True,
         **rollout_options(vllm_rollouts), logging_steps=1, log_completions=False, report_to='none',
-        save_strategy='steps', save_steps=10, save_total_limit=2, remove_unused_columns=False)
+        save_strategy='steps', save_steps=int(pilot.get('save_steps', 10)), save_total_limit=2, remove_unused_columns=False)
     peft_config = LoraConfig(r=lora_rank, lora_alpha=2 * lora_rank, lora_dropout=0.0,
                              target_modules='all-linear', task_type='CAUSAL_LM')
     deadline = time.monotonic() + train_hours * 3600
@@ -213,8 +233,12 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
                 log.write(json.dumps({'step': state.global_step, 'utc': now(), **(logs or {})}) + '\n')
 
         def on_step_end(self, args, state, control, **kwargs):
-            save(run / 'training_progress.json', {'step': state.global_step, 'max_steps': max_steps,
-                                                   'updated_utc': now()})
+            progress = {'step': state.global_step, 'max_steps': max_steps,
+                        'training_elapsed_seconds': time.monotonic() - started,
+                        'process_peak_cuda_allocated_bytes': torch.cuda.max_memory_allocated(), 'updated_utc': now()}
+            save(run / 'training_progress.json', progress)
+            with (run / 'training_steps.jsonl').open('a') as stream:
+                stream.write(json.dumps(progress) + '\n')
             if time.monotonic() > deadline:
                 control.should_training_stop = True   # wall-clock budget; keep the adapter so far
 
@@ -223,6 +247,8 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset, processing_class=tokenizer,
                           peft_config=peft_config, callbacks=[Budget()],
                           reward_funcs=make_reward(env, run / 'reward_log.jsonl', MAX_COMPLETION_TOKENS))
+    from grpo_vllm import adapter_hash
+    initial_adapter_sha256 = adapter_hash({n: p for n, p in trainer.model.named_parameters() if 'lora_' in n})
     started = time.monotonic()
     if vllm_rollouts:
         audit_sync(trainer, run)
@@ -238,7 +264,8 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     software = {n: importlib.metadata.version(n) for n in
                 ('trl', 'peft', 'transformers', 'torch', 'accelerate', 'datasets', 'bitsandbytes', 'duckdb')}
     receipt = {'experiment': EXPERIMENT, 'model_id': MODEL, 'model_revision': REVISION,
-        'algorithm': 'GRPO', 'num_generations': NUM_GENERATIONS, 'prompts_per_update': PROMPTS_PER_UPDATE,
+        'algorithm': 'GRPO', 'num_generations': generations, 'prompts_per_update': PROMPTS_PER_UPDATE,
+        'pilot': pilot, 'initial_adapter_sha256': initial_adapter_sha256,
         'optimizer_steps': trainer.state.global_step, 'max_steps': max_steps,
         'stopped_by_wall_clock': trainer.state.global_step < max_steps, 'train_hours_limit': train_hours,
         'train_seconds': time.monotonic() - started, 'prompts_seen': trainer.state.global_step * PROMPTS_PER_UPDATE,
@@ -246,12 +273,14 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'config': {'loss_type': 'grpo', 'beta': 0.0, 'learning_rate': learning_rate, 'lora_rank': lora_rank,
                    'lora_alpha': 2 * lora_rank, 'target_modules': 'all-linear', 'base_quantization': QUANTIZATION,
                    'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': MAX_COMPLETION_TOKENS,
-                   'thinking': False, 'prompt': INPUT_POLICY,
+                   'thinking': False, 'prompt': INPUT_POLICY if input_mode == 'explain' else 'sql-only',
+                   'per_device_train_batch_size': batch_size, 'gradient_accumulation_steps': accumulation,
+                   'effective_reward_weights': {'correct_bonus': env.CFG.correct_bonus, 'speed': env.CFG.w_speed, 'resource': env.CFG.w_resource},
                    'train_explain_analyze_sha256': checksum(run / 'train_explain_analyze.jsonl'),
                    'train_prompt_inputs_sha256': checksum(run / 'train_prompt_inputs.jsonl'),
-                   'reward': 'duckrl.env.score; -2 unparsed/incomplete/invalid/non-equivalent/timeout, '
-                             '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources',
-                   'reward_version': REWARD_VERSION, 'reward_settings': REWARD_SETTINGS,
+                   'reward': ('speed-only clipped log2 with neutral band; bad=-2, copy/plan=0' if pilot.get('reward_mode') == 'speed' else 'duckrl.env.score; -2 unparsed/incomplete/invalid/non-equivalent/timeout, '
+                             '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources'),
+                   'reward_version': REWARD_VERSION if pilot.get('reward_mode') != 'speed' else 'pilot_speed_log2', 'reward_settings': REWARD_SETTINGS,
                    'verification_timeout_seconds': None, 'completion_length_penalty': False},
         'vllm_rollouts': vllm_rollouts, 'verification_workers': verification_workers,
         'resumed_from_checkpoint': resume, 'test_set_leakage_check': leakage_check,

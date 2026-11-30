@@ -25,7 +25,7 @@ from grpo_common import (ARTIFACT_PREFIX, EXPERIMENT, NUM_GENERATIONS, REWARD_VE
 WORK = ROOT / 'benchmarks/results' / WORK_NAME
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
 PUBLIC = ROOT / 'benchmarks' / (ARTIFACT_PREFIX + '.status.json')
-SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py', 'grpo_vllm.py', 'grpo_explain.py',
+SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py', 'grpo_vllm.py', 'grpo_explain.py', 'grpo_small_common.py',
            'colab_grpo_bootstrap.py', 'create_dataset_splits.py', 'sagemaker_zero_shot.py', 'benchmark_duckdb.py', 'blind_rewrite_pass.py', 'duckdb_compat.py',
            'execute_all_queries.py', 'query_diagnostics.py')
 
