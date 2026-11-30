@@ -26,6 +26,17 @@ class AwsPilotTests(unittest.TestCase):
         self.assertEqual([a['generations'] for a in COMPAT],[3,8])
         self.assertTrue(all(a['steps']==2 and a['unique_training_prompts']==8 and a['train_hours']==0 for a in COMPAT))
 
+    def test_benchmark_rewrites_keep_the_requested_four_times_cutoff(self):
+        from unittest.mock import patch
+        import evaluate_grpo_small as evaluator
+        observed=[]
+        def run(cur,sql,limit):
+            observed.append((sql,limit))
+            return [(1,)],.1 if sql=='original' else .2
+        with patch.object(evaluator.env,'_run',run):result=evaluator.paired(None,'original','rewrite')
+        self.assertEqual(result['speedup'],.5)
+        self.assertTrue(all(abs(limit-.4)<1e-9 for sql,limit in observed if sql=='rewrite'))
+
     def test_frozen_train_and_validation_are_disjoint_from_all_test_families(self):
         manifest,train,val=load_frozen(BASE/'grpo/aws200-v1')
         self.assertEqual((len(train),len(val)),(200,32))

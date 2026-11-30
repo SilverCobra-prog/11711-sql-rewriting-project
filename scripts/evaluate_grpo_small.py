@@ -24,20 +24,27 @@ from duckrl import db, env
 
 
 def paired(cur, original, rewrite):
-    env._run(cur, original, 60)
-    env._run(cur, rewrite, 60)
+    _,warm=env._run(cur, original, 60)
+    limit=4*warm
+    def rewritten(deadline):
+        try:return env._run(cur,rewrite,deadline)
+        except Exception as error:
+            if type(error).__name__=='InterruptException':raise TimeoutError('Rewrite exceeded 4x measured original runtime') from error
+            raise
+    rewritten(limit)
     times = {'original': [], 'rewrite': []}
     before = process_sample()
     for i in range(5):
         order = [('original',original),('rewrite',rewrite)]
         for label,sql in (reversed(order) if i%2 else order):
-            _, seconds = env._run(cur, sql, 60)
+            deadline=4*statistics.median(times['original'])/1000 if times['original'] else limit
+            _, seconds = rewritten(deadline) if label=='rewrite' else env._run(cur, sql, 60)
             times[label].append(seconds*1000)
     after = process_sample()
     a,b=statistics.median(times['original']),statistics.median(times['rewrite'])
     elapsed=after['monotonic']-before['monotonic']
     cpu=sum(after[k]-before[k] for k in ['cpu_user_seconds','cpu_system_seconds'])
-    return {'original_median_ms':a,'rewrite_median_ms':b,'speedup':a/b,'samples_ms':times,
+    return {'original_median_ms':a,'rewrite_median_ms':b,'speedup':a/b,'samples_ms':times,'rewrite_timeout_factor':4,
         'paired_measurement_wall_seconds':elapsed,'paired_process_cpu_seconds':cpu,
         'paired_process_cpu_utilization_percent':100*cpu/elapsed,
         'paired_process_disk_read_bytes':after.get('disk_read_bytes',0)-before.get('disk_read_bytes',0),
@@ -61,9 +68,19 @@ def check(source, candidate, sets, output):
     record['trivial_ast'] = env._strip_locations(env.parse_select(dev_cur, source['sql'])) == env._strip_locations(env.parse_select(dev_cur, candidate))
     cur=env._db(sets['timing']).cursor()
     record['plan_changed']=env.plan_fingerprint(cur,source['sql'])!=env.plan_fingerprint(cur,candidate)
-    record.update(paired(cur,source['sql'],candidate),status='ok')
+    try:record.update(paired(cur,source['sql'],candidate),status='ok')
+    except TimeoutError as error:
+        record.update(status='timeout',reason=str(error),rewrite_timeout_factor=4)
+        return record  # Preserve the already-completed equivalence finding.
     for label,sql in [('original',source['sql']),('rewrite',candidate)]:
-        raw=env.profile_json(cur,sql,60)
+        deadline=60 if label=='original' else 4*record['original_median_ms']/1000
+        try:raw=env.profile_json(cur,sql,deadline)
+        except Exception as error:
+            if type(error).__name__!='InterruptException':raise
+            record[label+'_profile_status']='timeout'
+            record['reason']=label+' profiler exceeded its execution guard; paired timings retained'
+            continue
+        record[label+'_profile_status']='ok'
         save(output/(label+'-profile.json'),raw)
         record[label+'_duckdb_metrics']={k:raw.get(k) for k in ['latency','cpu_time','system_peak_buffer_memory','system_peak_temp_dir_size','total_bytes_read','total_bytes_written','cumulative_rows_scanned']}
     return record
@@ -189,7 +206,7 @@ def main():
         'limitations':'Single seed and tiny validation sample; diagnostic, not statistical significance or test performance.',
         'gpu_run':status,'input_manifest_sha256':checksum(directory/'inputs/manifest.json')}
     save(directory/'small_experiments.summary.json',final)
-    fields=['arm','query_index','draw','schema','status','equivalence_status','equivalence_method','reason','trivial_ast','plan_changed','original_median_ms','rewrite_median_ms','speedup','samples_ms','original_duckdb_metrics','rewrite_duckdb_metrics','paired_process_cpu_seconds','paired_process_cpu_utilization_percent','paired_process_disk_read_bytes','paired_process_disk_write_bytes']
+    fields=['arm','query_index','draw','schema','status','equivalence_status','equivalence_method','reason','trivial_ast','plan_changed','original_median_ms','rewrite_median_ms','speedup','rewrite_timeout_factor','samples_ms','original_profile_status','rewrite_profile_status','original_duckdb_metrics','rewrite_duckdb_metrics','paired_process_cpu_seconds','paired_process_cpu_utilization_percent','paired_process_disk_read_bytes','paired_process_disk_write_bytes']
     with (directory/'small_experiments.csv').open('w',newline='') as target:
         writer=csv.DictWriter(target,fieldnames=fields);writer.writeheader()
         for row in all_rows:
