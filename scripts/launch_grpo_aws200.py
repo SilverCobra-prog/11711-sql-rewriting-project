@@ -41,7 +41,7 @@ def create_payload():
     if checksum(run/'inputs/manifest.json')!=checksum(BASE/'grpo/aws200-v1/manifest.json'):
         raise ValueError('Prepared inputs differ from the frozen manifest')
     original=legacy.SCRIPTS
-    legacy.SCRIPTS=tuple(dict.fromkeys([*original,'grpo_small_suite.py','grpo_small_common.py','grpo_aws200.py']))
+    legacy.SCRIPTS=tuple(dict.fromkeys([*original,'grpo_small_suite.py','grpo_small_common.py','grpo_aws200.py','grpo_vllm_sweep.py']))
     try:source,_=legacy.bundle()
     finally:legacy.SCRIPTS=original
     (WORK/'source-bundle.zip').write_bytes(source)
@@ -81,13 +81,13 @@ def role_documents(name,prefix):
     return trust,policy
 
 
-def launch(compatibility=False):
+def launch(compatibility=False, sweep=False):
     cfg=Config(connect_timeout=10,read_timeout=60,retries={'total_max_attempts':3,'mode':'standard'},
                max_pool_connections=8,user_agent_appid='AWSSkill-SageMaker')
     session=boto3.Session(profile_name='default',region_name=REGION)
     if session.client('sts',config=cfg).get_caller_identity()['Account']!=ACCOUNT:raise ValueError('Wrong AWS account')
-    instance='ml.g6.2xlarge' if compatibility else INSTANCE
-    quota_code='L-A1025C0C' if compatibility else 'L-50B5B169'
+    instance='ml.g6.4xlarge' if sweep else 'ml.g6.2xlarge' if compatibility else INSTANCE
+    quota_code='L-07B51BA0' if sweep else 'L-A1025C0C' if compatibility else 'L-50B5B169'
     quotas=session.client('service-quotas',config=cfg)
     quota=quotas.get_service_quota(ServiceCode='sagemaker',QuotaCode=quota_code)['Quota']
     if quota['Value']<1:raise ValueError('Four-L4 training quota unavailable')
@@ -96,12 +96,12 @@ def launch(compatibility=False):
     if len(runtime_quotas)!=1:raise ValueError('Cannot verify AWS-required account runtime ceiling')
     service_runtime=int(runtime_quotas[0]['Value'])
     sm=session.client('sagemaker',config=cfg);s3=session.client('s3',config=cfg);iam=session.client('iam',config=cfg)
-    existing=WORK/('compatibility-launch.json' if compatibility else 'launch.json')
+    existing=WORK/('vllm-sweep-launch.json' if sweep else 'compatibility-launch.json' if compatibility else 'launch.json')
     if existing.exists():
         old=json.loads(existing.read_text());current=sm.describe_training_job(TrainingJobName=old['job_name'])
         raise ValueError('Existing pilot submission: '+current['TrainingJobStatus']+'; inspect before launching again')
     package=create_payload()
-    if not compatibility:
+    if not compatibility and not sweep:
         proof=json.loads((WORK/'compatibility-ok.json').read_text())
         if proof['source_bundle_sha256']!=checksum(WORK/'source-bundle.zip') or proof['optimizer_steps']!=2 or proof['candidate_counts']!=[3,8]:
             raise ValueError('A successful compatibility test of this exact source is required')
@@ -109,18 +109,22 @@ def launch(compatibility=False):
             raise ValueError('Frozen inputs changed after compatibility')
         if proof['kernel_sha256']!=json.loads((WORK/'kernel/receipt.json').read_text())['sha256']:
             raise ValueError('Kernel changed after compatibility')
-    name='qwen-grpo200-'+('compat-' if compatibility else '')+datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')+'-'+uuid.uuid4().hex[:6]
+    name='qwen-grpo200-'+('sweep-' if sweep else 'compat-' if compatibility else '')+datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')+'-'+uuid.uuid4().hex[:6]
     prefix='datasets/v1/experiments/'+VERSION+'/'+name
     role_name='QwenGrpo200-'+name.removeprefix('qwen-grpo200-')
     trust,policy=role_documents(name,prefix)
+    from grpo_vllm_sweep import CONFIGS
+    sweep_arms=[{'id':c['id']+f'-{g}g'} for c in CONFIGS for g in [3,8]]
+    backend=proof.get('backend','transformers') if not compatibility and not sweep else 'vllm' if sweep else 'transformers'
     settings={'job_name':name,'version':VERSION,'region':REGION,'bucket':BUCKET,'prefix':prefix,
-        'image':IMAGE,'instance_type':instance,'instance_count':1,'gpu_count':1 if compatibility else 4,'arms':ARMS,
-        'mode':'compatibility' if compatibility else 'pilots','active_arms':COMPAT if compatibility else ARMS,
-        'backend':'transformers','backend_reason':'Existing L4 vLLM probe exhausted KV-cache memory at utilization0.4; avoid repeating a known failing probe on four paid GPUs',
+        'image':IMAGE,'instance_type':instance,'instance_count':1,'gpu_count':1 if compatibility or sweep else 4,'arms':ARMS,
+        'mode':'vllm_sweep' if sweep else 'compatibility' if compatibility else 'pilots','active_arms':sweep_arms if sweep else COMPAT if compatibility else ARMS,
+        'backend':backend,'engine_overrides':proof.get('engine_overrides') if not compatibility and not sweep else None,
+        'backend_reason':'Selected by an audited two-update test on both candidate group sizes' if not compatibility and not sweep else 'Single-L4 backend compatibility testing',
         'payload_sha256':checksum(package),'source_bundle_sha256':checksum(WORK/'source-bundle.zip'),
         'runtime_cap_seconds':None,'aws_required_max_runtime_seconds':service_runtime,
         'training_prompts_per_arm':200,'validation_queries':32,'test_queries_used':0,
-        'hourly_compute_usd':'1.222' if compatibility else '5.752','created_utc':datetime.now(timezone.utc).isoformat()}
+        'hourly_compute_usd':'1.654' if sweep else '1.222' if compatibility else '5.752','created_utc':datetime.now(timezone.utc).isoformat()}
     save(WORK/'launch-preview.json',settings);save(WORK/'role-trust.json',trust);save(WORK/'role-permissions.json',policy)
     # All material input transfers finish before any GPU job is submitted.
     for path,key in [(package,'payload.tar.gz'),(ROOT/'scripts/aws200_bootstrap.py','bootstrap.py'),(WORK/'launch-preview.json','launch.json')]:
@@ -140,7 +144,7 @@ def launch(compatibility=False):
         'Environment':{'AWS_SDK_UA_APP_ID':'AWSSkill-SageMaker','HF_HUB_DISABLE_TELEMETRY':'1'},
         'ProfilerConfig':{'DisableProfiler':True},
         'Tags':[{'Key':'Project','Value':'sql-rewriting'},{'Key':'Experiment','Value':VERSION}]}
-    save(WORK/('compatibility-request.json' if compatibility else 'request.json'),request)
+    save(WORK/('vllm-sweep-request.json' if sweep else 'compatibility-request.json' if compatibility else 'request.json'),request)
     # IAM propagation is checked by bounded retries of the idempotent same name.
     import time
     for attempt in range(6):
@@ -151,7 +155,7 @@ def launch(compatibility=False):
             time.sleep(5)
     settings.update(role_arn=role['Arn'],training_job_arn=response['TrainingJobArn'])
     save(existing,settings)
-    status={'status':'compatibility_submitted' if compatibility else 'submitted',**settings}
+    status={'status':'vllm_sweep_submitted' if sweep else 'compatibility_submitted' if compatibility else 'submitted',**settings}
     save(BASE/'grpo_aws200.status.json',status)
     main_bench=WORK.resolve().parents[1]
     if main_bench!=BASE:save(main_bench/'grpo_aws200.status.json',status)
@@ -160,10 +164,10 @@ def launch(compatibility=False):
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('action',choices=['package','launch']);parser.add_argument('--compatibility',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('action',choices=['package','launch']);parser.add_argument('--compatibility',action='store_true');parser.add_argument('--sweep',action='store_true');args=parser.parse_args()
     WORK.mkdir(parents=True,exist_ok=True)
     if args.action=='package':print(create_payload())
-    else:launch(args.compatibility)
+    else:launch(args.compatibility,args.sweep)
 
 
 if __name__=='__main__':main()

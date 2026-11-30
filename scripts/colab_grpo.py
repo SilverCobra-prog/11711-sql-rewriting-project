@@ -154,6 +154,9 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         raise ValueError('Training already finished for this run; use a new work directory')
     pilot = pilot or {}
     generations = int(pilot.get('generations', NUM_GENERATIONS))
+    completion_tokens = int(pilot.get('max_completion_tokens', MAX_COMPLETION_TOKENS))
+    context_limit = int(pilot.get('context_limit', 4096))
+    if not 0 < completion_tokens < context_limit:raise ValueError('Invalid generation/context budget')
     input_mode = pilot.get('input_mode', 'explain')
     if input_mode not in ('sql', 'explain') or pilot.get('reward_mode', 'current') not in ('current', 'speed'):
         raise ValueError('Unknown pilot configuration')
@@ -195,11 +198,11 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     from grpo_explain import fit_training_prompt
     if input_mode == 'explain':
         dataset = dataset.map(lambda row: {'prompt': fit_training_prompt(row['sql'],
-            analysis_inputs[row['task_id']], tokenizer, MAX_COMPLETION_TOKENS)})
+            analysis_inputs[row['task_id']], tokenizer, completion_tokens, context_limit)})
     for row in dataset:
         ids = tokenizer.apply_chat_template(row['prompt'], tokenize=True, add_generation_prompt=True,
             enable_thinking=False, return_dict=False)
-        if len(ids) + MAX_COMPLETION_TOKENS > 4096:
+        if len(ids) + completion_tokens > context_limit:
             raise ValueError('Pilot prompt exceeds unchanged context budget')
     prompt_rows = ''.join(json.dumps({'task_id': row['task_id'], 'input_sha256': digest(row['sql']),
         'messages': row['prompt']}) + '\n' for row in dataset)
@@ -211,7 +214,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4',
             bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16),
         dtype=torch.bfloat16, device_map={'': 0})
-    from grpo_vllm import rollout_options, audit_sync, validate_probe, install_adapter_sync, benchmark_rollouts
+    from grpo_vllm import rollout_options, audit_sync, validate_probe, install_adapter_sync, benchmark_rollouts, engine_overrides
     if vllm_rollouts:
         from huggingface_hub import snapshot_download
         model.name_or_path = snapshot_download(MODEL, revision=REVISION)
@@ -219,12 +222,12 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         output_dir=str(train_dir / 'checkpoints'), seed=0, data_seed=0,
         loss_type='grpo', beta=0.0, num_generations=generations,
         per_device_train_batch_size=batch_size, gradient_accumulation_steps=accumulation,
-        max_completion_length=MAX_COMPLETION_TOKENS, mask_truncated_completions=True,
+        max_completion_length=completion_tokens, mask_truncated_completions=True,
         temperature=1.0, top_p=1.0, shuffle_dataset=False,
         chat_template_kwargs={'enable_thinking': False},
         learning_rate=learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=max_steps, bf16=True, gradient_checkpointing=True,
-        **rollout_options(vllm_rollouts), logging_steps=1, log_completions=False, report_to='none',
+        **rollout_options(vllm_rollouts, context_limit=context_limit), logging_steps=1, log_completions=False, report_to='none',
         save_strategy='steps', save_steps=int(pilot.get('save_steps', 10)), save_total_limit=int(pilot.get('save_total_limit', 2)), remove_unused_columns=False)
     peft_config = LoraConfig(r=lora_rank, lora_alpha=2 * lora_rank, lora_dropout=0.0,
                              target_modules='all-linear', task_type='CAUSAL_LM')
@@ -249,7 +252,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         install_adapter_sync(run, audit_base=vllm_probe)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset, processing_class=tokenizer,
                           peft_config=peft_config, callbacks=[Budget()],
-                          reward_funcs=make_reward(env, run / 'reward_log.jsonl', MAX_COMPLETION_TOKENS))
+                          reward_funcs=make_reward(env, run / 'reward_log.jsonl', completion_tokens))
     from grpo_vllm import adapter_hash
     initial_adapter_sha256 = adapter_hash({n: p for n, p in trainer.model.named_parameters() if 'lora_' in n})
     started = time.monotonic()
@@ -275,7 +278,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'gpu': torch.cuda.get_device_name(0), 'software': software,
         'config': {'loss_type': 'grpo', 'beta': 0.0, 'learning_rate': learning_rate, 'lora_rank': lora_rank,
                    'lora_alpha': 2 * lora_rank, 'target_modules': 'all-linear', 'base_quantization': QUANTIZATION,
-                   'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': MAX_COMPLETION_TOKENS,
+                   'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': completion_tokens,'context_limit':context_limit,
                    'thinking': False, 'prompt': INPUT_POLICY if input_mode == 'explain' else 'sql-only',
                    'per_device_train_batch_size': batch_size, 'gradient_accumulation_steps': accumulation,
                    'effective_reward_weights': {'correct_bonus': env.CFG.correct_bonus, 'speed': env.CFG.w_speed, 'resource': env.CFG.w_resource},
@@ -286,6 +289,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
                    'reward_version': REWARD_VERSION if pilot.get('reward_mode') != 'speed' else 'pilot_speed_log2', 'reward_settings': REWARD_SETTINGS,
                    'verification_timeout_seconds': None, 'completion_length_penalty': False},
         'vllm_rollouts': vllm_rollouts, 'verification_workers': verification_workers,
+        'vllm_engine_overrides': engine_overrides() if vllm_rollouts else None,
         'resumed_from_checkpoint': resume, 'test_set_leakage_check': leakage_check,
         'tasks_sha256': manifest['tasks_sha256'], 'train_pool_sha256': checksum(run / 'train_pool.jsonl'),
         'train_pool_size': len(pool), 'timing_filter_skipped': skipped, 'timing_limit_seconds': TIMING_LIMIT_S,

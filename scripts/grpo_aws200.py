@@ -16,9 +16,11 @@ from grpo_common import ROOT,BASE,checksum,read_jsonl
 from grpo_small_common import save,load_frozen
 
 VERSION='grpo-aws200-v1'
-COMMON={'unique_training_prompts':200,'train_hours':0,'save_steps':10,'save_total_limit':6}
+COMMON={'unique_training_prompts':200,'train_hours':0,'save_steps':10,'save_total_limit':6,
+        'max_completion_tokens':2048,'context_limit':5120}
 COMPAT=[{'id':f'compatibility-{g}g','input_mode':'explain','reward_mode':'current','generations':g,
-        'steps':2,'unique_training_prompts':8,'train_hours':0,'save_steps':2} for g in [3,8]]
+        'steps':2,'unique_training_prompts':8,'train_hours':0,'save_steps':2,
+        'max_completion_tokens':2048,'context_limit':5120} for g in [3,8]]
 ARMS=[
     {**COMMON,'id':'sql-current-3g-50s','input_mode':'sql','reward_mode':'current','generations':3,'steps':50},
     {**COMMON,'id':'explain-current-3g-50s','input_mode':'explain','reward_mode':'current','generations':3,'steps':50},
@@ -40,6 +42,7 @@ ACTIVE={};ACTIVE_LOCK=threading.Lock();ABORT=threading.Event()
 def configure():
     import grpo_small_suite as suite
     suite.VERSION=VERSION;suite.ARMS=ARMS;suite.EVALUATIONS=EVALUATIONS
+    suite.COMPLETION_TOKENS=2048;suite.CONTEXT_LIMIT=5120
     return suite
 
 

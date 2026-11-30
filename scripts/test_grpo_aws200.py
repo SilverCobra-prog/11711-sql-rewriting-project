@@ -26,6 +26,24 @@ class AwsPilotTests(unittest.TestCase):
         self.assertEqual([a['generations'] for a in COMPAT],[3,8])
         self.assertTrue(all(a['steps']==2 and a['unique_training_prompts']==8 and a['train_hours']==0 for a in COMPAT))
 
+    def test_larger_completion_budget_preserves_prompt_allowance(self):
+        self.assertTrue(all(a['max_completion_tokens']==2048 and a['context_limit']==5120 for a in ARMS+COMPAT))
+        self.assertTrue(all(a['context_limit']-a['max_completion_tokens']==3072 for a in ARMS+COMPAT))
+
+    def test_vllm_sweep_keeps_sql_only_and_bounds_internal_batches(self):
+        from grpo_vllm_sweep import CONFIGS
+        from grpo_vllm import engine_overrides,rollout_options
+        from unittest.mock import patch
+        import json
+        for config in CONFIGS:
+            value={k:v for k,v in config.items() if k!='id'}
+            self.assertTrue(value['language_model_only'])
+            self.assertEqual(value['limit_mm_per_prompt'],{'image':0,'video':0})
+            self.assertLessEqual(value['max_num_seqs'],4)
+            with patch.dict('os.environ',{'GRPO_VLLM_ENGINE_OVERRIDES':json.dumps(value)}):
+                self.assertEqual(engine_overrides(),value)
+                self.assertEqual(rollout_options(True,5120)['vllm_max_model_length'],5120)
+
     def test_benchmark_rewrites_keep_the_requested_four_times_cutoff(self):
         from unittest.mock import patch
         import evaluate_grpo_small as evaluator

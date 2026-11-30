@@ -4,6 +4,7 @@
 # ///
 """Verify one-L4 compatibility, launch four pilots, grade on CPU, publish results."""
 from datetime import datetime,timezone
+import argparse
 from decimal import Decimal
 import fcntl
 import json
@@ -31,6 +32,7 @@ def progress(**fields):
 
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--sweep',action='store_true');args=parser.parse_args()
     WORK.mkdir(parents=True,exist_ok=True)
     lock=(WORK/'supervisor.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     cfg=Config(connect_timeout=10,read_timeout=60,retries={'total_max_attempts':3,'mode':'standard'},user_agent_appid='AWSSkill-SageMaker')
@@ -64,23 +66,38 @@ def main():
             time.sleep(30)
     awake=subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(__import__('os').getpid())]) if Path('/usr/bin/caffeinate').exists() else None
     try:
-        compat_path=WORK/'compatibility-launch.json'
-        compatibility=json.loads(compat_path.read_text()) if compat_path.exists() else launch(True)
-        compat_state=wait(compatibility,'compatibility_training')
-        download_run(compatibility,WORK/'compatibility-downloaded')
-        verified=json.loads((WORK/'compatibility-downloaded/status.json').read_text())
-        receipts=[json.loads((WORK/f'compatibility-downloaded/arms/compatibility-{g}g/grpo_training.json').read_text()) for g in [3,8]]
-        if verified['status']!='compatibility_complete' or any(r['optimizer_steps']!=2 or r['stopped_by_wall_clock'] for r in receipts):
+        progress(status='preparing_vllm_sweep' if args.sweep else 'preparing_compatibility',gpu_count=0)
+        compat_path=WORK/('vllm-sweep-launch.json' if args.sweep else 'compatibility-launch.json')
+        compatibility=json.loads(compat_path.read_text()) if compat_path.exists() else launch(compatibility=not args.sweep,sweep=args.sweep)
+        compat_state=wait(compatibility,'vllm_sweep' if args.sweep else 'compatibility_training')
+        directory=WORK/('vllm-sweep-downloaded' if args.sweep else 'compatibility-downloaded')
+        download_run(compatibility,directory)
+        verified=json.loads((directory/'status.json').read_text())
+        winner=verified.get('winner') if args.sweep else None
+        if args.sweep and (verified['status']!='sweep_complete' or not winner or not winner['passed']):raise ValueError('No working vLLM configuration')
+        name=winner['id'] if args.sweep else 'compatibility'
+        receipts=[json.loads((directory/f'arms/{name}-{g}g/grpo_training.json').read_text()) for g in [3,8]]
+        if (not args.sweep and verified['status']!='compatibility_complete') or any(r['optimizer_steps']!=2 or r['stopped_by_wall_clock'] for r in receipts):
             raise ValueError('Compatibility receipt did not prove two completed updates')
-        if any(r['vllm_rollouts'] for r in receipts):raise ValueError('Unexpected compatibility backend')
+        if any(r['vllm_rollouts']!=args.sweep for r in receipts):raise ValueError('Unexpected compatibility backend')
+        if args.sweep:
+            for g in [3,8]:
+                audit=json.loads((directory/f'arms/{name}-{g}g/vllm-probe.json').read_text())
+                if not audit['passed']:raise ValueError('LoRA synchronization audit failed')
+            save(BASE/'grpo_vllm_sweep.summary.json',verified)
         kernel_receipt=WORK/'compatibility-kernel-build.json'
         s3.download_file(BUCKET,compatibility['prefix']+'/artifacts/kernel-build.json',str(kernel_receipt))
         kernel=json.loads(kernel_receipt.read_text())
         if kernel['status']!='ready':raise ValueError('AWS fast kernel check failed')
         save(WORK/'compatibility-ok.json',{'optimizer_steps':2,'source_bundle_sha256':compatibility['source_bundle_sha256'],
-            'input_manifest_sha256':checksum(WORK/'compatibility-downloaded/inputs/manifest.json'),
+            'input_manifest_sha256':checksum(directory/'inputs/manifest.json'),
             'kernel_sha256':kernel['reused_wheel_sha256'],
-            'job_name':compatibility['job_name'],'gpu':receipts[0]['gpu'],'candidate_counts':[3,8]})
+            'job_name':compatibility['job_name'],'gpu':receipts[0]['gpu'],'candidate_counts':[3,8],
+            'backend':'vllm' if args.sweep else 'transformers','engine_overrides':winner['engine_overrides'] if args.sweep else None})
+        if args.sweep:(WORK/'HOLD_FULL_LAUNCH').unlink(missing_ok=True)
+        while (WORK/'HOLD_FULL_LAUNCH').exists():
+            progress(status='awaiting_vllm_configuration',gpu_released=True,gpu_count=0)
+            time.sleep(30)
         path=WORK/'launch.json';settings=json.loads(path.read_text()) if path.exists() else launch(False)
         completed=wait(settings,'training')
         save(WORK/'aws-completion.json',json.loads(json.dumps({'compatibility':compat_state,'pilots':completed},default=str)))

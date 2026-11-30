@@ -54,13 +54,16 @@ def main():
         wheel=next(Path('/content/kernel').glob('*.whl'),None)
         namespace['install'](str(wheel) if wheel else None)
         environment=namespace['ENV'];environment['PYTHONPATH']=str(repo/'scripts')
+        if settings.get('engine_overrides'):environment['GRPO_VLLM_ENGINE_OVERRIDES']=json.dumps(settings['engine_overrides'])
         action='compatibility' if settings['mode']=='compatibility' else 'run'
-        subprocess.run([namespace['PYTHON'],'-u',str(repo/'scripts/grpo_aws200.py'),action,'--directory',str(run),
-            '--backend',settings.get('backend','auto')],cwd=repo,env=environment,check=True)
+        command=[namespace['PYTHON'],'-u',str(repo/'scripts/grpo_aws200.py'),action,'--directory',str(run),'--backend',settings.get('backend','auto')]
+        if settings['mode']=='vllm_sweep':command=[namespace['PYTHON'],'-u',str(repo/'scripts/grpo_vllm_sweep.py'),'sweep','--directory',str(run)]
+        subprocess.run(command,cwd=repo,env=environment,check=True)
         # Only small adapters and receipts become model artifacts, not the base.
         model=Path('/opt/ml/model');model.mkdir(exist_ok=True)
         for arm in active_arms:
             source=run/'arms'/arm['id']
+            if not (source/'grpo_training.json').exists():continue
             for name in ['adapter','step50-adapter']:
                 if (source/name).exists():shutil.copytree(source/name,model/arm['id']/name)
             shutil.copy2(source/'grpo_training.json',model/arm['id']/'grpo_training.json')

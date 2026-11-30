@@ -6,16 +6,31 @@ to every generation request. This implementation supports one GPU/process only.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import time
 
 
-def rollout_options(enabled):
+def engine_overrides():
+    """Explicit, auditable memory tuning; unset preserves the existing engine."""
+    raw=os.environ.get('GRPO_VLLM_ENGINE_OVERRIDES')
+    if not raw:return {}
+    value=json.loads(raw)
+    allowed={'gpu_memory_utilization','max_num_seqs','max_num_batched_tokens','enforce_eager',
+             'language_model_only','limit_mm_per_prompt','enable_chunked_prefill','mm_processor_cache_gb'}
+    if set(value)-allowed:raise ValueError('Unsupported rollout override')
+    if not .3<=float(value.get('gpu_memory_utilization',.4))<=.65:raise ValueError('Unsafe colocated memory fraction')
+    for key in ['max_num_seqs','max_num_batched_tokens']:
+        if key in value and (not isinstance(value[key],int) or value[key]<1):raise ValueError('Invalid engine batch bound')
+    return value
+
+
+def rollout_options(enabled, context_limit=4096):
     if not enabled:
         return {'use_vllm': False}
     return {'use_vllm': True, 'vllm_mode': 'colocate', 'vllm_enable_sleep_mode': True,
-        'vllm_gpu_memory_utilization': .4, 'vllm_max_model_length': 4096,
+        'vllm_gpu_memory_utilization': engine_overrides().get('gpu_memory_utilization',.4), 'vllm_max_model_length': context_limit,
         'vllm_tensor_parallel_size': 1}
 
 
@@ -127,6 +142,7 @@ def install_adapter_sync(run, audit_base=False):
         path = Path(run) / 'rollout-adapters'; path.mkdir(parents=True, exist_ok=True)
 
         def create_llm(**kwargs):
+            kwargs.update(engine_overrides())
             kwargs.update(enable_lora=True, max_loras=1, max_cpu_loras=1,
                           max_lora_rank=config.r, lora_dtype='bfloat16', dtype='bfloat16',
                           load_format='bitsandbytes')
@@ -256,7 +272,7 @@ def benchmark_rollouts(trainer, tokenizer, dataset, run, tokens=128):
     prompts = [row['prompt'] for row in list(dataset)[:4] for _ in range(3)]
     encoded = [tokenizer.apply_chat_template(p, tokenize=True, add_generation_prompt=True,
                 enable_thinking=False, return_dict=False) for p in prompts]
-    if any(len(ids) + tokens > 4096 for ids in encoded):
+    if any(len(ids) + tokens > int(backend.max_model_length or 4096) for ids in encoded):
         raise ValueError('Rollout timing probe exceeds the configured context budget')
     training = trainer.model.training
     trainer.model.eval()

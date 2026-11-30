@@ -12,6 +12,8 @@ import zipfile
 
 from grpo_common import ROOT, BASE, MODEL, REVISION, checksum, read_jsonl, digest
 from grpo_small_common import VERSION, ARMS, EVALUATIONS, save, load_frozen
+COMPLETION_TOKENS=1024
+CONTEXT_LIMIT=4096
 
 
 def configure(directory, arm):
@@ -78,10 +80,10 @@ def messages(tokenizer, row, mode, analyses):
     if mode == 'sql':
         result = [{'role': 'user', 'content': instruction() + '\n<sql>\n' + row['sql'] + '\n</sql>'}]
     else:
-        result = fit_training_prompt(row['sql'], bounded(analyses[str(row['query_index'])]), tokenizer, 1024)
+        result = fit_training_prompt(row['sql'], bounded(analyses[str(row['query_index'])]), tokenizer, COMPLETION_TOKENS, CONTEXT_LIMIT)
     ids = tokenizer.apply_chat_template(result, tokenize=True, add_generation_prompt=True,
                                         enable_thinking=False, return_dict=False)
-    if len(ids) + 1024 > 4096:
+    if len(ids) + COMPLETION_TOKENS > CONTEXT_LIMIT:
         raise ValueError('Input exceeds the frozen context budget')
     return result, ids
 
@@ -114,7 +116,7 @@ def generate(directory, eval_id):
     eos = set(raw_eos if isinstance(raw_eos, list) else [raw_eos])
     provenance = {'model': MODEL, 'revision': REVISION, 'adapter_sha256': adapter_sha,
         'input_mode': config['input_mode'], 'gpu': torch.cuda.get_device_name(0), 'quantization': 'NF4 double/BF16',
-        'max_new_tokens': 1024, 'context_limit': 4096, 'thinking': False}
+        'max_new_tokens': COMPLETION_TOKENS, 'context_limit': CONTEXT_LIMIT, 'thinking': False}
     prepared = []
     for row in validation:
         msg, ids = messages(tokenizer, row, config['input_mode'], analyses)
@@ -147,7 +149,7 @@ def generate(directory, eval_id):
                     with torch.inference_mode():
                         generated = model.generate(**encoded, do_sample=samples > 1,
                             **({'temperature': 1.0, 'top_p': 1.0} if samples > 1 else {}),
-                            num_return_sequences=n, max_new_tokens=1024, use_cache=True,
+                            num_return_sequences=n, max_new_tokens=COMPLETION_TOKENS, use_cache=True,
                             pad_token_id=tokenizer.pad_token_id)
                     torch.cuda.synchronize(); elapsed = time.monotonic() - start
                     for position, (row, msg, _) in enumerate(batch):

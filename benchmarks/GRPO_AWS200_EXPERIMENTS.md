@@ -1,6 +1,6 @@
 # Four-L4, 200-query GRPO pilots
 
-Status: AWS accepted single-L4 job `qwen-grpo200-compat-20261130175116-cda307`; its latest observed state is Pending, waiting for capacity. Four-GPU training has not started. The supervisor will verify both group sizes, source, frozen input and kernel hashes before submitting the four-L4 job. This design was recorded before observing new model outputs.
+Status: the original single-L4 test was stopped while still waiting for capacity, before training, after the user requested alternative vLLM configurations. A replacement one-L4 configuration sweep is being prepared. The four-GPU launch is held until an audited configuration passes. This design was recorded before observing new AWS model outputs.
 
 The user requested four parallel 200-query pilots with Qwen3.5-9B, then removed the project runtime cutoff. AWS account `617847241307`, region `us-east-2`. Training uses one SageMaker `ml.g6.12xlarge` instance containing four L4 GPUs. There is no inference endpoint or warm pool. SageMaker releases the managed instance after the container exits successfully or fails.
 
@@ -19,7 +19,9 @@ The 32 frozen validation queries are unchanged from the small pilot. Test query 
 
 Four prompts per update gives 4,000 sampled training completions across the arms. The 50-update speed adapter is retained from checkpoint 50 of the 100-update run, allowing matched short/long comparisons. Base SQL and base EXPLAIN states are also evaluated. All seven states get one greedy response on the same 32 validation queries. A separate training-only headroom diagnostic samples eight candidates on each of the first 16 training queries, without feedback or repair.
 
-The model remains `Qwen/Qwen3.5-9B`, revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. Seed 0, NF4 double quantization/BF16 compute, LoRA rank16/alpha32, learning rate1e-5, GRPO beta0, thinking off, completion budget1024, context4096. Actual prompts, initial adapter hashes, receipts, optimizer steps, software, logs, and outputs are retained. Input SQL is not truncated.
+The model remains `Qwen/Qwen3.5-9B`, revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`. Seed 0, NF4 double quantization/BF16 compute, LoRA rank16/alpha32, learning rate1e-5, GRPO beta0, thinking off. Before any AWS model outputs, the user raised concern about output truncation: the common completion budget is now2048 and context5120, preserving the previous3072-token input allowance. This applies to every training arm, validation state, headroom sample and compatibility test. Actual prompts, initial adapter hashes, receipts, optimizer steps, software, logs, and outputs are retained. Input SQL is not truncated.
+
+The200 original queries have median393.5,95th-percentile612 and maximum694 SQL tokens. The saved Colab base-SQL validation responses had0/32 cap hits and a maximum543 output tokens, which does not rule out longer rewrites. This is a budget for the selected pilot; it is not sufficient by definition for every query in the full benchmark. Larger limits can increase cache requirements, while actual decoding work increases only when responses use the extra tokens. Cutoffs remain explicitly labeled as invalid/incomplete.
 
 Current reward retains copies and unchanged plans at0 and bad outputs at−2. Speed-only reward removes correctness bonuses and resource weights, using clipped log2 speedup with the existing 10% log-symmetric neutral band, while retaining correctness and copy/plan gates. No completion-length or verification-duration penalty is added. Training correctness keeps the user's unlimited verification setting; query execution guards are separate from an overall job runtime cutoff.
 
@@ -27,9 +29,22 @@ Current reward retains copies and unchanged plans at0 and bad outputs at−2. Sp
 
 All original profiles, development/timing/verification databases, frozen manifests, and source packaging are prepared locally before allocating GPUs. Source and payload checksums are verified again in the container. The AWS PyTorch CUDA13 image is pinned by digest `97bfa9abd3a499ec60c48df7559432ff1ed37b1dffac7608457026e44428cc13`.
 
-The earlier Colab L4 fast-kernel check passed. Its CPython3.13/sm89 causal-conv1d wheel is recovered, hashed, and reused rather than recompiling while four GPUs sit idle. AWS must pass a fresh numerical check with the pinned torch2.14/CUDA13 environment. Flash-linear-attention remains enabled. The existing vLLM L4 probe failed because GPU utilization0.4 left no cache blocks; these pilots use the Transformers fallback rather than repeating that known failure four times. No vLLM throughput improvement is claimed.
+The earlier Colab L4 fast-kernel check passed. Its CPython3.13/sm89 causal-conv1d wheel is recovered, hashed, and reused rather than recompiling while four GPUs sit idle. AWS must pass a fresh numerical check with the pinned torch2.14/CUDA13 environment. Flash-linear-attention remains enabled. The original vLLM L4 probe failed because GPU utilization0.4 left no cache blocks. A one-L4 sweep tests smaller internal batches, eager execution, and text-only loading. These are memory-feasibility changes; candidate counts and the2048/5120 budgets remain unchanged. No working configuration or speedup is claimed until receipts exist.
 
-A temporary `ml.g6.2xlarge` single-L4 training job must finish two GRPO updates for each of the three- and eight-candidate configurations on the first eight training queries using this exact source bundle. Only after its receipt passes will the four-L4 job be submitted. The small compatibility adapter is not used to initialize the actual arms. Each actual arm starts from the same base and seed.
+| Configuration | vLLM memory fraction | Internal live sequences | Prefill batch tokens | CUDA graphs |
+| --- | ---: | ---: | ---: | --- |
+| text-eager-2seq-45pct |0.45|2|1024|Disabled|
+| text-eager-4seq-50pct |0.50|4|1024|Disabled|
+| text-eager-4seq-55pct |0.55|4|2048|Disabled|
+| text-graphs-2seq-55pct |0.55|2|1024|Enabled|
+
+All configurations disable image/video inputs and multimodal processor caching, enable chunked prefill, and retain the fixed model and NF4/LoRA settings. Engine sequence limits affect scheduling, not the number of sampled candidates. The installed TRL emits a warning that vLLM0.34 exceeds its recommended0.33.x range; that warning is retained and is not assumed to explain the observed memory failure. A candidate must pass two real optimizer updates for both3- and8-candidate groups, preserve the actor's frozen base, demonstrate changed actor and loaded sampler adapters across updates, and use the current adapter for generation. Each configuration/group runs in a separate process to release GPU memory after failures.
+
+Successful configurations receive a same-policy, fixed-length Transformers/vLLM generation comparison. The sweep stops after a working configuration has generation speedup at least1× for both groups, or selects the best observed passing configuration after the finite grid. These noisy microbenchmarks exclude synchronization, reward checks and optimization; they do not establish end-to-end training acceleration. All failed configurations and logs remain in S3/local artifacts. The four-GPU launch remains gated by the successful configuration's source/input/kernel hashes.
+
+References: [vLLM memory controls](https://docs.vllm.ai/en/latest/configuration/conserving_memory/), [pinned engine arguments](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/engine/arg_utils.py).
+
+A temporary `ml.g6.4xlarge` single-L4 training job tests the configuration grid and must finish two GRPO updates for each of the three- and eight-candidate groups on the first eight training queries using this exact source bundle. Its larger CPU memory also leaves room for the sleeping inference engine. Only after its receipt passes will the four-L4 job be submitted. The small compatibility adapter is not used to initialize the actual arms. Each actual arm starts from the same base and seed.
 
 The four actual arms have one independent trainer per GPU with disjoint CPU affinity. Correctness checks can run in parallel under a cross-process shared lock. Timing and resource profiling take an exclusive host lock, excluding all other SQL verification/execution while measurements run. GPU training/generation can continue on other GPUs; CPU affinity limits scheduling contention, but shared-host memory/I/O effects remain a limitation. No claim of perfectly dedicated physical-host conditions is made.
 
@@ -41,7 +56,8 @@ Each trainer saves checkpoints every10 updates; the longer arm retains checkpoin
 
 The live Ohio price-list query on November30,2026 returned:
 
-- Single-L4 compatibility job: `ml.g6.2xlarge-training`, $1.222 per instance-hour.
+- Original single-L4 compatibility type: `ml.g6.2xlarge-training`, $1.222 per instance-hour; its job was stopped before training.
+- Replacement single-L4 sweep: `ml.g6.4xlarge-training`, $1.654 per instance-hour.
 - Four-L4 pilots: `ml.g6.12xlarge-training`, $5.752 per instance-hour.
 - Eight-A100 comparison: `ml.p4d.24xlarge-Training`, $25.251286 per instance-hour; current training quota0.
 
@@ -60,7 +76,7 @@ The laptop can disconnect during managed AWS training; GPU release does not depe
 ```sh
 uv run scripts/prepare_grpo_aws200.py
 # Prepare profiles/databases and recover the existing verified L4 kernel first.
-uv run scripts/launch_grpo_aws200.py launch --compatibility
+uv run scripts/monitor_grpo_aws200.py --sweep
 # A supervisor verifies its completed two-update receipt before the full launch.
 uv run scripts/launch_grpo_aws200.py launch
 ```

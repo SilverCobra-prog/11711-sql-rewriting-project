@@ -30,5 +30,11 @@
     "train.jsonl": "53b75a1f972c3268798f6134567f8512ade35e5ed950a382963d69006f63392f",
     "validation.jsonl": "008534c851bea9a1bcb61c44a6a19a7ce074d95747e05751c209d03675e56165",
     "train_manifest.json": "f759d51166385c610ed33006305a71d46c3c95903a7b909374f01924ca426422"
+  },
+  "generation_limits": {
+    "completion_tokens": 2048,
+    "context_limit": 5120,
+    "input_allowance": 3072,
+    "reason": "Allow rewrite expansion beyond input length; changed before any AWS model output"
   }
 }
