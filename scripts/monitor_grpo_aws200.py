@@ -75,14 +75,15 @@ def main():
         verified=json.loads((directory/'status.json').read_text())
         winner=verified.get('winner') if args.sweep else None
         if args.sweep and (verified['status']!='sweep_complete' or not winner or not winner['passed']):raise ValueError('No working vLLM configuration')
-        name=winner['id'] if args.sweep else 'compatibility'
+        selected_backend=verified.get('selected_backend','vllm') if args.sweep else 'transformers'
+        name=winner['id'] if args.sweep and selected_backend=='vllm' else 'compatibility'
         receipts=[json.loads((directory/f'arms/{name}-{g}g/grpo_training.json').read_text()) for g in [3,8]]
         if (not args.sweep and verified['status']!='compatibility_complete') or any(r['optimizer_steps']!=2 or r['stopped_by_wall_clock'] for r in receipts):
             raise ValueError('Compatibility receipt did not prove two completed updates')
-        if any(r['vllm_rollouts']!=args.sweep for r in receipts):raise ValueError('Unexpected compatibility backend')
+        if any(r['vllm_rollouts']!=(selected_backend=='vllm') for r in receipts):raise ValueError('Unexpected compatibility backend')
         if args.sweep:
             for g in [3,8]:
-                audit=json.loads((directory/f'arms/{name}-{g}g/vllm-probe.json').read_text())
+                audit=json.loads((directory/f"arms/{winner['id']}-{g}g/vllm-probe.json").read_text())
                 if not audit['passed']:raise ValueError('LoRA synchronization audit failed')
             save(BASE/'grpo_vllm_sweep.summary.json',verified)
         kernel_receipt=WORK/'compatibility-kernel-build.json'
@@ -93,7 +94,7 @@ def main():
             'input_manifest_sha256':checksum(directory/'inputs/manifest.json'),
             'kernel_sha256':kernel['reused_wheel_sha256'],
             'job_name':compatibility['job_name'],'gpu':receipts[0]['gpu'],'candidate_counts':[3,8],
-            'backend':'vllm' if args.sweep else 'transformers','engine_overrides':winner['engine_overrides'] if args.sweep else None})
+            'backend':selected_backend,'engine_overrides':winner['engine_overrides'] if args.sweep and selected_backend=='vllm' else None})
         if args.sweep:(WORK/'HOLD_FULL_LAUNCH').unlink(missing_ok=True)
         while (WORK/'HOLD_FULL_LAUNCH').exists():
             progress(status='awaiting_vllm_configuration',gpu_released=True,gpu_count=0)

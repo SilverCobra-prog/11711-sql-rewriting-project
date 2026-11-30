@@ -91,8 +91,17 @@ def sweep(directory):
             # Stop once a functioning configuration is demonstrated for both
             # rollout group sizes; this is a feasibility sweep, not exhaustive tuning.
             if result['minimum_generation_speedup']>=1:break
+    selected='vllm'
+    if winner and winner['minimum_generation_speedup']<1:
+        # A working engine need not be the cheaper engine. Validate the baseline
+        # training shapes before selecting it for the larger pilots.
+        selected='transformers'
+        with (directory/'transformers-compatibility.log').open('a') as log:
+            subprocess.run([sys.executable,'-u',str(ROOT/'scripts/grpo_aws200.py'),'compatibility','--directory',str(directory)],
+                env={**os.environ,'CUDA_VISIBLE_DEVICES':'0'},stdout=log,stderr=subprocess.STDOUT,check=True)
     final={'status':'sweep_complete' if winner else 'no_working_configuration','configurations':records,
         'winner':winner,'seconds':time.monotonic()-started,'test_queries_used':0,
+        'selected_backend':selected,'selection_reason':'Use a working vLLM configuration only when both fixed-length generation measurements are at least as fast as Transformers; this does not prove end-to-end speedup',
         'scope':'Feasibility on two updates each for 3/8 candidates; throughput is fixed-length generation, not full training speedup'}
     save(directory/'vllm-sweep.json',final);save(directory/'status.json',final)
     if winner is None:raise RuntimeError('No vLLM configuration passed both two-update audits')

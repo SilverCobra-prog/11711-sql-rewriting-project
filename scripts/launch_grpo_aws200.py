@@ -114,7 +114,7 @@ def launch(compatibility=False, sweep=False):
     role_name='QwenGrpo200-'+name.removeprefix('qwen-grpo200-')
     trust,policy=role_documents(name,prefix)
     from grpo_vllm_sweep import CONFIGS
-    sweep_arms=[{'id':c['id']+f'-{g}g'} for c in CONFIGS for g in [3,8]]
+    sweep_arms=[{'id':c['id']+f'-{g}g'} for c in CONFIGS for g in [3,8]]+COMPAT
     backend=proof.get('backend','transformers') if not compatibility and not sweep else 'vllm' if sweep else 'transformers'
     settings={'job_name':name,'version':VERSION,'region':REGION,'bucket':BUCKET,'prefix':prefix,
         'image':IMAGE,'instance_type':instance,'instance_count':1,'gpu_count':1 if compatibility or sweep else 4,'arms':ARMS,
