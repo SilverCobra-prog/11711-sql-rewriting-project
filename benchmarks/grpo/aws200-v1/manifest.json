@@ -1,0 +1,34 @@
+{
+  "version": "grpo-aws200-v1",
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "train_queries": 200,
+  "validation_queries": 32,
+  "training_by_schema": {
+    "tpch": 100,
+    "tpcds": 100
+  },
+  "source_train_pool_sha256": "f6d90a990fff1f23504273cb0262703fab604fd5fb3c3cc17e2956e2de731c88",
+  "source_split_sha256": {
+    "execution_tasks.jsonl": "fc1927d5c51b222d70861326d7002a167d3f98e2545d7421ec097903e33be222",
+    "id_test.jsonl": "0a762660d30f5316c92f60884d399f5115268e45eb476f2ad2185ca3ee1ce5d0",
+    "ood_test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "replaced_for_overlap.jsonl": "e15cbd9bd176a692069b1efa0bb3ebf08aeb4a7e4083944fc348857cc563c71d",
+    "test.jsonl": "845d9d36a4ffc003db46d7c1978c6a18827a44c45bed30ec202897809762b79c",
+    "train.jsonl": "632633de2276448ee9a7d4b0c0e5634337677aebbd1a9341fb02bb2d0758eb10",
+    "validation.jsonl": "9fb402b66bd18324b462c9d6289db73362d06b7563c44c4a764a851db5debe6e"
+  },
+  "selection": "Deterministic balanced sample from existing training-only eligible pool; stable nonempty dev outputs <=10000 rows; median of three timing runs 10ms-1s on SF0.1; no model outputs used",
+  "selection_rejections": {
+    "outside_10ms_1s_band": 132,
+    "ValueError": 26,
+    "empty_unstable": 5,
+    "InterruptException": 2
+  },
+  "test_use": "Disjointness signatures only",
+  "files": {
+    "train.jsonl": "53b75a1f972c3268798f6134567f8512ade35e5ed950a382963d69006f63392f",
+    "validation.jsonl": "008534c851bea9a1bcb61c44a6a19a7ce074d95747e05751c209d03675e56165",
+    "train_manifest.json": "f759d51166385c610ed33006305a71d46c3c95903a7b909374f01924ca426422"
+  }
+}

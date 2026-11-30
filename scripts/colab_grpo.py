@@ -94,7 +94,10 @@ def make_reward(env, log_path, max_tokens):
     import duckdb
     from blind_rewrite_pass import extract_candidate
 
+    reward_call = 0
     def sql_rewrite_reward(completions, task_id, sql, completion_ids=None, log_metric=None, **_):
+        nonlocal reward_call
+        reward_call += 1
         rewards, outcomes, details = [None] * len(completions), Counter(), [None] * len(completions)
         candidates, slots = [], []
         ids = completion_ids if completion_ids is not None else [None] * len(completions)
@@ -129,8 +132,8 @@ def make_reward(env, log_path, max_tokens):
             log.write(json.dumps({'utc': now(), 'rewards': rewards, 'outcomes': dict(outcomes)}) + '\n')
         # Every scored completion (training prompts only), to diagnose parse/validity failures.
         with open(Path(log_path).with_name('completion_log.jsonl'), 'a') as log:
-            for row in details:
-                log.write(json.dumps({'utc': now(), **row}) + '\n')
+            for index, row in enumerate(details):
+                log.write(json.dumps({'utc': now(), 'reward_call': reward_call, 'sample_index': index, **row}) + '\n')
         return rewards
     return sql_rewrite_reward
 
@@ -166,7 +169,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     for task in tasks:
         s = sets[task['schema']]
         env.register_task_dbs(str(task['query_index']), s['dev'], s['timing'], s['verify'])
-    pool, skipped = timing_pool(tasks, sets, max_steps * PROMPTS_PER_UPDATE, env)
+    pool, skipped = timing_pool(tasks, sets, int(pilot.get('unique_training_prompts', max_steps * PROMPTS_PER_UPDATE)), env)
     pool_rows = ''.join(json.dumps({k: t[k] for k in ('query_index', 'schema', 'input_sha256',
                                                       'timing_db_seconds')}) + '\n' for t in pool)
     previous_pool = run / 'train_pool.jsonl'
@@ -222,10 +225,10 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         learning_rate=learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=max_steps, bf16=True, gradient_checkpointing=True,
         **rollout_options(vllm_rollouts), logging_steps=1, log_completions=False, report_to='none',
-        save_strategy='steps', save_steps=int(pilot.get('save_steps', 10)), save_total_limit=2, remove_unused_columns=False)
+        save_strategy='steps', save_steps=int(pilot.get('save_steps', 10)), save_total_limit=int(pilot.get('save_total_limit', 2)), remove_unused_columns=False)
     peft_config = LoraConfig(r=lora_rank, lora_alpha=2 * lora_rank, lora_dropout=0.0,
                              target_modules='all-linear', task_type='CAUSAL_LM')
-    deadline = time.monotonic() + train_hours * 3600
+    deadline = time.monotonic() + train_hours * 3600 if train_hours and train_hours > 0 else None
 
     class Budget(TrainerCallback):
         def on_log(self, args, state, control, logs=None, **kwargs):
@@ -239,7 +242,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
             save(run / 'training_progress.json', progress)
             with (run / 'training_steps.jsonl').open('a') as stream:
                 stream.write(json.dumps(progress) + '\n')
-            if time.monotonic() > deadline:
+            if deadline is not None and time.monotonic() > deadline:
                 control.should_training_stop = True   # wall-clock budget; keep the adapter so far
 
     if vllm_rollouts:

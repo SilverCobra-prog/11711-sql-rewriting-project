@@ -97,7 +97,7 @@ def gpu_capability():
     return cap
 
 
-def install():
+def install(kernel_wheel=None):
     receipt = Path('/content/qwen-vllm-setup-complete.json')
     if receipt.exists() and Path(PYTHON).exists():
         print('Environment already installed in this session', flush=True); return
@@ -118,6 +118,26 @@ def install():
     # architecture (sm_80 on the A100 those runs used). CUDA source is unchanged.
     cap = gpu_capability(); arch = cap.replace('.', ''); capability_tuple = cap.replace('.', ',')
     ENV['TORCH_CUDA_ARCH_LIST'] = cap
+    if kernel_wheel:
+        wheel=Path(kernel_wheel)
+        receipt_data=json.loads(wheel.with_name('receipt.json').read_text())
+        if cap!='8.9' or hashlib.sha256(wheel.read_bytes()).hexdigest()!=receipt_data['sha256']:
+            raise ValueError('Cached kernel checksum or GPU architecture differs')
+        subprocess.run([PYTHON,'-m','pip','install',str(wheel),'--no-deps','--force-reinstall'],env=ENV,check=True)
+        check='''import torch,torch.nn.functional as F
+from causal_conv1d import causal_conv1d_fn
+from fla.ops.gated_delta_rule import chunk_gated_delta_rule,fused_recurrent_gated_delta_rule
+assert torch.__version__.split('+')[0]=='2.14.0' and torch.version.cuda.startswith('13.')
+assert torch.cuda.get_device_capability(0)==(8,9)
+x=torch.randn(1,8,16,device='cuda',dtype=torch.float16);w=torch.randn(8,4,device='cuda',dtype=torch.float16)
+y=causal_conv1d_fn(x,w);reference=F.conv1d(x,w.unsqueeze(1),padding=3,groups=8)[...,:16]
+torch.testing.assert_close(y,reference,rtol=.01,atol=.01)
+torch.cuda.synchronize();print('Reused L4 kernel numerical check passed',flush=True)
+'''
+        subprocess.run([PYTHON,'-c',check],env=ENV,check=True)
+        receipt.write_text(json.dumps({'status':'ready','gpu':'L4','cuda_arch':'sm_89',
+            'reused_wheel_sha256':receipt_data['sha256'],'source':receipt_data['source']}))
+        return
     metadata = json.load(urllib.request.urlopen('https://pypi.org/pypi/causal-conv1d/1.7.0/json', timeout=60))
     sdist = next(f for f in metadata['urls'] if f['packagetype'] == 'sdist')
     data = urllib.request.urlopen(sdist['url'], timeout=120).read()

@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import statistics
+import re
 import sys
 import tempfile
 import time
@@ -70,17 +71,17 @@ def check(source, candidate, sets, output):
 
 def training_diagnostics(run, steps):
     receipt=json.loads((run/'grpo_training.json').read_text())
-    completions=read_jsonl(run/'completion_log.jsonl')
+    completions=read_jsonl(run/'completion_log.jsonl')[:steps*4*receipt['num_generations']]
     # Every optimizer update consumes four prompts. TRL may invoke the reward in
     # differently sized batches; task IDs, not offsets within a batch, define groups.
     groups=defaultdict(list)
     for row in completions:
-        groups[row['task_id']].append(row)
+        groups[(row.get('reward_call'),row['task_id'])].append(row)
     order=list(groups)[:steps*4]
     chosen=[r for task in order for r in groups[task]]
     varied=sum(len({r['reward'] for r in groups[task]})>1 for task in order)
     progress=[r for r in read_jsonl(run/'training_steps.jsonl') if r['step']<=steps]
-    return {'training_prompts':len(order),'completions':len(chosen),
+    return {'training_prompts':len(order),'unique_training_queries':len({r['task_id'] for r in chosen}),'completions':len(chosen),
         'optimizer_steps':steps,'generations':receipt['num_generations'],'vllm_rollouts':receipt['vllm_rollouts'],
         'training_seconds_at_update':progress[-1]['training_elapsed_seconds'] if progress else None,
         'initial_adapter_sha256':receipt['initial_adapter_sha256'],
@@ -90,13 +91,18 @@ def training_diagnostics(run, steps):
 
 
 def main():
+    global VERSION,ARMS,EVALUATIONS
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory',type=Path,required=True)
+    parser.add_argument('--aws200',action='store_true')
     args=parser.parse_args();directory=args.directory.resolve()
+    if args.aws200:
+        from grpo_aws200 import VERSION,ARMS,EVALUATIONS
     manifest,train,validation=load_frozen(directory/'inputs')
     status=json.loads((directory/'status.json').read_text())
     if status['status']!='generation_complete':raise ValueError('GPU generation/training is incomplete')
-    sets={kind:db.build_tpc(str(BASE/'results/grpo-small-v1-cpu-dbs'/kind),kind) for kind in ['tpch','tpcds']}
+    cache=BASE/'results/grpo-aws200-v1/payload/run/dbs' if args.aws200 else BASE/'results/grpo-small-v1-cpu-dbs'
+    sets={kind:db.build_tpc(str(cache/kind),kind) for kind in ['tpch','tpcds']}
     env.configure(threads=2,memory_limit='4GB',verify_timeout_s=None,orig_timeout_s=60)
     result_root=directory/'cpu-validation';result_root.mkdir(exist_ok=True)
     base_times={}
@@ -154,7 +160,8 @@ def main():
             'scope':'All 32 validation cases; measured paired ratios for equivalent changed plans, 1x original fallback otherwise. Calculated fallback policy excludes generation/verification overhead.'}
         if evaluation['adapter']:
             arm=evaluation['adapter'].split('/')[0]
-            steps=5 if 'step5-adapter' in evaluation['adapter'] else next(a['steps'] for a in ARMS if a['id']==arm)
+            middle=re.search(r'/step(\d+)-adapter$',evaluation['adapter'])
+            steps=int(middle[1]) if middle else next(a['steps'] for a in ARMS if a['id']==arm)
             summary['training']=training_diagnostics(directory/'arms'/arm,steps)
         summaries[identifier]=summary
     # Headroom uses only the first 16 frozen TRAIN queries, never validation/test.
@@ -177,7 +184,7 @@ def main():
         all_rows.append({'arm':'headroom','query_index':source['query_index'],'draw':response['draw'],'schema':source['schema'],**result})
         if result['status']=='ok' and result.get('plan_changed'):possible[source['query_index']].append(result['speedup'])
     final={'version':VERSION,'status':'complete','test_queries_used':0,'validation_queries':32,
-        'train_queries_short':20,'train_queries_long':40,'arms':summaries,
+        'train_queries_short':200 if args.aws200 else 20,'train_queries_long':len(train),'arms':summaries,
         'training_only_headroom':{'queries':16,'candidates_each':8,'queries_with_verified_speedup_over_1_1':sum(max(possible.get(i,[0]))>1.1 for i in sources)},
         'limitations':'Single seed and tiny validation sample; diagnostic, not statistical significance or test performance.',
         'gpu_run':status,'input_manifest_sha256':checksum(directory/'inputs/manifest.json')}

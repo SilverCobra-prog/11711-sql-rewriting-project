@@ -38,7 +38,7 @@ def prepare_contexts(directory):
         'train': len(train), 'validation': len(validation), 'test_queries_used': 0})
 
 
-def train_arm(directory, arm_id, use_vllm=False, probe=False):
+def train_arm(directory, arm_id, use_vllm=False, probe=False, train_hours=None):
     from transformers import set_seed
     arm = next(a for a in ARMS if a['id'] == arm_id) if not probe else {
         'id': 'vllm-probe', 'input_mode': 'explain', 'reward_mode': 'current', 'generations': 3, 'steps': 2}
@@ -51,24 +51,25 @@ def train_arm(directory, arm_id, use_vllm=False, probe=False):
     from grpo_small_common import install_measurement_audit
     install_measurement_audit(env, run / 'duckdb-audit')
     set_seed(0)
-    core.train(run, run / 'train', arm['steps'], .75, directory / 'dbs', 16, 1e-5,
+    core.train(run, run / 'train', arm['steps'], arm.get('train_hours', .75) if train_hours is None else train_hours, directory / 'dbs', 16, 1e-5,
                vllm_rollouts=use_vllm, verification_workers=2, vllm_probe=probe,
-               pilot={**arm, 'save_steps': 5})
+               pilot={**arm, 'save_steps': arm.get('save_steps', 5)})
     receipt = json.loads((run / 'grpo_training.json').read_text())
     if receipt['optimizer_steps'] != arm['steps']:
         raise RuntimeError('Arm did not reach its predeclared update count')
     target = run / 'adapter'
     if not target.exists(): shutil.copytree(run / 'train/adapter', target)
-    if arm['steps'] == 10:
-        checkpoint = run / 'train/checkpoints/checkpoint-5'
+    intermediate = arm.get('intermediate_step', 5 if arm['steps'] == 10 else None)
+    if intermediate is not None:
+        checkpoint = run / f'train/checkpoints/checkpoint-{intermediate}'
         state = json.loads((checkpoint / 'trainer_state.json').read_text())
-        if state['global_step'] != 5:
-            raise ValueError('Wrong step-5 checkpoint')
-        small = run / 'step5-adapter'; small.mkdir(exist_ok=True)
+        if state['global_step'] != intermediate:
+            raise ValueError('Wrong intermediate checkpoint')
+        small = run / f'step{intermediate}-adapter'; small.mkdir(exist_ok=True)
         for name in ['adapter_config.json', 'adapter_model.safetensors']:
             shutil.copy2(checkpoint / name, small / name)
-        save(run / 'step5-receipt.json', {'optimizer_steps': 5, 'parent_training_steps': 10,
-            'adapter_sha256': checksum(small / 'adapter_model.safetensors'), 'source': 'checkpoint-5'})
+        save(run / f'step{intermediate}-receipt.json', {'optimizer_steps': intermediate, 'parent_training_steps': arm['steps'],
+            'adapter_sha256': checksum(small / 'adapter_model.safetensors'), 'source': f'checkpoint-{intermediate}'})
 
 
 def messages(tokenizer, row, mode, analyses):
