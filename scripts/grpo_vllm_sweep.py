@@ -78,6 +78,12 @@ def sweep(directory):
                 try:os.killpg(process.pid,__import__('signal').SIGKILL)
                 except ProcessLookupError:pass
                 result['groups'][str(group)]={'status':'failed','exit_code':code}
+                # Changing vLLM scheduling cannot fix a shared comparison failure.
+                # Keep the completed training evidence and release paid compute.
+                if (run/'grpo_training.json').exists() and not (run/'rollout_benchmark.json').exists():
+                    save(directory/'vllm-sweep.json',{'status':'comparison_failed','configuration':identifier,
+                        'group_size':group,'test_queries_used':0,'seconds':time.monotonic()-started})
+                    raise RuntimeError('Training passed but generation comparison failed; stop rather than repeat across configurations')
                 break
             result['groups'][str(group)]={'status':'passed','audit':json.loads((run/'vllm-probe.json').read_text()),
                 'generation_benchmark':json.loads((run/'rollout_benchmark.json').read_text())}

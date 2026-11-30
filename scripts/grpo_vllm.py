@@ -263,7 +263,8 @@ def benchmark_rollouts(trainer, tokenizer, dataset, run, tokens=128):
     """Fixed-length, same-policy generation microbenchmark, not SQL evaluation.
 
     Twelve sequences (4 prompts x 3), identical tokenized inputs, greedy decoding,
-    same token count. This isolates inference throughput from different samples,
+    same token count. Transformers runs one sequence at a time to fit the L4;
+    vLLM uses its configured bounded scheduler. This isolates throughput from different samples,
     rewards and optimizer work. No model weights are updated here.
     """
     import torch
@@ -285,10 +286,12 @@ def benchmark_rollouts(trainer, tokenizer, dataset, run, tokens=128):
                     max_new_tokens=count, use_cache=True, pad_token_id=tokenizer.pad_token_id)
         hf_generate(encoded[:1], 16)
         torch.cuda.synchronize(); started = time.monotonic()
-        result = hf_generate(encoded, tokens)
+        hf_count = 0
+        for ids in encoded:
+            result = hf_generate([ids], tokens)
+            hf_count += result.shape[0] * (result.shape[1] - len(ids))
+            del result
         torch.cuda.synchronize(); hf_seconds = time.monotonic() - started
-        hf_count = result.shape[0] * (result.shape[1] - max(map(len, encoded)))
-        del result
         torch.cuda.empty_cache()
         # Export the same final adapter and wake the inference engine.
         backend.sync_weights()
@@ -305,6 +308,7 @@ def benchmark_rollouts(trainer, tokenizer, dataset, run, tokens=128):
         if hf_count != len(encoded) * tokens or vllm_count != hf_count:
             raise RuntimeError('Rollout benchmark output token counts differ')
         evidence = {'sequences': len(encoded), 'new_tokens_per_sequence': tokens,
+            'hf_microbatch_size': 1, 'vllm_engine_overrides': engine_overrides(),
             'completion_tokens_each_backend': hf_count, 'hf_seconds': hf_seconds,
             'vllm_seconds': vllm_seconds, 'generation_speedup': hf_seconds / vllm_seconds,
             'scope': 'fixed-length greedy generation only; excludes sync, rewards and optimizer updates',

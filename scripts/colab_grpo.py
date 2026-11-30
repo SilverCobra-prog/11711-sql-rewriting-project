@@ -262,7 +262,6 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     resume = any((train_dir / 'checkpoints').glob('checkpoint-*'))
     trainer.train(resume_from_checkpoint=True if resume else None)
     if vllm_probe:
-        benchmark_rollouts(trainer, tokenizer, dataset, run)
         validate_probe(run)
     adapter = train_dir / 'adapter'
     trainer.model.save_pretrained(str(adapter))
@@ -296,6 +295,8 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'databases': db_receipt, 'adapter_sha256': checksum(weights),
         'adapter_config_sha256': checksum(adapter / 'adapter_config.json'), 'finished_utc': now()}
     save(run / TRAINING_RECEIPT, receipt)
+    if vllm_probe:
+        benchmark_rollouts(trainer, tokenizer, dataset, run)
     print(json.dumps({k: receipt[k] for k in ('optimizer_steps', 'train_seconds', 'adapter_sha256')}), flush=True)
 
 

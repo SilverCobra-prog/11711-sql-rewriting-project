@@ -111,6 +111,38 @@ class AdapterSyncTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'between optimizer'):
                 backend.sync_weights()
 
+    def test_rollout_comparison_never_batches_transformers_responses(self):
+        from grpo_vllm import benchmark_rollouts
+        class Batch(dict):
+            def to(self, device):return self
+        class Tokenizer:
+            pad_token_id=0
+            def apply_chat_template(self, prompt, **kwargs):return prompt
+            def pad(self, value, **kwargs):return Batch(input_ids=torch.tensor(value['input_ids']))
+        sizes=[];sleep=[]
+        class Model:
+            training=True
+            def eval(self):self.training=False
+            def train(self, value):self.training=value
+            def generate(self, input_ids, max_new_tokens, **kwargs):
+                sizes.append(input_ids.shape[0])
+                if input_ids.shape[0]!=1:raise RuntimeError('L4 comparison batch exceeds memory')
+                return torch.zeros((1,input_ids.shape[1]+max_new_tokens),dtype=torch.long)
+        def generate(prompts, sampling_params, **kwargs):
+            return [SimpleNamespace(outputs=[SimpleNamespace(token_ids=[0]*sampling_params.max_tokens)]) for _ in prompts]
+        llm=SimpleNamespace(generate=generate,wake_up=lambda **kwargs:None,sleep=lambda **kwargs:sleep.append(kwargs))
+        backend=SimpleNamespace(llm=llm,sync_weights=lambda:None,max_model_length=5120)
+        trainer=SimpleNamespace(model=Model(),vllm_generation=backend,accelerator=SimpleNamespace(device='cpu'))
+        module=ModuleType('vllm');module.SamplingParams=lambda **kwargs:SimpleNamespace(**kwargs)
+        with tempfile.TemporaryDirectory() as directory, patch.dict(sys.modules,{'vllm':module}), \
+                patch.object(torch.cuda,'synchronize'),patch.object(torch.cuda,'empty_cache'):
+            result=benchmark_rollouts(trainer,Tokenizer(),[{'prompt':[1]*i} for i in range(1,5)],Path(directory))
+        self.assertEqual(sizes,[1]*13)
+        self.assertEqual(result['hf_microbatch_size'],1)
+        self.assertEqual(result['completion_tokens_each_backend'],12*128)
+        self.assertTrue(trainer.model.training)
+        self.assertEqual(sleep,[{'level':1}])
+
     def test_probe_rejects_unchanged_or_unchecked_policy(self):
         with tempfile.TemporaryDirectory() as temporary:
             run = Path(temporary)
