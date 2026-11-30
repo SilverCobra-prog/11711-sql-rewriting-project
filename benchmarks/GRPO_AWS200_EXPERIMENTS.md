@@ -29,7 +29,7 @@ All original profiles, development/timing/verification databases, frozen manifes
 
 The earlier Colab L4 fast-kernel check passed. Its CPython3.13/sm89 causal-conv1d wheel is recovered, hashed, and reused rather than recompiling while four GPUs sit idle. AWS must pass a fresh numerical check with the pinned torch2.14/CUDA13 environment. Flash-linear-attention remains enabled. The existing vLLM L4 probe failed because GPU utilization0.4 left no cache blocks; these pilots use the Transformers fallback rather than repeating that known failure four times. No vLLM throughput improvement is claimed.
 
-A temporary `ml.g6.2xlarge` single-L4 training job must finish two GRPO updates on the first eight training queries using this exact source bundle. Only after its receipt passes will the four-L4 job be submitted. The small compatibility adapter is not used to initialize the actual arms. Each actual arm starts from the same base and seed.
+A temporary `ml.g6.2xlarge` single-L4 training job must finish two GRPO updates for each of the three- and eight-candidate configurations on the first eight training queries using this exact source bundle. Only after its receipt passes will the four-L4 job be submitted. The small compatibility adapter is not used to initialize the actual arms. Each actual arm starts from the same base and seed.
 
 The four actual arms have one independent trainer per GPU with disjoint CPU affinity. Correctness checks can run in parallel under a cross-process shared lock. Timing and resource profiling take an exclusive host lock, excluding all other SQL verification/execution while measurements run. GPU training/generation can continue on other GPUs; CPU affinity limits scheduling contention, but shared-host memory/I/O effects remain a limitation. No claim of perfectly dedicated physical-host conditions is made.
 
@@ -37,7 +37,7 @@ Each trainer saves checkpoints every10 updates; the longer arm retains checkpoin
 
 ## Runtime and cost
 
-**No project-imposed wall-clock cutoff is configured.** Completion is defined by the optimizer-update counts, followed by validation response generation and artifact saving. `StoppingCondition={}` omits a custom runtime value. AWS still applies its own default one-day training limit; the managed service does not offer an infinite-runtime setting. [AWS stopping-condition documentation](https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_StoppingCondition.html)
+**No project-imposed wall-clock cutoff is configured.** Completion is defined by the optimizer-update counts, followed by validation response generation and artifact saving. AWS rejected an empty stopping condition as a zero runtime, before allocating compute. The corrected request supplies its maximum 28-day service ceiling, `MaxRuntimeInSeconds=2419200`; this is an unavoidable API/service ceiling, not the removed four-hour project cutoff. The managed service does not offer an infinite-runtime setting. [AWS stopping-condition documentation](https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_StoppingCondition.html)
 
 The live Ohio price-list query on November30,2026 returned:
 

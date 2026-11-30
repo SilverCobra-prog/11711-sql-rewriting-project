@@ -68,12 +68,12 @@ def main():
         compat_state=wait(compatibility,'compatibility_training')
         download_run(compatibility,WORK/'compatibility-downloaded')
         verified=json.loads((WORK/'compatibility-downloaded/status.json').read_text())
-        receipt=json.loads((WORK/'compatibility-downloaded/arms/compatibility/grpo_training.json').read_text())
-        if verified['status']!='compatibility_complete' or receipt['optimizer_steps']!=2 or receipt['stopped_by_wall_clock']:
+        receipts=[json.loads((WORK/f'compatibility-downloaded/arms/compatibility-{g}g/grpo_training.json').read_text()) for g in [3,8]]
+        if verified['status']!='compatibility_complete' or any(r['optimizer_steps']!=2 or r['stopped_by_wall_clock'] for r in receipts):
             raise ValueError('Compatibility receipt did not prove two completed updates')
-        if receipt['vllm_rollouts']:raise ValueError('Unexpected compatibility backend')
+        if any(r['vllm_rollouts'] for r in receipts):raise ValueError('Unexpected compatibility backend')
         save(WORK/'compatibility-ok.json',{'optimizer_steps':2,'source_bundle_sha256':compatibility['source_bundle_sha256'],
-            'job_name':compatibility['job_name'],'gpu':receipt['gpu']})
+            'job_name':compatibility['job_name'],'gpu':receipts[0]['gpu'],'candidate_counts':[3,8]})
         path=WORK/'launch.json';settings=json.loads(path.read_text()) if path.exists() else launch(False)
         completed=wait(settings,'training')
         save(WORK/'aws-completion.json',json.loads(json.dumps({'compatibility':compat_state,'pilots':completed},default=str)))

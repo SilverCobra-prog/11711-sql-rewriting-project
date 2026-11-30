@@ -17,8 +17,8 @@ from grpo_small_common import save,load_frozen
 
 VERSION='grpo-aws200-v1'
 COMMON={'unique_training_prompts':200,'train_hours':0,'save_steps':10,'save_total_limit':6}
-COMPAT={'id':'compatibility','input_mode':'explain','reward_mode':'current','generations':3,
-        'steps':2,'unique_training_prompts':8,'train_hours':0,'save_steps':2}
+COMPAT=[{'id':f'compatibility-{g}g','input_mode':'explain','reward_mode':'current','generations':g,
+        'steps':2,'unique_training_prompts':8,'train_hours':0,'save_steps':2} for g in [3,8]]
 ARMS=[
     {**COMMON,'id':'sql-current-3g-50s','input_mode':'sql','reward_mode':'current','generations':3,'steps':50},
     {**COMMON,'id':'explain-current-3g-50s','input_mode':'explain','reward_mode':'current','generations':3,'steps':50},
@@ -91,14 +91,9 @@ def one(directory,action,arm=None,evaluation=None,vllm=False):
     suite=configure()
     if action=='contexts':return suite.prepare_contexts(directory)
     install_gate(directory)
-    if action=='compatibility':
-        suite.ARMS=[COMPAT]
-        suite.train_arm(directory,'compatibility',False,train_hours=0)
-        receipt=json.loads((directory/'arms/compatibility/grpo_training.json').read_text())
-        if receipt['optimizer_steps']!=2:raise ValueError('Compatibility did not finish two updates')
-        save(directory/'status.json',{'version':VERSION,'status':'compatibility_complete',
-            'optimizer_steps':2,'gpu':receipt['gpu'],'test_queries_used':0})
-        return
+    if action=='compatibility-arm':
+        suite.ARMS=COMPAT
+        return suite.train_arm(directory,arm,False,train_hours=0)
     if action=='probe':return suite.train_arm(directory,'vllm-probe',True,True,train_hours=0)
     if action=='train':return suite.train_arm(directory,arm,vllm)
     return suite.generate(directory,evaluation)
@@ -178,11 +173,17 @@ def run(directory,backend):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['contexts','compatibility','probe','train','generate','run'])
+    parser.add_argument('action',choices=['contexts','compatibility','compatibility-arm','probe','train','generate','run'])
     parser.add_argument('--directory',type=Path,required=True);parser.add_argument('--arm');parser.add_argument('--evaluation');parser.add_argument('--vllm',action='store_true')
     parser.add_argument('--backend',choices=['auto','vllm','transformers'],default='auto')
     args=parser.parse_args();directory=args.directory.resolve();directory.mkdir(parents=True,exist_ok=True)
-    if args.action=='run':run(directory,args.backend)
+    if args.action=='compatibility':
+        for arm in COMPAT:execute(directory,'compatibility-arm',gpu=0,arm=arm['id'])
+        receipts=[json.loads((directory/'arms'/a['id']/'grpo_training.json').read_text()) for a in COMPAT]
+        if any(r['optimizer_steps']!=2 for r in receipts):raise ValueError('Compatibility update count differs')
+        save(directory/'status.json',{'version':VERSION,'status':'compatibility_complete','optimizer_steps_per_configuration':2,
+            'candidate_counts':[3,8],'gpu':receipts[0]['gpu'],'test_queries_used':0})
+    elif args.action=='run':run(directory,args.backend)
     else:one(directory,args.action,args.arm,args.evaluation,args.vllm)
 
 

@@ -4,8 +4,8 @@
 # ///
 """Launch one automatically released four-L4 SageMaker training job.
 
-No project wall-clock cap. StoppingCondition is empty, so AWS's service default
-applies. Source, frozen inputs and prepared DBs are uploaded before allocation.
+No project wall-clock cap. AWS requires an explicit positive runtime here, so
+its maximum 28-day service ceiling applies. Source, frozen inputs and prepared DBs are uploaded before allocation.
 """
 import argparse
 from datetime import datetime,timezone
@@ -98,7 +98,7 @@ def launch(compatibility=False):
     package=create_payload()
     if not compatibility:
         proof=json.loads((WORK/'compatibility-ok.json').read_text())
-        if proof['source_bundle_sha256']!=checksum(WORK/'source-bundle.zip') or proof['optimizer_steps']!=2:
+        if proof['source_bundle_sha256']!=checksum(WORK/'source-bundle.zip') or proof['optimizer_steps']!=2 or proof['candidate_counts']!=[3,8]:
             raise ValueError('A successful compatibility test of this exact source is required')
     name='qwen-grpo200-'+('compat-' if compatibility else '')+datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')+'-'+uuid.uuid4().hex[:6]
     prefix='datasets/v1/experiments/'+VERSION+'/'+name
@@ -106,10 +106,10 @@ def launch(compatibility=False):
     trust,policy=role_documents(name,prefix)
     settings={'job_name':name,'version':VERSION,'region':REGION,'bucket':BUCKET,'prefix':prefix,
         'image':IMAGE,'instance_type':instance,'instance_count':1,'gpu_count':1 if compatibility else 4,'arms':ARMS,
-        'mode':'compatibility' if compatibility else 'pilots','active_arms':[COMPAT] if compatibility else ARMS,
+        'mode':'compatibility' if compatibility else 'pilots','active_arms':COMPAT if compatibility else ARMS,
         'backend':'transformers','backend_reason':'Existing L4 vLLM probe exhausted KV-cache memory at utilization0.4; avoid repeating a known failing probe on four paid GPUs',
         'payload_sha256':checksum(package),'source_bundle_sha256':checksum(WORK/'source-bundle.zip'),
-        'runtime_cap_seconds':None,'aws_service_default_max_runtime_seconds':86400,
+        'runtime_cap_seconds':None,'aws_required_max_runtime_seconds':2419200,
         'training_prompts_per_arm':200,'validation_queries':32,'test_queries_used':0,
         'hourly_compute_usd':'1.222' if compatibility else '5.752','created_utc':datetime.now(timezone.utc).isoformat()}
     save(WORK/'launch-preview.json',settings);save(WORK/'role-trust.json',trust);save(WORK/'role-permissions.json',policy)
@@ -127,7 +127,7 @@ def launch(compatibility=False):
         'OutputDataConfig':{'S3OutputPath':f's3://{BUCKET}/{prefix}/output/'},
         'CheckpointConfig':{'S3Uri':f's3://{BUCKET}/{prefix}/checkpoints/','LocalPath':'/opt/ml/checkpoints'},
         'ResourceConfig':{'InstanceType':instance,'InstanceCount':1,'VolumeSizeInGB':200},
-        'StoppingCondition':{},'EnableManagedSpotTraining':False,
+        'StoppingCondition':{'MaxRuntimeInSeconds':2419200},'EnableManagedSpotTraining':False,
         'Environment':{'AWS_SDK_UA_APP_ID':'AWSSkill-SageMaker','HF_HUB_DISABLE_TELEMETRY':'1'},
         'ProfilerConfig':{'DisableProfiler':True},
         'Tags':[{'Key':'Project','Value':'sql-rewriting'},{'Key':'Experiment','Value':VERSION}]}

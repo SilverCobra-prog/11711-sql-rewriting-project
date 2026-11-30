@@ -4,7 +4,7 @@ import tempfile
 import time
 import unittest
 
-from grpo_aws200 import ARMS,EVALUATIONS,MeasurementGate
+from grpo_aws200 import ARMS,EVALUATIONS,COMPAT,MeasurementGate
 from grpo_common import BASE,read_jsonl,held_out_signatures,assert_no_held_out_overlap
 from grpo_small_common import load_frozen
 
@@ -21,6 +21,10 @@ class AwsPilotTests(unittest.TestCase):
         self.assertEqual([a['steps'] for a in ARMS],[50,50,100,50])
         self.assertEqual(sum(4*a['steps']*a['generations'] for a in ARMS),4000)
         self.assertTrue(any('step50-adapter' in (e['adapter'] or '') for e in EVALUATIONS))
+
+    def test_compatibility_covers_both_generation_group_sizes(self):
+        self.assertEqual([a['generations'] for a in COMPAT],[3,8])
+        self.assertTrue(all(a['steps']==2 and a['unique_training_prompts']==8 and a['train_hours']==0 for a in COMPAT))
 
     def test_frozen_train_and_validation_are_disjoint_from_all_test_families(self):
         manifest,train,val=load_frozen(BASE/'grpo/aws200-v1')
