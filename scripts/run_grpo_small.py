@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 import zipfile
+from urllib.parse import quote
 
 from grpo_common import ROOT, BASE, file_bytes
 from grpo_small_common import VERSION, ARMS, save, load_frozen
@@ -120,37 +121,58 @@ def extract(archive,target):
 
 def main():
     from colab_cli.common import state
-    from colab_cli.contents import ContentsClient
+    from colab_cli.contents import ContentsClient as UnboundedContentsClient
+    import requests
+    class ContentsClient(UnboundedContentsClient):
+        # The CLI client has no HTTP timeout. Bound file transfers so a stuck
+        # download cannot prevent the controller from enforcing the GPU cap.
+        def _request(self, method, path, params=None, json_data=None):
+            response=requests.request(method,self.base_url+'/api/contents/'+quote(path.strip('/'),safe='/'),
+                params={'authuser':'0','colab-runtime-proxy-token':self.token,**(params or {})},
+                json=json_data,timeout=(10,60))
+            if response.status_code==404:raise FileNotFoundError(path)
+            response.raise_for_status()
+            return None if method=='DELETE' else response.json()
     WORK.mkdir(parents=True,exist_ok=True)
     lock=(WORK/'controller.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     raw,source_hash=bundle();(WORK/'source-bundle.zip').write_bytes(raw)
-    credits,_=balance()
-    if credits<MAX_UNITS:raise RuntimeError('Existing credits below conservative pilot budget')
+    current,_=balance()
+    previous=json.loads((WORK/'controller.json').read_text()) if (WORK/'controller.json').exists() else {}
+    if previous.get('status')=='complete':raise RuntimeError('Pilot already complete')
+    credits=previous.get('starting_compute_units',current)
+    if current<MAX_UNITS or credits-current>=MAX_UNITS:raise RuntimeError('Existing pilot credit budget exhausted')
+    allocated_seconds=previous.get('allocated_seconds',0.0)
     receipt={'source_bundle_sha256':source_hash,'starting_compute_units':credits,'max_compute_units':MAX_UNITS,
              'max_gpu_seconds':MAX_SECONDS,'test_queries_used':0,'started_utc':now(),'pid':os.getpid()}
     save(WORK/'controller.json',receipt)
     status(status='requesting_gpu',**receipt)
     awake=subprocess.Popen(['/usr/bin/caffeinate','-i','-w',str(os.getpid())]) if Path('/usr/bin/caffeinate').exists() else None
-    attempt=0
+    attempt=max([int(p.name.split('-')[1]) for p in WORK.glob('runtime-*-*.log')]+[0])
+    gpu_order=os.environ.get('GRPO_SMALL_GPU_ORDER','A100,L4,H100').split(',')
+    if set(gpu_order)!={'A100','L4','H100'} or len(gpu_order)!=3:raise ValueError('Invalid GPU fallback order')
+    startup_failures=0
     try:
-        for gpu in __import__('itertools').cycle(['A100','L4','H100']):
+        for gpu in __import__('itertools').cycle(gpu_order):
             attempt+=1;session=f'qwen-grpo-small-v1-{gpu.lower()}-{attempt}'
             log_path=WORK/f'runtime-{attempt}-{gpu}.log'
             path=launcher(raw,source_hash,gpu)
             process=None;assigned=False;ready_at=None;last_poll=last_usage=0;last_snapshot=None;complete=False;failure=None
-            status(status='requesting_gpu',requested_gpu=gpu,session=session,attempt=attempt)
+            status(status='requesting_gpu',requested_gpu=gpu,session=session,attempt=attempt,error=None)
             try:
                 with log_path.open('w') as log:
                     process=subprocess.Popen(CLI+['run','--gpu',gpu,'--session',session,'--keep','--timeout','0',str(path)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
                     allocation_deadline=time.monotonic()+15*60
                     while True:
                         text=log_path.read_text(errors='replace')
+                        if 'Session READY' in text and ready_at is None:
+                            ready_at=time.monotonic()
+                            status(status='starting_runtime',runtime_created_utc=now())
                         if 'PILOT_GPU_READY ' in text and not assigned:
-                            assigned=True;ready_at=time.monotonic()
+                            assigned=True
                             hardware=text.split('PILOT_GPU_READY ',1)[1].splitlines()[0]
                             status(status='gpu_assigned',hardware=hardware,assigned_utc=now())
                             print('Assigned GPU:',hardware,flush=True)
-                        if assigned and time.monotonic()-ready_at>MAX_SECONDS:
+                        if ready_at is not None and allocated_seconds+time.monotonic()-ready_at>MAX_SECONDS:
                             raise TimeoutError('Four-hour GPU cap reached')
                         if not assigned and time.monotonic()>allocation_deadline:
                             raise TimeoutError('GPU allocation deadline exceeded')
@@ -191,6 +213,12 @@ def main():
                         if process.poll() is not None:
                             if not assigned and 'Session READY' not in text and ('Service Unavailable' in text or '503' in text):
                                 failure='capacity';break
+                            if not assigned and 'Connection was lost.' in text:
+                                # This failure occurs before the launcher reports actual
+                                # hardware; release the failed allocation before rotating.
+                                startup_failures+=1
+                                if startup_failures>3:raise RuntimeError('Three Colab startup disconnects; stopping for inspection')
+                                failure='startup_disconnect';break
                             if 'PILOT_SCRIPT_FINISHED' in text:
                                 # One more content poll retrieves final outputs before release.
                                 last_poll=0
@@ -206,6 +234,9 @@ def main():
                     except Exception:pass
                 subprocess.run(CLI+['stop','-s',session],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 if process is not None and process.poll() is None:process.terminate()
+                if ready_at is not None:allocated_seconds+=time.monotonic()-ready_at
+                receipt['allocated_seconds']=allocated_seconds
+                save(WORK/'controller.json',receipt)
             if complete:
                 end,_=balance();receipt.update(status='gpu_released_cpu_validation',compute_units_used=credits-end,gpu_released=True)
                 save(WORK/'controller.json',receipt);status(**receipt)
@@ -220,8 +251,8 @@ def main():
                     if (BASE/name).resolve()!=(visible/name).resolve():shutil.copy2(BASE/name,visible/name)
                 receipt.update(status='complete',finished_utc=now());save(WORK/'controller.json',receipt);status(**receipt)
                 return
-            if failure=='capacity':
-                print(gpu,'unavailable; trying next GPU',flush=True)
+            if failure in ('capacity','startup_disconnect'):
+                print(gpu,failure+'; trying next GPU',flush=True)
                 if attempt%3==0:time.sleep(120)
                 continue
             raise RuntimeError('Pilot stopped without complete outputs')
