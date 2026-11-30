@@ -82,3 +82,11 @@ uv run scripts/launch_grpo_aws200.py launch
 ```
 
 The source and inputs are committed on branch `grpo-aws-200`. Local tests check frozen split separation, fixed training budgets, no project runtime cap, cross-process timing exclusion, scoped role documents and unchanged normal notebook behavior. GPU operation is established only by actual AWS receipts. The AWS MCP connector returned an unavailable-tool error; authenticated boto3 is used instead, with bounded request timeouts and no credentials in source or artifacts.
+
+## Single-response training retry (November 30, 2026)
+
+The first vLLM sweep (`qwen-grpo200-sweep-20261130181925-ddfccd`) initialized the engine and generated responses, but every configuration failed during the first training update with CUDA allocation errors. No optimizer update completed; no four-GPU job was launched. AWS reported 1,318 billable seconds, approximately $0.606 at $1.654/hour, excluding storage and other charges. The instance was released. Raw failures are retained under `failed-sweep/` and the original private S3 artifact prefix.
+
+The retry sets `train_microbatch_size=1` for every AWS pilot and compatibility probe. Three-candidate arms accumulate 12 single-response passes per optimizer update; eight-candidate arms accumulate 32. This preserves four prompts per update, candidate counts, optimizer-update counts, rewards, and the 2,048-output/5,120-context budgets. Only the number of responses differentiated at once changes. vLLM's generation scheduler remains separate. The ordinary Colab configuration keeps its previous defaults.
+
+The same one-L4 sweep must finish two real optimizer updates for both candidate counts and pass the existing LoRA synchronization audits before the full four-L4 run can launch. Lower memory use and successful training remain unconfirmed until that GPU test passes.

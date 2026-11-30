@@ -161,7 +161,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     if input_mode not in ('sql', 'explain') or pilot.get('reward_mode', 'current') not in ('current', 'speed'):
         raise ValueError('Unknown pilot configuration')
     from grpo_small_common import microbatch, speed_only_reward
-    batch_size, accumulation = microbatch(generations)
+    batch_size, accumulation = microbatch(generations, pilot.get('train_microbatch_size'))
     tasks, manifest = load_tasks()
     sets, db_receipt = build_databases(db_dir)
     env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None, orig_timeout_s=60.0,

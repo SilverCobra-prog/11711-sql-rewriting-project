@@ -26,6 +26,18 @@ class AwsPilotTests(unittest.TestCase):
         self.assertEqual([a['generations'] for a in COMPAT],[3,8])
         self.assertTrue(all(a['steps']==2 and a['unique_training_prompts']==8 and a['train_hours']==0 for a in COMPAT))
 
+    def test_single_response_training_preserves_effective_batch(self):
+        from grpo_small_common import microbatch
+        for arm in ARMS+COMPAT:
+            batch,accumulation=microbatch(arm['generations'],arm['train_microbatch_size'])
+            self.assertEqual(batch,1)
+            self.assertEqual(accumulation,4*arm['generations'])
+            self.assertEqual(batch*accumulation,4*arm['generations'])
+        self.assertEqual(microbatch(3),(3,4))
+        self.assertEqual(microbatch(8),(4,8))
+        for invalid in [0,-1,True,2.5,5]:
+            with self.assertRaises(ValueError):microbatch(3,invalid)
+
     def test_larger_completion_budget_preserves_prompt_allowance(self):
         self.assertTrue(all(a['max_completion_tokens']==2048 and a['context_limit']==5120 for a in ARMS+COMPAT))
         self.assertTrue(all(a['context_limit']-a['max_completion_tokens']==3072 for a in ARMS+COMPAT))

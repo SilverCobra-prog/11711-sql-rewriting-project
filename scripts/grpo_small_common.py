@@ -40,11 +40,11 @@ def speed_only_reward(speedup, band):
     return max(-1.0, min(1.0, math.log2(speedup)))
 
 
-def microbatch(generations):
+def microbatch(generations, batch_size=None):
     # Preserve four prompts per update while limiting activation memory on L4.
-    batch = 3 if generations == 3 else 4
+    batch = (3 if generations == 3 else 4) if batch_size is None else batch_size
     responses = 4 * generations
-    if responses % batch:
+    if not isinstance(batch, int) or isinstance(batch, bool) or batch < 1 or responses % batch:
         raise ValueError('Microbatch does not divide rollout batch')
     return batch, responses // batch
 
