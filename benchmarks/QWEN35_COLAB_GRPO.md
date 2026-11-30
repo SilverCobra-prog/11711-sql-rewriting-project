@@ -193,9 +193,18 @@ uv run scripts/benchmark_stored_heldout.py --grpo --no-push \
   --work-dir benchmarks/results/qwen35-9b-colab-nf4-grpo3-v2-test-v1
 ```
 
-The v2 outputs are not in git (`benchmarks/results/` is ignored), so copy
-`benchmarks/results/colab-cli-grpo3-v2/downloaded-outputs/` to that machine
-first. The experiment, artifact prefix and folders come from `grpo_common.py`.
+The raw v2 outputs (not yet evaluated, no adapter weights) are in
+[qwen35_9b_colab_grpo3_v2_outputs.zip](qwen35_9b_colab_grpo3_v2_outputs.zip).
+Extract them from the repository root before importing:
+
+```bash
+unzip benchmarks/qwen35_9b_colab_grpo3_v2_outputs.zip -d benchmarks/results
+```
+
+This creates `benchmarks/results/colab-cli-grpo3-v2/downloaded-outputs/`.
+The experiment, artifact prefix and folders come from `grpo_common.py`. Import
+v2 with the commit that added this archive (or its parent, `f297be1`): code
+configured for another experiment, such as v3, rejects the v2 receipt.
 
 ## Artifacts
 
