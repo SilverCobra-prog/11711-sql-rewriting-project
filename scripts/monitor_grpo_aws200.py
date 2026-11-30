@@ -21,6 +21,7 @@ from launch_grpo_aws200 import WORK,ACCOUNT,REGION,BUCKET,launch
 
 
 def progress(**fields):
+    if fields.get('status')!='needs_attention':fields.setdefault('error',None)
     path=BASE/'grpo_aws200.status.json'
     old=json.loads(path.read_text()) if path.exists() else {}
     value={**old,**fields,'updated_utc':datetime.now(timezone.utc).isoformat()}
