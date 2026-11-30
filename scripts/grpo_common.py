@@ -11,21 +11,22 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'benchmarks'
-# v2 = same training setup as v1 with the revised reward below. v1 (reward v1) produced no
-# published results: its adapter was lost with the VM, so its partial test pass cannot finish.
-EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-v2-test-v1'
-ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3_v2'
-WORK_NAME = 'colab-cli-grpo3-v2'      # local folder under benchmarks/results
-SESSION = 'qwen35-grpo3-v2'           # Colab session name
-# duckrl.env.score settings. v1 gave 0 to a verbatim copy of the input, which training
-# collapsed into (32% of completions); v2 makes copying and no-effect edits cost something.
-REWARD_VERSION = 'v2'
+# Active v3 follows the latest user reward policy. v1/v2 artifacts remain separate.
+EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-v3-explain-test-v1'
+ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3_v3_explain'
+WORK_NAME = 'colab-cli-grpo3-v3-explain'      # local folder under benchmarks/results
+SESSION = 'qwen35-grpo3-v3-explain'           # Colab session name
+REWARD_VERSION = 'v3'
+INPUT_POLICY = 'original-duckdb-explain-analyze-v1'
+TEST_ANALYSES = BASE / 'grpo/explain-v1/test_explain_analyze.jsonl'
+# v3 follows the user's latest clarification: unchanged SQL/plan = 0; bad = -2.
 REWARD_SETTINGS = {
-    'trivial_penalty': 0.2,          # same AST as the original (a copy): -0.2
-    'same_plan_penalty': 0.05,       # a real edit that compiles to the same plan: -0.05
-    'bonus_requires_benefit': True,  # +0.10 correctness bonus only with a measured benefit:
-    'resource_benefit_min': 0.1,     #   speed beyond the +-10% band, or resource term >= 0.1
+    'trivial_penalty': 0.0,
+    'same_plan_penalty': 0.0,
+    'bonus_requires_benefit': False,
+    'resource_benefit_min': 0.1,
 }
+
 MODEL = 'Qwen/Qwen3.5-9B'
 REVISION = 'c202236235762e1c871ad0ccb60c8ee5ba337b9a'
 NUM_GENERATIONS = 3          # GRPO group size: candidate rewrites sampled per training prompt
@@ -87,9 +88,10 @@ def instruction():
                 and any(isinstance(t, ast.Name) and t.id == 'INSTRUCTION' for t in n.targets))
 
 
-def prompt_content(sql):
-    """Identical to the zero-shot test prompt (sagemaker_zero_shot.request_for)."""
-    return instruction() + '\n<sql>\n' + sql + '\n</sql>'
+def prompt_content(sql, analysis):
+    """One-shot rewrite with only the original query's measured analysis added."""
+    from grpo_explain import prompt
+    return prompt(sql, analysis)
 
 
 _FINGERPRINT = None

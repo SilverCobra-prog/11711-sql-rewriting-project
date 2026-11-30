@@ -21,14 +21,22 @@ from duckrl import db, env  # noqa: E402
 
 def fake_receipt(run, adapter='a' * 64, steps=7):
     run.mkdir(parents=True, exist_ok=True)
+    from grpo_explain import POLICY, sha
+    tests = read_jsonl(ROOT / 'benchmarks/splits/v1/test.jsonl')
+    (run / 'test_explain_analyze.jsonl').write_text(''.join(json.dumps({
+        'query_index': t['query_index'], 'input_sha256': t['input_sha256'], 'policy': POLICY,
+        'analysis': 'original test plan', 'analysis_sha256': sha('original test plan')}) + '\n' for t in tests))
     (run / TRAINING_RECEIPT).write_text(json.dumps({'experiment': EXPERIMENT, 'num_generations': NUM_GENERATIONS,
                                                     'adapter_sha256': adapter, 'optimizer_steps': steps}))
 
 
 class GrpoProtocolTests(unittest.TestCase):
-    def test_training_prompt_is_the_zero_shot_test_prompt(self):
+    def test_prompt_adds_only_original_explain_analyze(self):
         sql = 'SELECT 42 FROM t'
-        self.assertEqual(prompt_content(sql), zero_request(sql)['messages'][0]['content'])
+        prompt = prompt_content(sql, 'HASH_JOIN rows=42')
+        self.assertIn('<sql>\n' + sql + '\n</sql>', prompt)
+        self.assertIn('HASH_JOIN rows=42', prompt)
+        self.assertNotIn('Schema:', prompt)
 
     def test_frozen_training_pool_is_training_only_and_fits_budget(self):
         tasks, manifest = load_tasks()
@@ -50,7 +58,8 @@ class GrpoProtocolTests(unittest.TestCase):
             _, zero_requests, _ = zero_prepare(Path(temporary) / 'zero')
             other = Path(temporary) / 'b'; fake_receipt(other, adapter='b' * 64)
             _, other_requests, _ = prepare(other)
-            self.assertEqual([r['request'] for r in requests], [r['request'] for r in zero_requests])
+            self.assertNotEqual([r['request'] for r in requests], [r['request'] for r in zero_requests])
+            self.assertTrue(all('original_explain_analyze' in r['request']['messages'][0]['content'] for r in requests))
             self.assertEqual([r['request'] for r in requests], [r['request'] for r in other_requests])
             keys = {r['request_key'] for r in requests}
             self.assertFalse(keys & {r['request_key'] for r in other_requests})
@@ -137,6 +146,30 @@ class NotebookTests(unittest.TestCase):
 
 
 class ControllerRecoveryTests(unittest.TestCase):
+    def test_allocation_retries_reuse_validated_source(self):
+        import io, zipfile
+        import run_colab_grpo as controller
+        def archive(code):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, 'w') as output:
+                output.writestr('scripts/colab_grpo_bootstrap.py', code)
+            return stream.getvalue()
+        raw = archive('VALUE = 1\n')
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(controller, 'WORK', Path(temporary)), \
+                patch.object(controller, '_FROZEN_BUNDLE', None), \
+                patch.object(controller, 'bundle', return_value=(raw, 'sha')) as create:
+            first = controller.frozen_bundle()
+            create.return_value = (archive('VALUE = 2\n'), 'other')
+            self.assertEqual(controller.frozen_bundle(), first)
+            create.assert_called_once()
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(controller, 'WORK', Path(temporary)), \
+                patch.object(controller, '_FROZEN_BUNDLE', None), \
+                patch.object(controller, 'bundle', return_value=(archive('def broken('), 'bad')):
+            with self.assertRaises(SyntaxError):
+                controller.frozen_bundle()
+
     def test_setup_polls_remote_progress_after_launcher_exits(self):
         import run_colab_grpo as controller
         self.assertIn('GRPO_TRAINING_STARTING', controller.REMOTE_EVIDENCE)
@@ -201,8 +234,8 @@ class RewardTests(unittest.TestCase):
         tree = ast.parse(Path(__file__).with_name('colab_grpo.py').read_text())
         calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
                  and isinstance(n.func, ast.Attribute) and n.func.attr == 'configure']
-        configured = {k.arg: ast.literal_eval(k.value) for call in calls for k in call.keywords}
-        self.assertIsNone(configured['verify_timeout_s'])
+        configured = {k.arg: k.value for call in calls for k in call.keywords}
+        self.assertIsNone(ast.literal_eval(configured['verify_timeout_s']))
         self.assertNotIn('max_completion_tokens', configured)
 
     @classmethod
@@ -224,15 +257,15 @@ class RewardTests(unittest.TestCase):
         rewrite = ('SELECT o_orderkey FROM orders WHERE EXISTS (SELECT 1 FROM lineitem '
                    'WHERE l_orderkey = o_orderkey) ORDER BY o_orderkey')
         self.assertEqual(self.score(original, original), 0.0)                       # unchanged
-        self.assertEqual(self.score('SELECT o_orderkey FROM orders ORDER BY o_orderkey', original), -1.0)
-        self.assertEqual(self.score(rewrite, original, tokens=1024), -1.0)           # cut off at the cap
-        self.assertEqual(self.score('DELETE FROM orders', original), -1.0)
+        self.assertEqual(self.score('SELECT o_orderkey FROM orders ORDER BY o_orderkey', original), -2.0)
+        self.assertEqual(self.score(rewrite, original, tokens=1024), -2.0)           # cut off at the cap
+        self.assertEqual(self.score('DELETE FROM orders', original), -2.0)
         self.assertGreaterEqual(self.score('```sql\n' + rewrite + '\n```', original), -0.85)
         self.assertGreater(Path(self.tmp.name, 'reward.jsonl').stat().st_size, 0)
 
-    def test_reward_v2_penalizes_copies_and_no_effect_rewrites(self):
+    def test_optional_copy_penalties_remain_configurable(self):
         from unittest import mock
-        from grpo_common import REWARD_SETTINGS
+        REWARD_SETTINGS = dict(trivial_penalty=.2, same_plan_penalty=.05, bonus_requires_benefit=True, resource_benefit_min=.1)
         original = ('SELECT o_orderkey FROM orders WHERE (SELECT count(*) FROM lineitem '
                     'WHERE l_orderkey = o_orderkey) > 0 ORDER BY o_orderkey')
         rewrite = ('SELECT o_orderkey FROM orders WHERE EXISTS (SELECT 1 FROM lineitem '
@@ -244,7 +277,7 @@ class RewardTests(unittest.TestCase):
             fresh(**REWARD_SETTINGS)
             self.assertAlmostEqual(self.score(original, original), -0.2)                 # verbatim copy
             self.assertAlmostEqual(self.score(original.replace(' ', '\n  '), original), -0.2)  # whitespace only
-            self.assertEqual(self.score('SELECT o_orderkey FROM orders ORDER BY o_orderkey', original), -1.0)
+            self.assertEqual(self.score('SELECT o_orderkey FROM orders ORDER BY o_orderkey', original), -2.0)
             # A correct plan change with no measured benefit earns no correctness bonus in v2 ...
             flat = {'rows_scanned': 10.0, 'cpu_time': 1.0, 'peak_memory': 4096.0}
             with mock.patch.object(env, '_paired_times', return_value=(1.0, 1.0)), \

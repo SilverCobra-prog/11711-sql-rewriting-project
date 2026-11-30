@@ -2,6 +2,8 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import Mock, patch
+import threading
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import duckdb
@@ -9,6 +11,44 @@ from duckrl import env
 
 
 class RewardTests(unittest.TestCase):
+    def test_parallel_verification_finishes_before_any_timing_and_deduplicates(self):
+        active = 0
+        peak = 0
+        lock = threading.Lock()
+        checks = []
+        def verify(t, o, r):
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+                checks.append((t, o, r))
+            time.sleep(.02)
+            with lock:
+                active -= 1
+            return ((t, o, r, {}, {}), None)
+        def score(t, o, r, verified=None):
+            self.assertEqual(active, 0)
+            self.assertEqual(verified[0][:3], (t, o, r))
+            return (0, r)
+        items = [('a', 'SELECT 1', 'SELECT 1'), ('b', 'SELECT 2', 'SELECT 2')]
+        with patch.object(env, '_verify_rewrite', side_effect=verify), \
+                patch.object(env, '_score', side_effect=score), patch.object(env, '_SCORE_CACHE', {}):
+            results = env.score_batch(items + [items[0]], workers=2)
+        self.assertEqual(peak, 2)
+        self.assertEqual(len(checks), 2)
+        self.assertEqual(results, [(0, 'SELECT 1'), (0, 'SELECT 2'), (0, 'SELECT 1')])
+
+    def test_bad_outputs_are_minus_two_and_unchanged_stays_zero(self):
+        self.assertEqual(env.score('empty', 'SELECT 1', None), (-2.0, 'no_submission'))
+        with duckdb.connect() as con, patch.object(env, '_db', return_value=con), \
+                patch.object(env, 'CFG', env.Config()), patch.object(env, '_SCORE_CACHE', {}):
+            self.assertEqual(env.score('noop', 'SELECT 1', 'SELECT 1')[0], 0.0)
+            self.assertEqual(env.score('invalid', 'SELECT 1', 'SELEC 1')[0], -2.0)
+            self.assertEqual(env.score('wrong', 'SELECT 1', 'SELECT 2')[0], -2.0)
+        agent = env.RewriteEnv()
+        agent.submitted = None
+        self.assertEqual(env.reward_env([agent]), [-2.0])
+
     def test_completion_tokens_do_not_change_reward_including_noop_and_failure(self):
         completions = ['<sql>SELECT 1</sql>'] * 3
         for reward in (0.65, 0.0, -0.25, -1.0):

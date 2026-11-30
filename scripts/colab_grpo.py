@@ -5,7 +5,7 @@ Actions (all run on the Colab GPU VM except `import`):
           Reward: duckrl.env.score on per-schema DuckDB databases built on the VM.
   merge   Add the LoRA deltas to the released checkpoint shards, keeping its layout, so the
           test pass serves the trained weights through the unchanged vLLM NF4 path.
-  prepare Freeze the 1,121-case test prompts (identical to zero-shot) for this experiment.
+  prepare Freeze the 1,121-case test prompts with original EXPLAIN ANALYZE inputs.
   import  Copy saved test-pass responses into a local run directory for evaluation.
 
 The test pass itself is colab_vllm_zero_shot.py --grpo, which imports this module as its protocol.
@@ -21,7 +21,7 @@ import sys
 import time
 
 from grpo_common import (BASE, EXPERIMENT, MAX_COMPLETION_TOKENS, MODEL, NUM_GENERATIONS,
-    REVISION, REWARD_SETTINGS, REWARD_VERSION, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
+    REVISION, REWARD_SETTINGS, REWARD_VERSION, INPUT_POLICY, TEST_ANALYSES, ROOT, TASK_MANIFEST, TASKS, assert_no_held_out_overlap, checksum, checkpoint_key_for,
     digest, held_out_signatures, lora_targets, prompt_content, read_jsonl)
 
 TRAINING_RECEIPT = 'grpo_training.json'
@@ -95,10 +95,11 @@ def make_reward(env, log_path, max_tokens):
     from blind_rewrite_pass import extract_candidate
 
     def sql_rewrite_reward(completions, task_id, sql, completion_ids=None, log_metric=None, **_):
-        rewards, outcomes, details = [], Counter(), []
+        rewards, outcomes, details = [None] * len(completions), Counter(), [None] * len(completions)
+        candidates, slots = [], []
         ids = completion_ids if completion_ids is not None else [None] * len(completions)
         with duckdb.connect() as con:
-            for completion, task, original, tokens in zip(completions, task_id, sql, ids):
+            for index, (completion, task, original, tokens) in enumerate(zip(completions, task_id, sql, ids)):
                 text = completion[-1]['content'] if isinstance(completion, list) else completion
                 # Same parser as the test pass; a completion cut off by the token cap is incomplete.
                 stop = 'max_tokens' if tokens is not None and len(tokens) >= max_tokens else 'end_turn'
@@ -106,16 +107,21 @@ def make_reward(env, log_path, max_tokens):
                     candidate = extract_candidate({'stopReason': stop, 'output': {'message': {
                         'content': [{'text': text}]}}}, con, original)
                 except (ValueError, duckdb.Error) as error:
-                    rewards.append(-1.0); outcomes['unparsed_or_incomplete'] += 1
-                    details.append({'task_id': str(task), 'stop': stop, 'reward': -1.0, 'outcome': 'unparsed_or_incomplete',
-                                    'reason': f'{type(error).__name__}: {error}'[:500], 'completion': text})
+                    rewards[index] = env.BAD_OUTPUT_REWARD
+                    outcomes['unparsed_or_incomplete'] += 1
+                    details[index] = {'task_id': str(task), 'stop': stop, 'reward': env.BAD_OUTPUT_REWARD, 'outcome': 'unparsed_or_incomplete',
+                                      'reason': f'{type(error).__name__}: {error}'[:500], 'completion': text}
                     continue
-                reward, why = env.score(str(task), original, candidate)
-                rewards.append(reward)
-                outcome = 'improved_or_slower' if why.startswith('speedup=') else why.split(':')[0].split('@')[0]
-                outcomes[outcome] += 1
-                details.append({'task_id': str(task), 'stop': stop, 'reward': reward, 'outcome': outcome,
-                                'reason': why[:500], 'completion': text})
+                slots.append(index)
+                candidates.append((str(task), original, candidate))
+                details[index] = {'task_id': str(task), 'stop': stop, 'completion': text}
+        for index, (reward, why) in zip(slots, env.score_batch(candidates)):
+            rewards[index] = reward
+            outcome = 'improved_or_slower' if why.startswith('speedup=') else why.split(':')[0].split('@')[0]
+            outcomes[outcome] += 1
+            details[index].update(reward=reward, outcome=outcome, reason=why[:500])
+        if any(r is None for r in rewards):
+            raise ValueError('Completion/task columns have different lengths')
         if log_metric is not None:
             for name, count in outcomes.items():
                 log_metric('outcome/' + name, count / len(rewards))
@@ -129,7 +135,8 @@ def make_reward(env, log_path, max_tokens):
     return sql_rewrite_reward
 
 
-def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_rate):
+def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_rate,
+          vllm_rollouts=False, verification_workers=2, vllm_probe=False):
     import importlib.metadata
     import torch
     from datasets import Dataset
@@ -145,7 +152,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
     tasks, manifest = load_tasks()
     sets, db_receipt = build_databases(db_dir)
     env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None, orig_timeout_s=60.0,
-                  **REWARD_SETTINGS)
+                  verify_workers=verification_workers, **REWARD_SETTINGS)
     for task in tasks:
         s = sets[task['schema']]
         env.register_task_dbs(str(task['query_index']), s['dev'], s['timing'], s['verify'])
@@ -157,7 +164,9 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
             != [t['query_index'] for t in pool]:
         raise ValueError('Training pool differs from the interrupted run; use a new work directory')
     previous_pool.write_text(pool_rows)
-    dataset = Dataset.from_list([{'prompt': [{'role': 'user', 'content': prompt_content(t['sql'])}],
+    from grpo_explain import training_inputs
+    analysis_inputs = training_inputs(pool, sets, env, run / 'train_explain_analyze.jsonl')
+    dataset = Dataset.from_list([{'prompt': [{'role': 'user', 'content': prompt_content(t['sql'], analysis_inputs[str(t['query_index'])])}],
                                   'sql': t['sql'], 'task_id': str(t['query_index'])} for t in pool])
     # Last guard on exactly what the trainer will see: no index, SQL or query family of the
     # frozen test set (the zero-shot inputs) may reach a prompt or reward.
@@ -166,10 +175,23 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'frozen test set (zero-shot inputs)')
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, padding_side='left')
+    from grpo_explain import fit_training_prompt
+    dataset = dataset.map(lambda row: {'prompt': fit_training_prompt(row['sql'],
+        analysis_inputs[row['task_id']], tokenizer, MAX_COMPLETION_TOKENS)})
+    prompt_rows = ''.join(json.dumps({'task_id': row['task_id'], 'input_sha256': digest(row['sql']),
+        'messages': row['prompt']}) + '\n' for row in dataset)
+    frozen_prompts = run / 'train_prompt_inputs.jsonl'
+    if frozen_prompts.exists() and frozen_prompts.read_text() != prompt_rows:
+        raise ValueError('Frozen training prompt inputs changed on resume')
+    frozen_prompts.write_text(prompt_rows)
     model = Qwen3_5ForCausalLM.from_pretrained(MODEL, revision=REVISION,
         quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4',
             bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16),
         dtype=torch.bfloat16, device_map={'': 0})
+    from grpo_vllm import rollout_options, audit_sync, validate_probe, install_adapter_sync, benchmark_rollouts
+    if vllm_rollouts:
+        from huggingface_hub import snapshot_download
+        model.name_or_path = snapshot_download(MODEL, revision=REVISION)
     config = GRPOConfig(
         output_dir=str(train_dir / 'checkpoints'), seed=0, data_seed=0,
         loss_type='grpo', beta=0.0, num_generations=NUM_GENERATIONS,
@@ -179,7 +201,7 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         chat_template_kwargs={'enable_thinking': False},
         learning_rate=learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=max_steps, bf16=True, gradient_checkpointing=True,
-        use_vllm=False, logging_steps=1, log_completions=False, report_to='none',
+        **rollout_options(vllm_rollouts), logging_steps=1, log_completions=False, report_to='none',
         save_strategy='steps', save_steps=10, save_total_limit=2, remove_unused_columns=False)
     peft_config = LoraConfig(r=lora_rank, lora_alpha=2 * lora_rank, lora_dropout=0.0,
                              target_modules='all-linear', task_type='CAUSAL_LM')
@@ -196,13 +218,20 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
             if time.monotonic() > deadline:
                 control.should_training_stop = True   # wall-clock budget; keep the adapter so far
 
+    if vllm_rollouts:
+        install_adapter_sync(run, audit_base=vllm_probe)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset, processing_class=tokenizer,
                           peft_config=peft_config, callbacks=[Budget()],
                           reward_funcs=make_reward(env, run / 'reward_log.jsonl', MAX_COMPLETION_TOKENS))
     started = time.monotonic()
+    if vllm_rollouts:
+        audit_sync(trainer, run)
     # Resume after a disconnected session from the newest saved checkpoint (every 10 steps).
     resume = any((train_dir / 'checkpoints').glob('checkpoint-*'))
     trainer.train(resume_from_checkpoint=True if resume else None)
+    if vllm_probe:
+        benchmark_rollouts(trainer, tokenizer, dataset, run)
+        validate_probe(run)
     adapter = train_dir / 'adapter'
     trainer.model.save_pretrained(str(adapter))
     weights = adapter / 'adapter_model.safetensors'
@@ -217,12 +246,14 @@ def train(run, train_dir, max_steps, train_hours, db_dir, lora_rank, learning_ra
         'config': {'loss_type': 'grpo', 'beta': 0.0, 'learning_rate': learning_rate, 'lora_rank': lora_rank,
                    'lora_alpha': 2 * lora_rank, 'target_modules': 'all-linear', 'base_quantization': QUANTIZATION,
                    'compute_dtype': 'bfloat16', 'temperature': 1.0, 'max_completion_tokens': MAX_COMPLETION_TOKENS,
-                   'thinking': False, 'prompt': 'zero-shot test instruction, unchanged',
-                   'reward': 'duckrl.env.score; -1 unparsed/incomplete/invalid/non-equivalent/timeout, '
-                             '-0.2 unchanged AST, -0.05 unchanged plan, else 0.75 speed + 0.15 resources '
-                             '+ 0.10 only with a measured benefit',
+                   'thinking': False, 'prompt': INPUT_POLICY,
+                   'train_explain_analyze_sha256': checksum(run / 'train_explain_analyze.jsonl'),
+                   'train_prompt_inputs_sha256': checksum(run / 'train_prompt_inputs.jsonl'),
+                   'reward': 'duckrl.env.score; -2 unparsed/incomplete/invalid/non-equivalent/timeout, '
+                             '0 unchanged AST or plan, else 0.10 + 0.75 speed + 0.15 resources',
                    'reward_version': REWARD_VERSION, 'reward_settings': REWARD_SETTINGS,
                    'verification_timeout_seconds': None, 'completion_length_penalty': False},
+        'vllm_rollouts': vllm_rollouts, 'verification_workers': verification_workers,
         'resumed_from_checkpoint': resume, 'test_set_leakage_check': leakage_check,
         'tasks_sha256': manifest['tasks_sha256'], 'train_pool_sha256': checksum(run / 'train_pool.jsonl'),
         'train_pool_size': len(pool), 'timing_filter_skipped': skipped, 'timing_limit_seconds': TIMING_LIMIT_S,
@@ -307,18 +338,23 @@ def training_receipt(run):
 def prepare(run):
     from sagemaker_zero_shot import prepare as prepare_zero
     trained = training_receipt(run)
-    # The exact zero-shot prompts and frozen population; keys add the adapter so responses
-    # from the base model or another adapter can never be mixed in.
+    # The same frozen query population, with original-query EXPLAIN ANALYZE appended.
+    # Keys include the full prompt and adapter, isolating earlier SQL-only experiments.
     inputs, zero_requests, original = prepare_zero(run / '_frozen-input-reference')
-    zero_bodies = {r['request_key']: r['request'] for r in zero_requests}
+    from grpo_explain import load_test_inputs
+    # Freeze original-only observations; candidate outputs cannot alter these prompts.
+    context_path = run / 'test_explain_analyze.jsonl'
+    if not context_path.exists():
+        if not TEST_ANALYSES.exists():
+            raise ValueError('Collect original EXPLAIN ANALYZE test inputs on the baseline Mac first; see GRPO_EXPLAIN_INPUT.md')
+        shutil.copy2(TEST_ANALYSES, context_path)
+    analyses = load_test_inputs(context_path, inputs)
     requests = {}
     for row in inputs:
-        body = {'model': MODEL, 'messages': [{'role': 'user', 'content': prompt_content(row['input_sql'])}],
+        body = {'model': MODEL, 'messages': [{'role': 'user', 'content': prompt_content(row['input_sql'], analyses[row['input_sha256']])}],
                 'temperature': 0.0, 'max_tokens': 8192, 'seed': 0,
                 'chat_template_kwargs': {'enable_thinking': False},
                 'stream': True, 'stream_options': {'include_usage': True}}
-        if body != zero_bodies[row['request_key']]:
-            raise ValueError('GRPO test prompt differs from the zero-shot prompt')
         key = digest(json.dumps({'revision': REVISION, 'adapter_sha256': trained['adapter_sha256'],
                                  'body': body}, sort_keys=True))
         row['request_key'] = key
@@ -334,6 +370,7 @@ def prepare(run):
     receipt = {**original, 'experiment': EXPERIMENT, 'shot_count': 0,
                'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256'],
                'grpo_optimizer_steps': trained['optimizer_steps'],
+               'input_policy': INPUT_POLICY, 'test_explain_analyze_sha256': checksum(context_path),
                **{n + '_sha256': checksum(run / n) for n in ('inputs.jsonl', 'requests.jsonl')}}
     save(run / 'prepare.json', receipt)
     protocol = {'experiment': EXPERIMENT, 'model_id': MODEL, 'model_revision': REVISION,
@@ -341,7 +378,8 @@ def prepare(run):
                 'rewrite_attempt': 1, 'max_new_tokens': 8192, 'context_limit': 32768,
                 'test_manifest_sha256': receipt['test_manifest_sha256'],
                 'grpo_num_generations': NUM_GENERATIONS, 'adapter_sha256': trained['adapter_sha256'],
-                'grpo_reward_version': REWARD_VERSION}
+                'grpo_reward_version': REWARD_VERSION, 'input_policy': INPUT_POLICY,
+                'test_explain_analyze_sha256': checksum(context_path)}
     path = run / 'colab_protocol.json'
     if path.exists() and json.loads(path.read_text()) != protocol:
         raise ValueError('Existing GRPO protocol differs')
@@ -399,7 +437,8 @@ def import_results(source, run):
     if source.resolve() == run.resolve():
         raise ValueError('Import source and destination must differ')
     run.mkdir(parents=True, exist_ok=True)
-    for name in (TRAINING_RECEIPT, 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl'):
+    for name in (TRAINING_RECEIPT, 'train_pool.jsonl', 'training_log.jsonl', 'reward_log.jsonl', 'completion_log.jsonl',
+                 'train_explain_analyze.jsonl', 'train_prompt_inputs.jsonl', 'test_explain_analyze.jsonl'):
         if (source / name).exists():
             if (run / name).exists() and checksum(run / name) != checksum(source / name):
                 raise ValueError('Refusing to replace a different training record: ' + name)
@@ -434,13 +473,19 @@ def main():
     parser.add_argument('--train-hours', type=float, default=2.5)
     parser.add_argument('--lora-rank', type=int, default=16)
     parser.add_argument('--learning-rate', type=float, default=1e-5)
+    parser.add_argument('--vllm-rollouts', action='store_true')
+    parser.add_argument('--vllm-probe', action='store_true')
+    parser.add_argument('--verification-workers', type=int, default=2)
     parser.add_argument('--source', type=Path)
     args = parser.parse_args()
     run = args.work_dir.resolve()
     if args.action == 'train':
         if args.max_steps < 1 or not 0 < args.train_hours <= 6:
             parser.error('--max-steps must be positive and --train-hours in (0, 6]')
-        train(run, args.train_dir, args.max_steps, args.train_hours, args.db_dir, args.lora_rank, args.learning_rate)
+        if args.verification_workers < 1 or (args.vllm_probe and not args.vllm_rollouts):
+            parser.error('verification workers must be positive; a vLLM probe requires --vllm-rollouts')
+        train(run, args.train_dir, args.max_steps, args.train_hours, args.db_dir, args.lora_rank, args.learning_rate,
+              args.vllm_rollouts, args.verification_workers, args.vllm_probe)
     elif args.action == 'merge':
         merge(args.train_dir, args.merged_dir)
     elif args.action == 'prepare':

@@ -7,6 +7,7 @@ do so on the machine that measured the baselines in execution_profiled_fair.csv,
 timing comparison carries those baseline timings.
 """
 import argparse
+import ast
 import base64
 from datetime import datetime, timezone
 import hashlib
@@ -19,14 +20,17 @@ import time
 import zipfile
 
 from grpo_common import (ARTIFACT_PREFIX, EXPERIMENT, NUM_GENERATIONS, REWARD_VERSION, ROOT, SESSION, TASK_MANIFEST,
-    TASKS, WORK_NAME, file_bytes, read_jsonl)
+    TASKS, WORK_NAME, TEST_ANALYSES, file_bytes, read_jsonl)
 
 WORK = ROOT / 'benchmarks/results' / WORK_NAME
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
 PUBLIC = ROOT / 'benchmarks' / (ARTIFACT_PREFIX + '.status.json')
-SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py',
+SCRIPTS = ('colab_zero_shot.py', 'colab_vllm_zero_shot.py', 'colab_grpo.py', 'grpo_common.py', 'grpo_vllm.py', 'grpo_explain.py',
            'colab_grpo_bootstrap.py', 'create_dataset_splits.py', 'sagemaker_zero_shot.py', 'benchmark_duckdb.py', 'blind_rewrite_pass.py', 'duckdb_compat.py',
            'execute_all_queries.py', 'query_diagnostics.py')
+
+
+_FROZEN_BUNDLE = None
 
 
 def bundle():
@@ -36,6 +40,10 @@ def bundle():
     paths.update(Path('duckrl/duckrl') / name for name in ('__init__.py', 'db.py', 'env.py'))
     paths.update(Path('benchmarks/splits/v1') / name for name in ('test.jsonl', 'summary.json', 'execution_tasks.jsonl'))
     paths.update(p.relative_to(ROOT) for p in (TASKS, TASK_MANIFEST))
+    if TEST_ANALYSES.exists():
+        from grpo_explain import load_test_inputs
+        load_test_inputs(TEST_ANALYSES, tests)
+        paths.add(TEST_ANALYSES.relative_to(ROOT))
     paths.update(Path('benchmarks') / row['source_path'] for row in tests)
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
@@ -112,8 +120,13 @@ def reached_remotely(marker):
 
 
 def wait_for(marker, process, log_path, seconds, phase):
-    deadline = time.monotonic() + seconds; next_note = 0; detached = False
+    deadline = time.monotonic() + seconds; next_note = 0; next_poll = 0; detached = False
     while marker not in log_path.read_text(errors='replace'):
+        ready = 'Session READY' in log_path.read_text(errors='replace') or process.poll() is not None
+        if marker in REMOTE_EVIDENCE and ready and time.monotonic() >= next_poll:
+            next_poll = time.monotonic() + 20
+            if reached_remotely(marker):
+                return
         if process.poll() is not None:
             if marker not in REMOTE_EVIDENCE:
                 raise RuntimeError(f'Colab run ended during {phase}; inspect {log_path}')
@@ -148,24 +161,54 @@ def download_adapter():
     print(json.dumps({k: receipt[k] for k in ('optimizer_steps', 'train_seconds', 'adapter_sha256')}), flush=True)
 
 
-def main(args):
+def frozen_bundle():
+    global _FROZEN_BUNDLE
     WORK.mkdir(parents=True, exist_ok=True)
-    raw, sha = bundle()
+    if _FROZEN_BUNDLE is None:
+        raw, sha = bundle()
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            for name in archive.namelist():
+                if name.endswith('.py'):
+                    ast.parse(archive.read(name).decode(), filename=name)
+        _FROZEN_BUNDLE = raw, sha
+        (WORK / 'source-bundle.zip').write_bytes(raw)
+    return _FROZEN_BUNDLE
+
+
+def main(args):
+    if not args.train_only:
+        from grpo_explain import load_test_inputs
+        load_test_inputs(TEST_ANALYSES, read_jsonl(ROOT / 'benchmarks/splits/v1/test.jsonl'))
+    raw, sha = frozen_bundle()
     bootstrap = WORK / 'bootstrap.py'
     bootstrap.write_text('BUNDLE_BASE64=' + repr(base64.b64encode(raw).decode()) +
         '\nBUNDLE_SHA256=' + repr(sha) + f'\nMAX_STEPS={args.max_steps!r}\nTRAIN_HOURS={args.train_hours!r}'
         f'\nTRAIN_ONLY={args.train_only!r}\nALLOW_NON_A100_TEST_PASS={args.allow_non_a100_test_pass!r}\n'
+        f'\nVLLM_ROLLOUTS={args.vllm_rollouts!r}\nVLLM_PROBE={args.vllm_probe!r}\nVERIFICATION_WORKERS={args.verification_workers!r}\n'
         f'RUN_DIR={"/content/" + EXPERIMENT!r}\n' +
-        file_bytes(ROOT / 'scripts/colab_grpo_bootstrap.py').decode(), newline='\n')
+        zipfile.ZipFile(io.BytesIO(raw)).read('scripts/colab_grpo_bootstrap.py').decode(), newline='\n')
     launcher = WORK / 'launch_detached.py'
     launcher.write_text('''from pathlib import Path
-import subprocess,sys
+import subprocess,sys,time,json
 source = ''' + repr(bootstrap.read_text()) + '''
+expected_gpu = ''' + repr(args.gpu) + '''
+hardware = subprocess.check_output(['nvidia-smi', '--query-gpu=name,memory.total',
+    '--format=csv,noheader'], text=True).strip()
+if expected_gpu not in hardware:
+    raise RuntimeError('Allocated GPU differs from requested GPU: ' + hardware)
+Path('/content/grpo-hardware.json').write_text(json.dumps({'expected_gpu': expected_gpu, 'hardware': hardware}))
+print('GRPO_ALLOCATED_GPU ' + hardware, flush=True)
 Path('/content/grpo-bootstrap.py').write_text(source)
 with Path('/content/grpo-bootstrap.log').open('a') as log:
     process = subprocess.Popen([sys.executable, '-u', '/content/grpo-bootstrap.py'],
         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 print('GRPO_DETACHED_BOOTSTRAP_STARTED', process.pid, flush=True)
+# Supervise the real worker in the executing notebook cell. The worker remains
+# independently recoverable if this output connection drops.
+while process.poll() is None:
+    time.sleep(5)
+if process.returncode:
+    raise RuntimeError('GRPO worker failed; inspect /content/grpo-bootstrap.log')
 ''', newline='\n')
     (WORK / 'launch.json').write_text(json.dumps({'session': SESSION, 'bundle_sha256': sha, 'gpu': args.gpu,
         'startup_limit_minutes': 30, 'max_steps': args.max_steps, 'train_hours': args.train_hours,
@@ -223,6 +266,10 @@ if __name__ == '__main__':
     parser.add_argument('--max-steps', type=int, default=50, help='GRPO optimizer updates (4 prompts x 3 rewrites each)')
     parser.add_argument('--train-hours', type=float, default=2.5, help='Wall-clock training cap; the adapter so far is kept')
     parser.add_argument('--evaluate', action='store_true', help='Benchmark locally after the GPU is released')
+    parser.add_argument('--vllm-rollouts', action='store_true')
+    parser.add_argument('--vllm-probe', action='store_true')
+    parser.add_argument('--verification-workers', type=int, default=2)
+    parser.add_argument('--run-label', default='', help='Separate operator directory/session for a compatibility probe')
     parser.add_argument('--train-only', action='store_true',
                         help='Pilot: train, download the adapter and logs, release the GPU; no test pass')
     parser.add_argument('--gpu', choices=('A100', 'L4', 'H100'), default='A100',
@@ -230,6 +277,14 @@ if __name__ == '__main__':
     parser.add_argument('--allow-non-a100-test-pass', action='store_true',
                         help='Run the test pass on an L4/H100 when no A100 is available')
     args = parser.parse_args()
+    if args.run_label:
+        if not args.run_label.replace('-', '').isalnum():
+            parser.error('run label must contain only letters, digits, or hyphens')
+        WORK = ROOT / ('benchmarks/results/colab-cli-a100-grpo-' + args.run_label)
+        SESSION = 'qwen35-grpo3-' + args.run_label + '-a100'
+        PUBLIC = ROOT / ('benchmarks/qwen35_9b_colab_grpo3_' + args.run_label.replace('-', '_') + '.status.json')
+    if args.vllm_probe and not (args.vllm_rollouts and args.train_only and args.max_steps >= 2):
+        parser.error('vLLM probe requires --vllm-rollouts --train-only and at least 2 steps')
     if args.gpu != 'A100' and not (args.train_only or args.allow_non_a100_test_pass):
         parser.error('the test pass must run on an A100 to match the zero-shot run; add --train-only '
                      'or --allow-non-a100-test-pass (the GPU is recorded per response)')

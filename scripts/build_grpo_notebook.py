@@ -27,13 +27,15 @@ an A100 by default, because the zero-shot run it is compared with used one. Uses
 1. **Train**: GRPO with LoRA, sampling **3 candidate rewrites per training prompt**. Rewards come
    from DuckDB on TPC-H/TPC-DS databases generated in this runtime.
 2. **Test pass**: the trained weights rewrite the **1,121 frozen test cases** once each, with the
-   exact zero-shot prompt and vLLM settings, so results compare directly with zero-shot.
+   original SQL plus DuckDB EXPLAIN ANALYZE, with the same vLLM generation settings.
 
 **No test query is used in training.** Training prompts come only from the frozen pool in
 `benchmarks/grpo/v1/train_tasks.jsonl` (training split only). Before training starts, the code
 checks that no training prompt shares a query index, exact SQL, or query family (normalized
 fingerprint) with the test set, which is exactly the zero-shot input set, and stops if any do.
-The test prompts are first built after training has finished.
+The test prompts are first built after training has finished. Collect test EXPLAIN ANALYZE
+inputs on the baseline Mac using `scripts/grpo_explain.py` before building this notebook
+for a full run; see `benchmarks/GRPO_EXPLAIN_INPUT.md`.
 
 Runtime/equivalence evaluation happens afterwards on the machine that measured the baselines.
 [Full protocol]({DOC}).'''),

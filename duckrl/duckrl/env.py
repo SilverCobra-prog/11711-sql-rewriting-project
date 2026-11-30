@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import duckdb
@@ -40,6 +41,7 @@ class Config:
     memory_limit: str = "4GB"
     tool_timeout_s: float = 10.0
     verify_timeout_s: float | None = None  # equivalence checks run to completion
+    verify_workers: int = 2        # correctness only; timing stays serial
     timing_reps: int = 5           # timed runs per query, original/rewrite interleaved
     neutral_band: float = 0.10     # +-10% counts as "no change"
     max_tool_calls: int = 8
@@ -61,6 +63,8 @@ class Config:
     timeout_slack_s: float = 0.5
 
 
+BAD_OUTPUT_REWARD = -2.0
+
 CFG = Config()
 # Optional per-task databases: task_id -> {"dev": path, "timing": path, "verify": [paths]}.
 # Tasks not listed use CFG.dev_db / CFG.timing_db / CFG.verify_dbs.
@@ -68,10 +72,11 @@ _TASK_DBS: dict[str, dict] = {}
 _DB: dict[str, duckdb.DuckDBPyConnection] = {}
 _DB_LOCK = threading.Lock()
 _TIMING_LOCK = threading.Lock()    # never time two queries at once
+_SCORING_LOCK = threading.RLock()  # no verification batch overlaps any scored timing
 _ORIG_PLAN: dict[str, str] = {}               # task_id -> plan fingerprint on timing DB
 _ORIG_METRICS: dict[str, dict[str, float]] = {}  # task_id -> profiler metrics on timing DB
 _PROFILE_DIR = tempfile.mkdtemp(prefix="duckrl_prof_")
-_SCORE_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
+_SCORE_CACHE: dict[tuple[str, str, str], tuple[float, str]] = {}
 
 
 def configure(**kw) -> None:
@@ -348,12 +353,51 @@ def resource_reward(orig: dict[str, float], rew: dict[str, float]) -> float:
     return sum(terms) / len(terms)
 
 
+def _verify_rewrite(task_id, original, rewrite):
+    """Return ASTs or a failure; this phase never benchmarks or profiles."""
+    dbs = task_dbs(task_id)
+    try:
+        with _db(dbs['dev']).cursor() as cur:
+            ast_r, ast_o = parse_select(cur, rewrite), parse_select(cur, original)
+            cur.execute(f'EXPLAIN {rewrite}')
+    except (ValueError, duckdb.Error) as error:
+        return None, (BAD_OUTPUT_REWARD, f'invalid: {str(error)[:80]}')
+    ordered = is_ordered(ast_o)
+    for path in [dbs['dev']] + dbs['verify']:
+        with _db(path).cursor() as cur:
+            status, detail = compare(cur, original, rewrite, ordered, CFG.verify_timeout_s)
+        if status != 'match':
+            reason = 'verification_error' if status == 'orig_error' else 'not_equivalent'
+            return None, (BAD_OUTPUT_REWARD, f'{reason}@{os.path.basename(path)}: {detail[:80]}')
+    return (task_id, original, rewrite, ast_o, ast_r), None
+
+
 def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]:
-    """Gated reward in [-1, 1]:
-        no submission / not one SELECT / doesn't bind / timeout -> -1
-        wrong result on the dev DB or any held-out DB           -> -1
-        same AST as the original (cosmetic edit)                -> -trivial_penalty (default 0)
-        same physical plan as the original on the timing DB     -> -same_plan_penalty (default 0)
+    with _SCORING_LOCK:
+        return _score(task_id, original, rewrite)
+
+
+def score_batch(candidates, workers=None):
+    """Verify distinct candidates concurrently, wait for all workers, then time serially.
+
+    candidates contains (task_id, original_sql, candidate_sql); result order is retained.
+    """
+    candidates = [(str(t), o, r.strip().rstrip(';') if r else r) for t, o, r in candidates]
+    with _SCORING_LOCK:
+        pending = list(dict.fromkeys(c for c in candidates if c[2] and c not in _SCORE_CACHE))
+        with ThreadPoolExecutor(max_workers=workers or CFG.verify_workers) as pool:
+            verified = list(pool.map(lambda c: _verify_rewrite(*c), pending))
+        # Executor shutdown is the barrier: no correctness worker remains active here.
+        checks = dict(zip(pending, verified))
+        return [_score(*c, verified=checks.get(c)) for c in candidates]
+
+
+def _score(task_id: str, original: str, rewrite: str | None, verified=None) -> tuple[float, str]:
+    """Gated reward in [-2, 1]:
+        no submission / not one SELECT / doesn't bind / timeout -> -2
+        wrong result on the dev DB or any held-out DB           -> -2
+        same AST as the original (cosmetic edit)                ->  0
+        same physical plan as the original on the timing DB     ->  0
         otherwise: correct_bonus + w_speed * speed_reward(S)
                    + w_resource * resource_reward(rows scanned, CPU time, peak memory)
                    (with bonus_requires_benefit, correct_bonus only if speed_reward > 0
@@ -362,9 +406,9 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
     failure, and returning the original unchanged scores 0. Completion length,
     generation duration and equivalence-check duration do not affect reward."""
     if not rewrite or not rewrite.strip():
-        return -1.0, "no_submission"
+        return BAD_OUTPUT_REWARD, "no_submission"
     rewrite = rewrite.strip().rstrip(";")
-    key = (task_id, rewrite)
+    key = (task_id, original, rewrite)
     if key in _SCORE_CACHE:
         return _SCORE_CACHE[key]
 
@@ -372,20 +416,13 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
         _SCORE_CACHE[key] = (r, why)
         return r, why
 
+    proof, failure = verified if verified is not None else _verify_rewrite(task_id, original, rewrite)
+    if failure:
+        return done(*failure)
+    if proof[:3] != (task_id, original, rewrite):
+        raise ValueError('Verification proof belongs to another candidate')
+    ast_o, ast_r = proof[3:]
     dbs = task_dbs(task_id)
-    cur = _db(dbs["dev"]).cursor()
-    try:
-        ast_r = parse_select(cur, rewrite)
-        ast_o = parse_select(cur, original)
-        cur.execute(f"EXPLAIN {rewrite}")
-    except (ValueError, duckdb.Error) as e:
-        return done(-1.0, f"invalid: {str(e)[:80]}")
-
-    ordered = is_ordered(ast_o)
-    for path in [dbs["dev"]] + dbs["verify"]:
-        status, detail = compare(_db(path).cursor(), original, rewrite, ordered, CFG.verify_timeout_s)
-        if status in ("mismatch", "rew_error"):
-            return done(-1.0, f"not_equivalent@{os.path.basename(path)}: {detail[:80]}")
 
     if _strip_locations(ast_r) == _strip_locations(ast_o):
         return done(0.0 - CFG.trivial_penalty, "trivial_ast")
@@ -405,7 +442,7 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
             m_r = resource_metrics(profile_json(
                 tcur, rewrite, CFG.timeout_factor * t_o + CFG.timeout_slack_s))
     except (_RewriteTimeout, duckdb.InterruptException):
-        return done(-1.0, "timeout")
+        return done(BAD_OUTPUT_REWARD, "timeout")
 
     s = t_o / max(t_r, 1e-6)
     sp = speed_reward(s, CFG.neutral_band)
@@ -505,7 +542,7 @@ def reward_env(environments, **kwargs) -> list[float]:
     out = []
     for env in environments:
         if env.submitted is None:
-            env.reward, env.outcome = -1.0, "no_submission"
+            env.reward, env.outcome = BAD_OUTPUT_REWARD, "no_submission"
         out.append(env.reward)
     return out
 

@@ -29,9 +29,9 @@ python scripts/train_grpo.py --model mistralai/Mistral-Nemo-Instruct-2407 --mode
 
 ## Reward
 ```
-no submission / not one SELECT / doesn't bind    -1
-wrong result on dev or any verify DB             -1
-rewrite times out (3x original + 0.5s)           -1
+no submission / not one SELECT / doesn't bind    -2
+wrong result on dev or any verify DB             -2
+rewrite times out (3x original + 0.5s)           -2
 same AST as original (cosmetic edit)              0
 same physical plan as original (timing DB)        0
 otherwise   0.10                                  correct and the plan changed
@@ -41,7 +41,7 @@ otherwise   0.10                                  correct and the plan changed
 speed(S) = tanh(sign(ln S) * max(0, |ln S| - ln 1.1) / ln 2)    0 within ±10%
 c(x)     = clip(log2(x_original / x_rewrite), -1, 1)            ±1 at a 2x change
 ```
-Rewards stay in [-1, 1]. The worst equivalent rewrite scores -0.80, so it always beats a
+Rewards stay in [-2, 1]. The worst equivalent rewrite scores -0.80, so it always beats a
 failure; 2× faster scores about +0.62 and 2× slower about -0.42 (before resource terms).
 Submitting the original unchanged scores 0, so it is always a safe fallback, and rewrites
 DuckDB plans identically are never timed, which keeps timer noise out of the reward.
@@ -74,3 +74,8 @@ The Qwen3.5-9B GRPO benchmark uses both (see `benchmarks/QWEN35_COLAB_GRPO.md`).
   the SPA and E3-Rewrite papers.
 - Keep the reward's timing on dedicated CPU cores. vLLM/training are on the GPU, but other
   CPU jobs will skew latencies.
+
+Bad outputs receive -2, while returning the original or an identical plan remains
+0. Equivalent changed plans retain the speed/resource formula above. No uniform
+reward offset is applied: a constant offset would cancel in GRPO group advantages.
+Groups where every candidate fails still have zero relative advantage.
