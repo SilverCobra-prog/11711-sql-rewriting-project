@@ -26,7 +26,7 @@ import run_colab_grpo as legacy
 
 WORK = BASE / 'results' / VERSION
 PUBLIC = BASE / 'grpo_small_v1.status.json'
-CLI = ['uvx','--from','google-colab-cli','colab','--auth','oauth2']
+CLI = ['uvx','--from','google-colab-cli','python',str(ROOT/'scripts/colab_proxy_cli.py'),'--auth','oauth2']
 MAX_UNITS=40
 MAX_SECONDS=4*3600
 
@@ -150,9 +150,10 @@ def main():
     attempt=max([int(p.name.split('-')[1]) for p in WORK.glob('runtime-*-*.log')]+[0])
     gpu_order=os.environ.get('GRPO_SMALL_GPU_ORDER','A100,L4,H100').split(',')
     if set(gpu_order)!={'A100','L4','H100'} or len(gpu_order)!=3:raise ValueError('Invalid GPU fallback order')
-    startup_failures=0
+    startup_failures=0;unsupported=set()
     try:
         for gpu in __import__('itertools').cycle(gpu_order):
+            if gpu in unsupported:continue
             attempt+=1;session=f'qwen-grpo-small-v1-{gpu.lower()}-{attempt}'
             log_path=WORK/f'runtime-{attempt}-{gpu}.log'
             path=launcher(raw,source_hash,gpu)
@@ -213,11 +214,15 @@ def main():
                         if process.poll() is not None:
                             if not assigned and 'Session READY' not in text and ('Service Unavailable' in text or '503' in text):
                                 failure='capacity';break
+                            if not assigned and 'Backend rejected accelerator' in text:
+                                unsupported.add(gpu);failure='unsupported'
+                                if len(unsupported)==len(gpu_order):raise RuntimeError('No supported Colab GPU entitlement')
+                                break
                             if not assigned and 'Connection was lost.' in text:
                                 # This failure occurs before the launcher reports actual
                                 # hardware; release the failed allocation before rotating.
                                 startup_failures+=1
-                                if startup_failures>3:raise RuntimeError('Three Colab startup disconnects; stopping for inspection')
+                                if startup_failures>=3:raise RuntimeError('Three Colab startup disconnects; stopping for inspection')
                                 failure='startup_disconnect';break
                             if 'PILOT_SCRIPT_FINISHED' in text:
                                 # One more content poll retrieves final outputs before release.
@@ -251,7 +256,7 @@ def main():
                     if (BASE/name).resolve()!=(visible/name).resolve():shutil.copy2(BASE/name,visible/name)
                 receipt.update(status='complete',finished_utc=now());save(WORK/'controller.json',receipt);status(**receipt)
                 return
-            if failure in ('capacity','startup_disconnect'):
+            if failure in ('capacity','startup_disconnect','unsupported'):
                 print(gpu,failure+'; trying next GPU',flush=True)
                 if attempt%3==0:time.sleep(120)
                 continue

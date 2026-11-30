@@ -10,6 +10,18 @@ from grpo_common import ROOT,BASE,held_out_signatures,assert_no_held_out_overlap
 
 
 class SmallExperimentTests(unittest.TestCase):
+    def test_colab_proxy_parameters_reach_websocket_without_replacing_other_auth(self):
+        from colab_proxy_cli import proxy_auth
+        from urllib.parse import urlsplit,parse_qs
+        url,headers=proxy_auth('wss://runtime.example/api/kernels/k/channels?session_id=s&token=fake',{'Original':'preserved'})
+        params=parse_qs(urlsplit(url).query)
+        self.assertEqual(params['colab-runtime-proxy-token'],['fake'])
+        self.assertEqual(params['session_id'],['s'])
+        self.assertEqual(headers['Original'],'preserved')
+        self.assertEqual(headers['X-Colab-Runtime-Proxy-Token'],'fake')
+        untouched='wss://runtime.example/unrelated?token=fake'
+        self.assertEqual(proxy_auth(untouched),(untouched,None))
+
     def test_predeclared_factor_comparisons_and_response_budget(self):
         self.assertEqual(len(EVALUATIONS),7)
         for arm in ARMS:

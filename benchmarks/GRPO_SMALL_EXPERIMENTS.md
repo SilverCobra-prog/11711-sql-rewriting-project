@@ -1,6 +1,6 @@
 # Small GRPO experiments
 
-Status: inputs frozen and local checks passed; GPU allocation has not yet been confirmed. This document specifies the experiment before observing GPU results. Live progress is written to `benchmarks/grpo_small_v1.status.json`.
+Status: inputs frozen and local checks passed; training has not yet started. An initial A100 allocation lost its kernel connection before the launcher ran; L4 returned 503 and H100 was rejected for entitlement/quota. All were released. The controller now uses a scoped proxy authentication compatibility fix before retrying. This document specifies the experiment before observing GPU results. Live progress is written to `benchmarks/grpo_small_v1.status.json`.
 
 ## Purpose and data
 
@@ -43,6 +43,8 @@ The controller requests A100, L4, then H100, rotating only after unallocated cap
 A two-update vLLM compatibility probe runs first. It must pass the existing LoRA synchronization checks; otherwise every actual training arm uses the Transformers fallback. The backend and probe logs are retained. vLLM success or speedup is not assumed. GPU memory or other paid-stage failures stop the controller for inspection rather than repeatedly consuming credits.
 
 The runtime is released before CPU validation on the Mac. The frozen validation set gets one greedy response per query per state (224 responses total), with length-sorted batches of two and no retries or repair. Raw outputs, parsed rewrites, token counts, prompts, adapter identities, initial adapter hashes, software versions, GPU identity, logs, and training reward outcomes are retained. Raw DuckDB training profiles and execution durations are also saved. Installation time counts against the GPU budget.
+
+Startup diagnostics: `google-colab-cli` 0.8 passes `extra_params` for the runtime proxy, while the installed `jupyter-kernel-client` 0.9 WebSocket builder ignores those parameters and forwards neither the manager's HTTP headers nor the proxy query parameter. Google's current fork main branch also retains that builder, so pinning that branch alone does not solve this. `colab_proxy_cli.py` adds the same existing runtime token to kernel-channel WebSocket proxy headers and query parameters, without printing credentials or changing model execution. The fix is scoped to this controller invocation. See [Google CLI configuration](https://github.com/googlecolab/google-colab-cli/blob/main/pyproject.toml) and [kernel transport source](https://github.com/googlecolab/jupyter-kernel-client/blob/f18e982c3265df5e923aa9def101ab3fd737e139/jupyter_kernel_client/wsclient.py). Transport success still requires a real runtime check. Failed-start usage counts toward the same 40-unit budget across controller restarts; unavailable GPU entitlements are skipped after rejection.
 
 ## Correctness and timing
 
