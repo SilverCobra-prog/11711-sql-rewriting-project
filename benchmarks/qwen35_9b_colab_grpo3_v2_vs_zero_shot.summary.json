@@ -1,0 +1,44 @@
+{
+  "test_cases": 1121,
+  "both_equivalent_timing_pairs": 629,
+  "grpo3_v2_faster_pairs": 347,
+  "grpo3_v2_slower_pairs": 282,
+  "geometric_mean_speedup_grpo3_v2_over_zero_shot": 1.023919105243852,
+  "median_speedup_grpo3_v2_over_zero_shot": 1.0137516472832286,
+  "note": "Speedup >1 favors GRPO v2. Includes only pairs accepted as equivalent by the recorded checks (loaded-data output comparison or exact SQL identity). Separate historical runs; methods differ between experiments and this does not establish statistical significance.",
+  "zero_shot": {
+    "generation_status": {
+      "generated": 1107,
+      "generation_interrupted": 1,
+      "invalid_generation": 13
+    },
+    "rewritten_status": {
+      "error": 204,
+      "ok": 894,
+      "generation_error": 14,
+      "regression_limit": 9
+    },
+    "equivalence_status": {
+      "not_verified": 302,
+      "equivalent": 652,
+      "different": 167
+    }
+  },
+  "grpo3_v2": {
+    "generation_status": {
+      "generated": 1109,
+      "invalid_generation": 12
+    },
+    "rewritten_status": {
+      "ok": 1023,
+      "error": 80,
+      "generation_error": 12,
+      "regression_limit": 6
+    },
+    "equivalence_status": {
+      "equivalent": 951,
+      "different": 62,
+      "not_verified": 108
+    }
+  }
+}

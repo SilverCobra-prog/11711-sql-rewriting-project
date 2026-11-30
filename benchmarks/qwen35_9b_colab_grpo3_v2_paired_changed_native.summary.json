@@ -1,0 +1,21 @@
+{
+  "selected_cases": 168,
+  "verified_changed_cases_in_full_test": 169,
+  "fixture_cases_excluded": 1,
+  "statuses": {
+    "ok": 168
+  },
+  "repeats": 5,
+  "source_sha256": "a265d319cad43b183bd72bfaf0032799b1a11787445c1fcbbc8c1a3a9f1cfea0",
+  "worker_checkout": "/private/tmp/sql-grpo-v2-evaluation",
+  "scope": "Verified changed SQL on native databases only. One warm-up each, five alternating paired executions; medians. Same local worker settings as the full run, without profiler overhead. Not an all-test-set speedup.",
+  "geometric_mean_speedup": 1.028400245784827,
+  "median_speedup": 1.0100865165825887,
+  "ratio_of_total_median_times": 0.9795036878532215,
+  "original_total_median_ms": 5015.08699770784,
+  "rewrite_total_median_ms": 5120.028704230208,
+  "faster": 101,
+  "slower": 67,
+  "speedup_over_1_1": 30,
+  "slowdown_below_1_over_1_1": 16
+}

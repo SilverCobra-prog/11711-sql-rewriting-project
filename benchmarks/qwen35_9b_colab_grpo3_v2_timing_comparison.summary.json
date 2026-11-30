@@ -1,0 +1,69 @@
+{
+  "queries": 1121,
+  "equivalence_statuses": {
+    "equivalent": 951,
+    "different": 62,
+    "not_verified": 108
+  },
+  "correctness_qualified_queries": 951,
+  "faster_equivalent": 97,
+  "slower_equivalent": 854,
+  "equal_time_equivalent": 0,
+  "baseline_total_ms": 577737.8433419217,
+  "rewritten_total_ms": 535787.0867837337,
+  "time_saved_total_ms": 41950.756558188004,
+  "total_time_reduction_percent": 7.261209741000185,
+  "ratio_of_total_times": 1.0782974386523823,
+  "median_speedup": 0.7560404616283177,
+  "geometric_mean_speedup": 0.7836550316719,
+  "updated_utc": "2026-11-30T15:57:41.224013+00:00",
+  "source_csv": "/private/tmp/sql-grpo-v2-evaluation/benchmarks/qwen35_9b_colab_grpo3_v2_rewrites.csv",
+  "source_sha256": "a265d319cad43b183bd72bfaf0032799b1a11787445c1fcbbc8c1a3a9f1cfea0",
+  "csv_sha256": "278d8a0b6c2e8e7c442a73c2bd12361b42431a523de532b78753f1040f75fa53",
+  "formulas": {
+    "time_saved_ms": "baseline_ms - rewrite_ms",
+    "time_reduction_percent": "100 * (baseline_ms - rewrite_ms) / baseline_ms",
+    "speedup_baseline_over_rewrite": "baseline_ms / rewrite_ms"
+  },
+  "scope": "Observed single-sample timings. Aggregates include only successful executions verified equivalent by the recorded method (loaded-data output comparison or identical SQL semantics). Unverified cases are excluded; not a repeated paired performance trial.",
+  "by_split": {
+    "id_test": {
+      "queries": 550,
+      "equivalence_statuses": {
+        "not_verified": 53,
+        "different": 23,
+        "equivalent": 474
+      },
+      "correctness_qualified_queries": 474,
+      "faster_equivalent": 62,
+      "slower_equivalent": 412,
+      "equal_time_equivalent": 0,
+      "baseline_total_ms": 563638.1470118795,
+      "rewritten_total_ms": 516704.4119096827,
+      "time_saved_total_ms": 46933.735102196806,
+      "total_time_reduction_percent": 8.326926655162609,
+      "ratio_of_total_times": 1.090832851472537,
+      "median_speedup": 0.7570802894924589,
+      "geometric_mean_speedup": 0.8080959850933592
+    },
+    "ood_test": {
+      "queries": 571,
+      "equivalence_statuses": {
+        "equivalent": 477,
+        "different": 39,
+        "not_verified": 55
+      },
+      "correctness_qualified_queries": 477,
+      "faster_equivalent": 35,
+      "slower_equivalent": 442,
+      "equal_time_equivalent": 0,
+      "baseline_total_ms": 14099.696330042207,
+      "rewritten_total_ms": 19082.67487405101,
+      "time_saved_total_ms": -4982.978544008802,
+      "total_time_reduction_percent": -35.34103449725775,
+      "ratio_of_total_times": 0.7388742104082718,
+      "median_speedup": 0.7544837944997116,
+      "geometric_mean_speedup": 0.7601001019480169
+    }
+  }
+}
