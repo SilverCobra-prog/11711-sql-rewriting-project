@@ -37,7 +37,7 @@ Each trainer saves checkpoints every10 updates; the longer arm retains checkpoin
 
 ## Runtime and cost
 
-**No project-imposed wall-clock cutoff is configured.** Completion is defined by the optimizer-update counts, followed by validation response generation and artifact saving. AWS rejected an empty stopping condition as a zero runtime, before allocating compute. The corrected request supplies its maximum 28-day service ceiling, `MaxRuntimeInSeconds=2419200`; this is an unavoidable API/service ceiling, not the removed four-hour project cutoff. The managed service does not offer an infinite-runtime setting. [AWS stopping-condition documentation](https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_StoppingCondition.html)
+**No project-imposed wall-clock cutoff is configured.** Completion is defined by the optimizer-update counts, followed by validation response generation and artifact saving. AWS rejected an empty stopping condition as a zero runtime, before allocating compute. A subsequent request for the documented 28-day maximum was rejected because this account has a lower runtime quota. The launcher now discovers and supplies the actual account ceiling (432000 seconds at preflight), without requesting any quota increase. This is an unavoidable API/account ceiling, not the removed four-hour project cutoff. The managed service does not offer an infinite-runtime setting. [AWS stopping-condition documentation](https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_StoppingCondition.html)
 
 The live Ohio price-list query on November30,2026 returned:
 

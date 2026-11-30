@@ -5,7 +5,7 @@
 """Launch one automatically released four-L4 SageMaker training job.
 
 No project wall-clock cap. AWS requires an explicit positive runtime here, so
-its maximum 28-day service ceiling applies. Source, frozen inputs and prepared DBs are uploaded before allocation.
+the discovered account/service maximum applies. Source, frozen inputs and prepared DBs are uploaded before allocation.
 """
 import argparse
 from datetime import datetime,timezone
@@ -88,8 +88,13 @@ def launch(compatibility=False):
     if session.client('sts',config=cfg).get_caller_identity()['Account']!=ACCOUNT:raise ValueError('Wrong AWS account')
     instance='ml.g6.2xlarge' if compatibility else INSTANCE
     quota_code='L-A1025C0C' if compatibility else 'L-50B5B169'
-    quota=session.client('service-quotas',config=cfg).get_service_quota(ServiceCode='sagemaker',QuotaCode=quota_code)['Quota']
+    quotas=session.client('service-quotas',config=cfg)
+    quota=quotas.get_service_quota(ServiceCode='sagemaker',QuotaCode=quota_code)['Quota']
     if quota['Value']<1:raise ValueError('Four-L4 training quota unavailable')
+    runtime_quotas=[q for page in quotas.get_paginator('list_service_quotas').paginate(ServiceCode='sagemaker')
+                    for q in page['Quotas'] if q['QuotaName']=='Longest run time for a training job']
+    if len(runtime_quotas)!=1:raise ValueError('Cannot verify AWS-required account runtime ceiling')
+    service_runtime=int(runtime_quotas[0]['Value'])
     sm=session.client('sagemaker',config=cfg);s3=session.client('s3',config=cfg);iam=session.client('iam',config=cfg)
     existing=WORK/('compatibility-launch.json' if compatibility else 'launch.json')
     if existing.exists():
@@ -109,7 +114,7 @@ def launch(compatibility=False):
         'mode':'compatibility' if compatibility else 'pilots','active_arms':COMPAT if compatibility else ARMS,
         'backend':'transformers','backend_reason':'Existing L4 vLLM probe exhausted KV-cache memory at utilization0.4; avoid repeating a known failing probe on four paid GPUs',
         'payload_sha256':checksum(package),'source_bundle_sha256':checksum(WORK/'source-bundle.zip'),
-        'runtime_cap_seconds':None,'aws_required_max_runtime_seconds':2419200,
+        'runtime_cap_seconds':None,'aws_required_max_runtime_seconds':service_runtime,
         'training_prompts_per_arm':200,'validation_queries':32,'test_queries_used':0,
         'hourly_compute_usd':'1.222' if compatibility else '5.752','created_utc':datetime.now(timezone.utc).isoformat()}
     save(WORK/'launch-preview.json',settings);save(WORK/'role-trust.json',trust);save(WORK/'role-permissions.json',policy)
@@ -127,7 +132,7 @@ def launch(compatibility=False):
         'OutputDataConfig':{'S3OutputPath':f's3://{BUCKET}/{prefix}/output/'},
         'CheckpointConfig':{'S3Uri':f's3://{BUCKET}/{prefix}/checkpoints/','LocalPath':'/opt/ml/checkpoints'},
         'ResourceConfig':{'InstanceType':instance,'InstanceCount':1,'VolumeSizeInGB':200},
-        'StoppingCondition':{'MaxRuntimeInSeconds':2419200},'EnableManagedSpotTraining':False,
+        'StoppingCondition':{'MaxRuntimeInSeconds':service_runtime},'EnableManagedSpotTraining':False,
         'Environment':{'AWS_SDK_UA_APP_ID':'AWSSkill-SageMaker','HF_HUB_DISABLE_TELEMETRY':'1'},
         'ProfilerConfig':{'DisableProfiler':True},
         'Tags':[{'Key':'Project','Value':'sql-rewriting'},{'Key':'Experiment','Value':VERSION}]}
