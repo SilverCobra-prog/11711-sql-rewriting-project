@@ -1,6 +1,6 @@
 # Four-L4, 200-query GRPO pilots
 
-Status: compatibility passed for both candidate-group sizes. Four-L4 job [`qwen-grpo200-20261201003513-828281`](https://us-east-2.console.aws.amazon.com/sagemaker/home?region=us-east-2#/jobs/qwen-grpo200-20261201003513-828281) is submitted and waiting for AWS capacity. Its source-bundle hash matches the successful compatibility run. The initial design was recorded before observing the new AWS model outputs; measured compatibility results and subsequent fixes are recorded below.
+Status: full training is held by the user. The queued four-L4 AWS job `qwen-grpo200-20261201003513-828281` was stopped before training began. Both earlier single-L4 compatibility shapes passed. Do not submit another full run until the user explicitly requests it.
 
 The user requested four parallel 200-query pilots with Qwen3.5-9B, then removed the project runtime cutoff. AWS account `617847241307`, region `us-east-2`. Training uses one SageMaker `ml.g6.12xlarge` instance containing four L4 GPUs. There is no inference endpoint or warm pool. SageMaker releases the managed instance after the container exits successfully or fails.
 
@@ -111,3 +111,10 @@ The successful single-L4 sweep completed at 00:33:58 UTC on December 1, 2026, wi
 
 
 During the four-L4 capacity wait, read-only regional checks found an existing quota of one `ml.g6.12xlarge` training instance in both Virginia (`us-east-1`) and Oregon (`us-west-2`). The AWS Price List API returned the same $5.752/hour training price in both regions. However, `ecr:BatchGetImage` for the pinned AWS training image was explicitly denied by an organization SCP in both alternate regions for the current caller; the identical image check succeeded in Ohio. These results establish an image-verification restriction, not a directly tested SageMaker training denial. No alternate-region staging bucket or training job was created, no organization policy was modified, and the existing Ohio request remained queued.
+
+
+## User hold and Modal smoke setup
+
+The user subsequently requested Modal setup and smoke tests, explicitly reserving full training for a later instruction. The AWS full job was stopped while still Pending; its TrainingStartTime remained null, and its final AWS state is Stopped. The supervisor exited after observing the stop. Live local status is `held_by_user`. `USER_HOLD_FULL_TRAINING` in the ignored experiment directory prevents the launcher from making any AWS call for a full submission while the marker exists. Remove that marker only after a new explicit full-training request; compatibility probes remain separate. The spending guard was verified by a test that asserts the AWS session constructor is never called under the hold.
+
+Modal setup and smoke observations are documented in `MODAL_SMOKE_TEST.md` and `modal_smoke.summary.json`. No full Modal training run has been authorized or launched.

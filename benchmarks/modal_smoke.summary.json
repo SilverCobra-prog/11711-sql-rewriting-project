@@ -1,0 +1,42 @@
+{
+  "observed_utc": "2026-12-01T03:07:10.066321+00:00",
+  "modal_sdk": "1.6.4",
+  "status": "cpu_passed_gpu_blocked",
+  "cpu": {
+    "status": "passed",
+    "remote_python": "3.13.18 (main, Oct 26 2026, 22:47:56) [GCC 14.2.0]",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "result": 285,
+    "gpu_requested": false,
+    "training_performed": false
+  },
+  "gpu": {
+    "status": "blocked_payment_method_required",
+    "requested": "L4:4",
+    "torch_image_version": "2.14.0",
+    "image_built": true,
+    "gpu_allocated": false,
+    "cuda_verified": false,
+    "error": "Please add a payment method to use L4 GPU functions."
+  },
+  "apps": {
+    "cpu": {
+      "id": "ap-OnIcEXWI0lkxUDLubezrui",
+      "state": "stopped",
+      "running_tasks": 0
+    },
+    "gpu": {
+      "id": "ap-yMWmSfPzDwtVa7EFVhChXE",
+      "state": "stopped",
+      "running_tasks": 0
+    }
+  },
+  "full_training_allowed": false,
+  "model_training_performed": false,
+  "aws_full_job": {
+    "name": "qwen-grpo200-20261201003513-828281",
+    "status": "Stopped",
+    "training_start": null,
+    "reason": "Held by user pending explicit full-training instruction"
+  }
+}

@@ -15,6 +15,16 @@ def exclusive_interval(path,events):
 
 
 class AwsPilotTests(unittest.TestCase):
+    def test_user_hold_blocks_full_launch_before_any_aws_call(self):
+        from unittest.mock import patch
+        import launch_grpo_aws200 as launcher
+        with tempfile.TemporaryDirectory() as directory:
+            work=Path(directory)
+            (work/'USER_HOLD_FULL_TRAINING').write_text('Smoke tests only')
+            with patch.object(launcher,'WORK',work),patch.object(launcher.boto3,'Session') as session:
+                with self.assertRaisesRegex(RuntimeError,'held by the user'):launcher.launch()
+                session.assert_not_called()
+
     def test_unique_training_budget_and_unlimited_project_runtime(self):
         self.assertEqual(len(ARMS),4)
         self.assertTrue(all(a['unique_training_prompts']==200 and a['train_hours']==0 for a in ARMS))

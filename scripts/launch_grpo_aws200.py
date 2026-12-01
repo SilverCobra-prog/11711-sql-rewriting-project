@@ -82,6 +82,8 @@ def role_documents(name,prefix):
 
 
 def launch(compatibility=False, sweep=False):
+    if not compatibility and not sweep and (WORK/'USER_HOLD_FULL_TRAINING').exists():
+        raise RuntimeError('Full training is held by the user; explicit authorization is required before removing the hold')
     cfg=Config(connect_timeout=10,read_timeout=60,retries={'total_max_attempts':3,'mode':'standard'},
                max_pool_connections=8,user_agent_appid='AWSSkill-SageMaker')
     session=boto3.Session(profile_name='default',region_name=REGION)
