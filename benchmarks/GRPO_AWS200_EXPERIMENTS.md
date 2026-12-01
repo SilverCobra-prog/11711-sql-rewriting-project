@@ -1,6 +1,6 @@
 # Four-L4, 200-query GRPO pilots
 
-Status: the original single-L4 test was stopped while still waiting for capacity, before training, after the user requested alternative vLLM configurations. AWS accepted replacement job `qwen-grpo200-sweep-20261130181925-ddfccd`; its latest observed state is Starting. The four-GPU launch is held until an audited configuration passes. This design was recorded before observing new AWS model outputs.
+Status: compatibility passed on AWS job `qwen-grpo200-sweep-20261130232523-d66626`. Both three- and eight-candidate cases completed two optimizer updates, preserved the frozen NF4 base, changed the policy and actual sampler adapter weights, and passed the bounded generation comparison. The supervisor is preparing the four-L4 launch. The original design below was recorded before the new AWS model outputs.
 
 The user requested four parallel 200-query pilots with Qwen3.5-9B, then removed the project runtime cutoff. AWS account `617847241307`, region `us-east-2`. Training uses one SageMaker `ml.g6.12xlarge` instance containing four L4 GPUs. There is no inference endpoint or warm pool. SageMaker releases the managed instance after the container exits successfully or fails.
 
@@ -103,3 +103,6 @@ The corrected job `qwen-grpo200-sweep-20261130232523-d66626` passed the three-ca
 
 
 Earlier AWS200 attempt costs are recorded separately in `grpo_aws200.attempts.json` from SageMaker billable-time fields: 1,318 seconds for the initial failed sweep and 1,221 seconds for the stopped comparison attempt, approximately $1.1665 combined. The first compatibility job never reached training. The running replacement and full pilots are excluded from that historical subtotal. Final publication adds the historical subtotal to the selected compatibility/pilot compute estimate, while retaining the separate amounts; storage, requests, transfer, and other billed phases remain excluded. The final archive also includes the successful compatibility launch, kernel check, training receipts, synchronization audits, and generation comparison receipts.
+
+
+The successful single-L4 sweep completed at 00:33:58 UTC on December 1, 2026, with 3,234 billable seconds (approximately $1.4858 in compute). Including the earlier attempts, known compatibility-attempt compute is approximately $2.6524, excluding storage and other billed phases. The selected engine is eager, text-only vLLM with at most two sequences, 1,024 prefill tokens per scheduling batch, and GPU memory utilization 0.45. Both training shapes use microbatch 1, with accumulation 12 or 32. The eight-candidate case finished two updates in 1,593.419 seconds with peak PyTorch allocation 18,546,760,704 bytes (17.27 GiB). Its fixed-length comparison measured Transformers 142.595 seconds versus vLLM 65.730 seconds, a generation-only ratio of 2.1694×. Full receipts are summarized in `grpo_vllm_sweep.summary.json`; the final result archive retains the individual compatibility proof.

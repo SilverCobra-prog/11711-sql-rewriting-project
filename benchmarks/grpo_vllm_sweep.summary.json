@@ -1,0 +1,234 @@
+{
+  "status": "sweep_complete",
+  "configurations": [
+    {
+      "id": "text-eager-2seq-45pct",
+      "engine_overrides": {
+        "language_model_only": true,
+        "limit_mm_per_prompt": {
+          "image": 0,
+          "video": 0
+        },
+        "enable_chunked_prefill": true,
+        "mm_processor_cache_gb": 0,
+        "enforce_eager": true,
+        "max_num_seqs": 2,
+        "max_num_batched_tokens": 1024,
+        "gpu_memory_utilization": 0.45
+      },
+      "passed": true,
+      "groups": {
+        "3": {
+          "status": "passed",
+          "audit": {
+            "sync_calls": 2,
+            "steps": [
+              0,
+              1
+            ],
+            "base_unchanged": true,
+            "policy_changed": true,
+            "sampler_sample_changed": true,
+            "generations": 2,
+            "generated_adapter_ids": [
+              1,
+              2
+            ],
+            "all_generations_used_synced_adapter": true,
+            "generation_seconds": 426.5525300559999,
+            "sync_seconds": 13.196288029000073,
+            "passed": true
+          },
+          "generation_benchmark": {
+            "sequences": 12,
+            "new_tokens_per_sequence": 128,
+            "hf_microbatch_size": 1,
+            "vllm_engine_overrides": {
+              "language_model_only": true,
+              "limit_mm_per_prompt": {
+                "image": 0,
+                "video": 0
+              },
+              "enable_chunked_prefill": true,
+              "mm_processor_cache_gb": 0,
+              "enforce_eager": true,
+              "max_num_seqs": 2,
+              "max_num_batched_tokens": 1024,
+              "gpu_memory_utilization": 0.45
+            },
+            "completion_tokens_each_backend": 1536,
+            "hf_seconds": 155.37298583799998,
+            "vllm_seconds": 67.42195529900005,
+            "generation_speedup": 2.304486500709723,
+            "scope": "fixed-length greedy generation only; excludes sync, rewards and optimizer updates",
+            "input_policy": "original EXPLAIN ANALYZE, training prompts only"
+          }
+        },
+        "8": {
+          "status": "passed",
+          "audit": {
+            "sync_calls": 2,
+            "steps": [
+              0,
+              1
+            ],
+            "base_unchanged": true,
+            "policy_changed": true,
+            "sampler_sample_changed": true,
+            "generations": 2,
+            "generated_adapter_ids": [
+              1,
+              2
+            ],
+            "all_generations_used_synced_adapter": true,
+            "generation_seconds": 1034.3538843479998,
+            "sync_seconds": 13.251709821999839,
+            "passed": true
+          },
+          "generation_benchmark": {
+            "sequences": 12,
+            "new_tokens_per_sequence": 128,
+            "hf_microbatch_size": 1,
+            "vllm_engine_overrides": {
+              "language_model_only": true,
+              "limit_mm_per_prompt": {
+                "image": 0,
+                "video": 0
+              },
+              "enable_chunked_prefill": true,
+              "mm_processor_cache_gb": 0,
+              "enforce_eager": true,
+              "max_num_seqs": 2,
+              "max_num_batched_tokens": 1024,
+              "gpu_memory_utilization": 0.45
+            },
+            "completion_tokens_each_backend": 1536,
+            "hf_seconds": 142.5949798620004,
+            "vllm_seconds": 65.72999988999982,
+            "generation_speedup": 2.169404839504569,
+            "scope": "fixed-length greedy generation only; excludes sync, rewards and optimizer updates",
+            "input_policy": "original EXPLAIN ANALYZE, training prompts only"
+          }
+        }
+      },
+      "minimum_generation_speedup": 2.169404839504569
+    }
+  ],
+  "winner": {
+    "id": "text-eager-2seq-45pct",
+    "engine_overrides": {
+      "language_model_only": true,
+      "limit_mm_per_prompt": {
+        "image": 0,
+        "video": 0
+      },
+      "enable_chunked_prefill": true,
+      "mm_processor_cache_gb": 0,
+      "enforce_eager": true,
+      "max_num_seqs": 2,
+      "max_num_batched_tokens": 1024,
+      "gpu_memory_utilization": 0.45
+    },
+    "passed": true,
+    "groups": {
+      "3": {
+        "status": "passed",
+        "audit": {
+          "sync_calls": 2,
+          "steps": [
+            0,
+            1
+          ],
+          "base_unchanged": true,
+          "policy_changed": true,
+          "sampler_sample_changed": true,
+          "generations": 2,
+          "generated_adapter_ids": [
+            1,
+            2
+          ],
+          "all_generations_used_synced_adapter": true,
+          "generation_seconds": 426.5525300559999,
+          "sync_seconds": 13.196288029000073,
+          "passed": true
+        },
+        "generation_benchmark": {
+          "sequences": 12,
+          "new_tokens_per_sequence": 128,
+          "hf_microbatch_size": 1,
+          "vllm_engine_overrides": {
+            "language_model_only": true,
+            "limit_mm_per_prompt": {
+              "image": 0,
+              "video": 0
+            },
+            "enable_chunked_prefill": true,
+            "mm_processor_cache_gb": 0,
+            "enforce_eager": true,
+            "max_num_seqs": 2,
+            "max_num_batched_tokens": 1024,
+            "gpu_memory_utilization": 0.45
+          },
+          "completion_tokens_each_backend": 1536,
+          "hf_seconds": 155.37298583799998,
+          "vllm_seconds": 67.42195529900005,
+          "generation_speedup": 2.304486500709723,
+          "scope": "fixed-length greedy generation only; excludes sync, rewards and optimizer updates",
+          "input_policy": "original EXPLAIN ANALYZE, training prompts only"
+        }
+      },
+      "8": {
+        "status": "passed",
+        "audit": {
+          "sync_calls": 2,
+          "steps": [
+            0,
+            1
+          ],
+          "base_unchanged": true,
+          "policy_changed": true,
+          "sampler_sample_changed": true,
+          "generations": 2,
+          "generated_adapter_ids": [
+            1,
+            2
+          ],
+          "all_generations_used_synced_adapter": true,
+          "generation_seconds": 1034.3538843479998,
+          "sync_seconds": 13.251709821999839,
+          "passed": true
+        },
+        "generation_benchmark": {
+          "sequences": 12,
+          "new_tokens_per_sequence": 128,
+          "hf_microbatch_size": 1,
+          "vllm_engine_overrides": {
+            "language_model_only": true,
+            "limit_mm_per_prompt": {
+              "image": 0,
+              "video": 0
+            },
+            "enable_chunked_prefill": true,
+            "mm_processor_cache_gb": 0,
+            "enforce_eager": true,
+            "max_num_seqs": 2,
+            "max_num_batched_tokens": 1024,
+            "gpu_memory_utilization": 0.45
+          },
+          "completion_tokens_each_backend": 1536,
+          "hf_seconds": 142.5949798620004,
+          "vllm_seconds": 65.72999988999982,
+          "generation_speedup": 2.169404839504569,
+          "scope": "fixed-length greedy generation only; excludes sync, rewards and optimizer updates",
+          "input_policy": "original EXPLAIN ANALYZE, training prompts only"
+        }
+      }
+    },
+    "minimum_generation_speedup": 2.169404839504569
+  },
+  "seconds": 3015.3303156149996,
+  "test_queries_used": 0,
+  "selected_backend": "vllm",
+  "selection_reason": "Use a working vLLM configuration only when both fixed-length generation measurements are at least as fast as Transformers; this does not prove end-to-end speedup",
+  "scope": "Feasibility on two updates each for 3/8 candidates; throughput is fixed-length generation, not full training speedup"
+}
