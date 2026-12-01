@@ -4,6 +4,7 @@ No training, allocation, credentials, or model weights are included in Git.
 """
 import argparse
 from datetime import datetime, timezone
+from decimal import Decimal
 import fcntl
 import json
 from pathlib import Path
@@ -38,6 +39,13 @@ def publish(aws200=False):
                 archive.write(path,Path('run')/path.relative_to(downloaded))
         for name in ['source-bundle.zip','launch.json','aws-completion.json'] if aws200 else ['source-bundle.zip','controller.json']:
             archive.write(work/name,name)
+        if aws200:
+            archive.write(BASE/'grpo_aws200.attempts.json','prior-attempts.json')
+            for name in ['vllm-sweep-launch.json','compatibility-ok.json','compatibility-kernel-build.json']:
+                if (work/name).exists():archive.write(work/name,Path('compatibility')/name)
+            for path in sorted((work/'vllm-sweep-downloaded/arms').glob('*/*.json')):
+                if path.name in ['grpo_training.json','vllm-probe.json','rollout_benchmark.json','engine-config.json']:
+                    archive.write(path,Path('compatibility')/path.relative_to(work/'vllm-sweep-downloaded'))
     if part.stat().st_size>45*1024**2:
         raise ValueError('Result archive too large for routine Git publication; inspect artifacts')
     with zipfile.ZipFile(part) as archive:
@@ -51,7 +59,13 @@ def publish(aws200=False):
         '| --- | ---: | ---: | ---: | ---: |']
     for name,arm in summary['arms'].items():
         table.append(f"| {name} | {arm['equivalence_statuses'].get('equivalent',0)} | {arm['plan_changed_equivalent']} | {arm['copy_plan_neutral_fallback_geometric_mean']:.4f}× | {arm['copy_plan_neutral_fallback_total_ratio']:.4f}× |")
-    usage=('AWS training compute estimate USD: '+str(progress.get('training_compute_estimate_usd','unknown'))) if aws200 else ('Compute units consumed: '+str(progress.get('compute_units_used','unknown')))
+    if aws200:
+        prior=Decimal(json.loads((BASE/'grpo_aws200.attempts.json').read_text())['training_compute_estimate_usd'])
+        selected=Decimal(progress['training_compute_estimate_usd'])
+        usage=(f'AWS training compute estimate: selected compatibility run and pilots ${selected:.4f}; '
+               f'earlier attempts ${prior:.4f}; known total ${selected+prior:.4f}. '
+               'Excludes storage, requests, transfer and other billed phases')
+    else:usage='Compute units consumed: '+str(progress.get('compute_units_used','unknown'))
     table.extend(['',f"Completed {datetime.now(timezone.utc).isoformat()}. {usage}. Test queries used: 0.",
         '',f"Archive SHA-256: `{checksum(target)}`. The archive contains exact prompts, model responses, training logs, CPU checks, raw DuckDB profiles, source bundle, and provenance receipts. Adapter weights are retained locally under `benchmarks/results/{version}/` and are excluded from Git.",
         '', 'Ratios above use the documented original fallback for invalid/unverified outputs and neutralize copies and unchanged plans. Values below 1× mean slower overall. Inspect the CSV and JSON for raw paired timings, correctness failures, and training diagnostics. This single-seed pilot does not establish statistical significance or test-set gains.',''])
