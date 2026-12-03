@@ -1,0 +1,102 @@
+{
+  "seed": "sql-rewriting-split-v1-2026-11-21",
+  "source_catalog_sha256": "423381926dabce449c69df56a8b15eafcb28881df2f2003dca957b2bf00fe130",
+  "source_lock_sha256": "03c0374333d69068727b5812474cbf157f8b382827339ab85872d6b3ef3e8da5",
+  "grouping": "SQL tokens with comments/whitespace removed, unquoted identifiers folded to lowercase, numeric/string literals normalized; whole families stay together.",
+  "deduplication": "Remove families present in other catalog datasets (including excluded datasets and reference solutions); then keep one lowest-query-index representative per family across SQLStorm and DuckDB in train, validation and ID test. Preserve split membership and OOD.",
+  "group_leakage_count": 0,
+  "other_dataset_overlap_count": 0,
+  "other_datasets_checked": [
+    "dsb",
+    "effi_sql",
+    "job",
+    "musicbrainz",
+    "tpcds",
+    "tpch"
+  ],
+  "excluded_indices": [
+    1683,
+    3571
+  ],
+  "musicbrainz_included": false,
+  "effi_sql_reference_examples_in_prompt": false,
+  "ood_scope": "Held-out benchmark sources; schemas overlap SQLStorm and other datasets.",
+  "version": "v4",
+  "parent_version": "v3",
+  "parent_summary_sha256": "6ef61ed2c95dcd74a0a47524738b2a86719c5efca445cadacbcfbffb6a5af309",
+  "source_v2_summary_sha256": "838c88c07e38f129fbc33bb56ba2b272612f39bb9aebbc71899d966d56f93cae",
+  "train_definition": "All SQLStorm and DuckDB benchmark rows from v2 train, validation and ID test; includes the 16 rows restored from the v3 context-filter exclusion list.",
+  "test_definition": "OOD benchmark families only; ID test rows are moved into training.",
+  "total_queries": 5820,
+  "test_queries": 571,
+  "counts": {
+    "train": {
+      "duckdb": 431,
+      "sqlstorm": 4818
+    },
+    "validation": {},
+    "id_test": {},
+    "ood_test": {
+      "dsb": 37,
+      "effi_sql": 300,
+      "job": 113,
+      "tpcds": 99,
+      "tpch": 22
+    }
+  },
+  "totals": {
+    "train": 5249,
+    "validation": 0,
+    "id_test": 0,
+    "ood_test": 571
+  },
+  "test_total": 571,
+  "golden_count": 869,
+  "silver_count": 4380,
+  "golden_rule": "Training query with a verified equivalent rewrite whose first and confirmation paired speedups both exceed 1.1x in the frozen DuckDB benchmark protocol.",
+  "golden_evidence": {
+    "scope": "Completed v3 training results and completed validation first-pass measurements. Former ID-test rows have no rewrite evidence and remain silver.",
+    "initial_reviews_sha256": "ccb8bb7937b8ec4e40de14dc74cafcf05819dae45a7cf3c14e7659ef96c99ce9",
+    "initial_measurements_sha256": "1ff24c687b8270d494073481f05cbb84c8d7623ed0d2700974cd1e1101fd9f1b",
+    "pass_2_reviews_sha256": "a7968a4c95a11411d1bf0e81d6ef22dc6aa53c26754329c3ecc0be1aeb9b2d36",
+    "pass_2_measurements_sha256": "b5bf45c70bf1d511d1519bc1d6710b9e94a7987bb034af969c506a8153fa942e",
+    "pass_3_reviews_sha256": "332042578d182dc0534e34b191af6cdaa8047f2c17d06266d2380ab03bdca808",
+    "pass_3_measurements_sha256": "23d989163ed1467c617711bf4c20bb78247d303dedc7f0116a8f402b58873544",
+    "validation_reviews_sha256": "5df359ea246231d36728ea12916a33d5da41e4154d328a68fb38de8e07cc0384",
+    "validation_measurements_sha256": "7abc66b60607a5c3cadcca132c0f454e64fedc6065630f271f7cf771c1a52b3e",
+    "validation_protocol_sha256": "4ed12acd5b2e7defc85806c0aaff7c5aef5ef13f0dc7ed8c0e7040ac078fdb97"
+  },
+  "context_filter": {
+    "native_model_context_tokens": 262144,
+    "max_full_prompt_tokens_in_training": 112579,
+    "over_native_context_count": 0,
+    "prior_pilot_prompt_limit": 3072,
+    "over_prior_pilot_prompt_limit_count": 17,
+    "note": "All source rows are retained as requested. Some exceed the earlier 3072-token pilot prompt limit, so training runs must configure sufficient context; none exceeds the native model context."
+  },
+  "runner_sha256": "d395955a8da9ca4c7eab350d2ec01af028d11c800e0e12730d942fa9eb709ca3",
+  "manifest_sha256": {
+    "README.md": "0aa8f24aa893f1e91a7562957a6fb0a304110594f959b5cbb6f2ebbd0d6b002b",
+    "chat_template.jinja": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+    "execution_tasks.jsonl": "7c818df2cb54f362c3ebc669253b86ac1b5ee625ece108e7afe3bdd07460dcc0",
+    "golden.indices.json": "fb22c6dfca87a8c7c67b1915caf8ef0988baeea067590e5b76f60f0616a8c8b4",
+    "golden.jsonl": "981809ce40ec5fed55091a73b743a83b5bbb39a610d30974c13f6bfc2eb1f883",
+    "id_test.indices.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "id_test.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ood_test.indices.json": "da911d910a9b8e74176a4c27f7114dd8d8b5a65baf67449107018c980627fb9f",
+    "ood_test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "other_dataset_families.jsonl": "4df2fa5a53657f5a1f1bd6f60ab1c1f7b374d2d2f15bc598326a46ff023512e9",
+    "prompt_token_counts.jsonl": "67f477ff0c3cf27bc1c9c7f4c13665c455cc45f0240d34a4f049cda880ce7790",
+    "removed_duplicates.jsonl": "b65831cc3c596e1d32244f978fcd4698534e308b9b6b1d09a97d8c589cb27655",
+    "removed_for_context.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "restored_for_context.jsonl": "36c50747d3bd765d87146d42a91feb0f33d7ad7d14472d4363dfa0296feb3a9e",
+    "silver.indices.json": "3b395c7d53ecf7bfc0fb5e38085d89983e69fc1a1e7dc88705da449f25f44452",
+    "silver.jsonl": "c9d557456a1ade2912fa13aedad10afccbd74c64b07c458df4e0a732923bca63",
+    "test.indices.json": "da911d910a9b8e74176a4c27f7114dd8d8b5a65baf67449107018c980627fb9f",
+    "test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "train.indices.json": "4d55ac8482a09a9c0da57accc2967cea60984b25bd92e8345bdd4aff590a95c7",
+    "train.jsonl": "20565e631d0068e02da28cb7004f9fed309c7060e207b4e4fc42c492a84d0be3",
+    "validation.indices.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "validation.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}
