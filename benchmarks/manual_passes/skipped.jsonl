@@ -1,0 +1,97 @@
+{"query_index": 38, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 39, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 40, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 44, "reason": "aoc recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 45, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 46, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 47, "reason": "aoc puzzle recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 48, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 49, "reason": "aoc puzzle recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 50, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 51, "reason": "aoc recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 52, "reason": "aoc puzzle; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 57, "reason": "bignum to text cast; nothing to rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 58, "reason": "single-row bignum cast; nothing to rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 104, "reason": "JOB 15a join-order query; optimizer already plans it", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 105, "reason": "JOB 15c join-order query; optimizer already plans it", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 191, "reason": "AVG of timestamps per group; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 196, "reason": "grouping key derived per row; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 198, "reason": "two-column string GROUP BY micro-benchmark; no general shortcut", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 200, "reason": "MAX of doubles; nothing to rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 210, "reason": "floating sum sign test; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 212, "reason": "MAX over cast-to-text; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 217, "reason": "map comparison after cast; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 218, "reason": "struct comparison after cast; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 219, "reason": "struct cast comparison; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 220, "reason": "struct-to-text cast then MIN; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 222, "reason": "list to text cast then MIN; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 225, "reason": "MIN over formatted dates; 5-digit years break the order shortcut", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 231, "reason": "bitpacking read micro-benchmark; nothing to rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 238, "reason": "FSST read micro-benchmark; nothing to rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 254, "reason": "dynamic date_part micro-benchmark; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 255, "reason": "date_trunc micro-benchmark; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 256, "reason": "MIN of extracted month; no cheaper exact form", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 259, "reason": "micro-benchmark of regexp grouping; no clear speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 267, "reason": "ASOF join micro-benchmark; no cheaper equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 274, "reason": "micro-benchmark of IE join; no equivalent cheaper formulation found", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 276, "reason": "micro-benchmark of interval self-join; no equivalent cheaper formulation found", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 282, "reason": "JSON extract micro-benchmark; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 283, "reason": "JSON wildcard extract; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 284, "reason": "JSON transform micro-benchmark; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 285, "reason": "json_each node ids; no general equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 288, "reason": "list_transform zip micro-benchmark; nothing cheaper", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 305, "reason": "logging micro-benchmark; nothing to rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 334, "reason": "join-filter pushdown micro-benchmark; no cheaper exact form", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 336, "reason": "multi-key join count; collapsing the build side did not help a similar query (270)", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 337, "reason": "multi-key join count; collapsing the build side did not help a similar query (270)", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 365, "reason": "windowed mode micro-benchmark; no cheaper equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 369, "reason": "floating sums over LAG windows; order-dependent rounding", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 370, "reason": "floating sums over LEAD windows; order-dependent rounding", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 374, "reason": "windowed quantile micro-benchmark; no cheaper equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 375, "reason": "windowed quantile micro-benchmark; no cheaper equivalent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 376, "reason": "micro-benchmark of windowed MAD; no clear speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 377, "reason": "floating running sums depend on summation order", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 390, "reason": "aoc recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 391, "reason": "aoc recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 393, "reason": "aoc recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 399, "reason": "aoc recursion; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 409, "reason": "recursive ray tracer; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 537, "reason": "bignum sum micro-benchmark; no equivalent cheaper formulation", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 1734, "reason": "year ranking over a pre-multiplied join; no clear safe rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2535, "reason": "user stats with a single one-to-many join; ranking needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2636, "reason": "user stats with a single one-to-many join; ranking needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2637, "reason": "score ranking needs all users; single one-to-many join", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2693, "reason": "user stats with a single one-to-many join; ranking needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2726, "reason": "user stats with a single one-to-many join; ordering needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2857, "reason": "top 10 by comment date needs the full join to bound", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2927, "reason": "mostly single one-to-many joins", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 2941, "reason": "only single one-to-many joins", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3057, "reason": "single one-to-many join; ordering needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3159, "reason": "already pre-aggregated; top 50 needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3165, "reason": "already pre-aggregated; ranking needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3262, "reason": "already pre-aggregated; ordering keys need all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3382, "reason": "vote ranking needs the full votes x posts join for every user", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3387, "reason": "tie-dependent ROW_NUMBER per user drives the result", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3389, "reason": "single one-to-many join (posts x history); earlier such rewrites gave no gain", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3430, "reason": "recursive; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3431, "reason": "ranking needs full single-chain aggregation", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3502, "reason": "top 100 depends on filtered reputation order with ties; no clear safe restriction", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3504, "reason": "ROW_NUMBER ties decide which posts feed AVGs", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3513, "reason": "cross join with tie-dependent top 50", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3531, "reason": "badge ranking needs all users; single one-to-many join", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3535, "reason": "already pre-aggregated; ranking needs all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3576, "reason": "tag ranking needs all posts; user stats single-sided", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3577, "reason": "tie-dependent ordering with correlated join", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3583, "reason": "already pre-aggregated; ranking over all users", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3632, "reason": "tie-dependent ROW_NUMBER per tag and final top 50", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3643, "reason": "post-count ranking needs all users; vote part already small", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3654, "reason": "already pre-aggregated", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3695, "reason": "expensive joins already run on 20 posts only", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 3723, "reason": "score ranking needs all users; single one-to-many join", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 4323, "reason": "full outer join with OFFSET over tie-prone ranking", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 5474, "reason": "multi-way cross joins; no clear safe rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 5691, "reason": "large-output join; no clear speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 5852, "reason": "complex full outer join with constant condition", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 5926, "reason": "recursive hierarchy feeding a multi-way left join; no clear safe rewrite", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 5942, "reason": "correlated LIMIT 1 subquery; customer choice is plan-dependent", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
+{"query_index": 5963, "reason": "correlated ORDER BY ... LIMIT 1 with tie-prone key", "author": "claude-code-manual", "skipped_utc": "2026-12-05T15:01:09.345796+00:00"}
