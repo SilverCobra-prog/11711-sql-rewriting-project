@@ -13,6 +13,9 @@ rewrite patterns that worked and the pitfalls. Summary of how to run it:
 2. Pick a scratch queue directory outside the repo (e.g. your session scratchpad).
    Build the precheck list and start the single worker in the background:
    - `uv run scripts/manual_pass_queue.py candidates --queue <Q>`
+     (or, for an assigned batch: `uv run scripts/manual_pass_queue.py batch <name> --queue <Q>`;
+     the `slow_over_5s` batch also needs `--precheck-timeout 600 --equivalence-timeout 600
+     --timing-timeout 1200` on the worker, see MANUAL_PASSES.md "Assigned batches")
    - `uv run scripts/manual_pass_worker.py --queue <Q>` (background; the only
      process that runs DuckDB while it is measuring)
 3. Loop:

@@ -40,6 +40,7 @@ where the original used `COUNT`).
 | `benchmarks/manual_passes/attempts.jsonl` | Every try (SQL, reasoning, measurements). **Commit it.** |
 | `benchmarks/manual_passes/precheck.jsonl` | Cached original-vs-itself verdicts |
 | `benchmarks/manual_passes/skipped.jsonl` | Queries reviewed and passed on, with reasons |
+| `benchmarks/manual_passes/batches/` | Named query batches to work through (see below) |
 
 Pull before starting and commit these three state files when you stop, so the
 next person (or agent) continues the same journal.
@@ -85,6 +86,37 @@ The merge skips queries already promoted, writes LF-only files, updates
 (counts, checksums and a `golden_additions` entry), and copies the new attempts to
 `benchmarks/splits/v5/golden_additions_<source>.jsonl`. Check that golden and
 silver still partition `train.jsonl` (the script verifies this).
+
+## Assigned batches
+
+Named batches live in `benchmarks/manual_passes/batches/<name>.jsonl` (one query
+per line with its baseline runtime). Load one into a queue instead of running
+`candidates`; already prechecked, attempted or skipped queries are left out:
+
+```sh
+uv run scripts/manual_pass_queue.py batch <name> --queue $Q
+```
+
+### `slow_over_5s` (97 queries)
+
+Every v5 silver query that was not yet examined and whose original took more than
+5 s in the baseline run (`execution_profiled_fair.csv`): 5.1-77 s, median 11.5 s;
+46 on JOB, 37 on StackOverflow, 12 in-memory DuckDB benchmarks, 2 on TPC-H. It
+excludes queries with empty or failed baselines and SQL that is time-dependent or
+uses unordered string aggregation. Ordered fastest first.
+
+Slow queries need longer worker timeouts. A timing round runs the query 12 times
+(two warm-ups plus five paired runs), so a 77 s query needs about 15 minutes per
+round and a try takes up to ~40 minutes:
+
+```sh
+uv run scripts/manual_pass_queue.py batch slow_over_5s --queue $Q
+uv run scripts/manual_pass_worker.py --queue $Q --precheck-timeout 600 --equivalence-timeout 600 --timing-timeout 1200
+```
+
+Expect roughly 5-8 hours of machine time for the batch. Slow queries are often the
+fan-out kind (pattern 1 below), which gave the largest speedups so far. Measure
+on a machine that will not sleep, and do not run other heavy work meanwhile.
 
 ## Rewrite patterns that worked
 

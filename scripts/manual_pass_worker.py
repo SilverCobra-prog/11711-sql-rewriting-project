@@ -20,6 +20,8 @@ On Windows it asks the OS not to idle-sleep while running (closing the lid still
 sleeps the machine).
 
     uv run scripts/manual_pass_worker.py --queue <dir>
+    # slow queries (benchmarks/manual_passes/batches/slow_over_5s.jsonl):
+    uv run scripts/manual_pass_worker.py --queue <dir> --precheck-timeout 600 --equivalence-timeout 600 --timing-timeout 1200
 """
 import argparse
 from pathlib import Path
@@ -40,6 +42,12 @@ def main():
     parser.add_argument('--output', type=Path, default=h.BASE / 'manual_passes')
     parser.add_argument('--author', default='claude-code-manual')
     parser.add_argument('--max-tries', type=int, default=3)
+    parser.add_argument('--precheck-timeout', type=int, default=90,
+                        help='Seconds for the original-vs-itself check (runs the original twice)')
+    parser.add_argument('--equivalence-timeout', type=int, default=300,
+                        help='Seconds for the rewrite equivalence check')
+    parser.add_argument('--timing-timeout', type=int, default=300,
+                        help='Seconds per timing round (12 executions: 2 warm-ups + 5 paired runs)')
     args = parser.parse_args()
 
     queue = args.queue; (queue / 'done').mkdir(parents=True, exist_ok=True)
@@ -58,12 +66,13 @@ def main():
 
     def measure_args():
         return types.SimpleNamespace(split=args.split, output=args.output, author=args.author, threshold=1.1,
-                                     repeats=5, threads=None, equivalence_timeout=300, timing_timeout=300,
+                                     repeats=5, threads=None, equivalence_timeout=args.equivalence_timeout, timing_timeout=args.timing_timeout,
                                      setup_timeout=120, allow_empty_results=False, max_tries=args.max_tries)
 
     rows = {r['query_index']: r for r in h.read_jsonl(args.split / 'silver.jsonl')}
     tasks = {r['query_index']: r for r in h.read_jsonl(args.split / 'execution_tasks.jsonl')}
-    pre_args = types.SimpleNamespace(threads=None, setup_timeout=120, equivalence_timeout=90, allow_empty_results=False)
+    pre_args = types.SimpleNamespace(threads=None, setup_timeout=120, equivalence_timeout=args.precheck_timeout,
+                                     allow_empty_results=False)
     log('worker started')
     while not (queue / 'STOP').exists():
         job = next(((int(t.stem), t.with_suffix('.sql'), t) for t in sorted(queue.glob('*.txt'), key=lambda p: p.stat().st_mtime)

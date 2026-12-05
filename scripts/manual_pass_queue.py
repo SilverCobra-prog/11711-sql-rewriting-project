@@ -5,6 +5,7 @@
 """Helpers for manual rewrite passes: candidates, status, show, skip.
 
     uv run scripts/manual_pass_queue.py candidates --queue <dir>   # write <dir>/todo.txt
+    uv run scripts/manual_pass_queue.py batch slow_over_5s --queue <dir>  # todo.txt from a named batch
     uv run scripts/manual_pass_queue.py status --queue <dir>       # counts + ready-to-write list
     uv run scripts/manual_pass_queue.py show 3671 2764             # SQL, database, schema, fixture
     uv run scripts/manual_pass_queue.py skip 3535 "already pre-aggregated; ranking needs all users"
@@ -77,6 +78,25 @@ def candidates(args):
     print({f'tier {t}': len(v) for t, v in sorted(tiers.items())}, 'total', len(order), '->', args.queue / 'todo.txt')
 
 
+def batch(args):
+    """Write <queue>/todo.txt from benchmarks/manual_passes/batches/<name>.jsonl, minus handled queries."""
+    path = args.state / 'batches' / f'{args.name}.jsonl'
+    if not path.exists():
+        names = sorted(p.stem for p in (args.state / 'batches').glob('*.jsonl'))
+        raise SystemExit(f'No batch {args.name!r}; available: {names}')
+    rows = silver_rows(args.split)
+    attempted, pre, skipped = handled(args.state)
+    entries = read_jsonl(path)
+    todo = [e['query_index'] for e in entries if e['query_index'] in rows
+            and e['query_index'] not in pre and e['query_index'] not in attempted and e['query_index'] not in skipped]
+    ready = [e['query_index'] for e in entries if pre.get(e['query_index']) == 'ok'
+             and e['query_index'] not in attempted and e['query_index'] not in skipped]
+    args.queue.mkdir(parents=True, exist_ok=True)
+    (args.queue / 'todo.txt').write_text(''.join(f'{i}' + chr(10) for i in todo))
+    print(f'batch {args.name}: {len(entries)} queries; {len(todo)} still need a precheck -> '
+          f'{args.queue / "todo.txt"}; {len(ready)} prechecked and ready to write')
+
+
 def status(args):
     rows = silver_rows(args.split)
     attempted, pre, skipped = handled(args.state)
@@ -129,6 +149,8 @@ def main():
     c = sub.add_parser('candidates'); c.add_argument('--queue', type=Path, required=True)
     c.add_argument('--min-ms', type=float, default=30); c.add_argument('--max-ms', type=float, default=5000)
     c.add_argument('--max-rows', type=int, default=20000); c.set_defaults(func=candidates)
+    bt = sub.add_parser('batch'); bt.add_argument('name'); bt.add_argument('--queue', type=Path, required=True)
+    bt.set_defaults(func=batch)
     s = sub.add_parser('status'); s.add_argument('--queue', type=Path); s.set_defaults(func=status)
     sh = sub.add_parser('show'); sh.add_argument('indices', type=int, nargs='+')
     sh.add_argument('--fixture-chars', type=int, default=600); sh.set_defaults(func=show)
