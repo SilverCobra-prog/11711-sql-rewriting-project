@@ -53,7 +53,7 @@ Requirements: `uv`, and the local benchmark databases under `benchmarks/*/data/`
 ```sh
 Q=/tmp/manual-pass-queue          # any scratch directory, not committed
 uv run scripts/manual_pass_queue.py candidates --queue $Q     # prioritized precheck list
-uv run scripts/manual_pass_worker.py --queue $Q &             # keep running in the background
+uv run scripts/manual_pass_worker.py --queue $Q &             # keep running in the background (12GB DuckDB cap by default)
 uv run scripts/manual_pass_queue.py status --queue $Q         # what is ready to write
 uv run scripts/manual_pass_queue.py show 3671                 # read a query (and earlier tries)
 ```
@@ -117,6 +117,33 @@ uv run scripts/manual_pass_worker.py --queue $Q --precheck-timeout 600 --equival
 Expect roughly 5-8 hours of machine time for the batch. Slow queries are often the
 fan-out kind (pattern 1 below), which gave the largest speedups so far. Measure
 on a machine that will not sleep, and do not run other heavy work meanwhile.
+
+### `no_baseline`, `large_output_over_20k_rows`, `fast_under_30ms` (done)
+
+The other three groups of unexamined silver (1,425 queries) were worked through on
+2026-12-05: 19 promotions from 34 attempted queries. Every query in them has an
+attempt, a precheck failure or a skip with a reason in `skipped.jsonl`. Many skips
+were decided by shape rather than by reading each query, and their reasons start
+with `triaged by shape` / `triaged by evidence`:
+
+- originals under 10 ms (any dataset), scale-0.01 TPC-H/TPC-DS under 30 ms and
+  StackOverflow under 15 ms: rewrites at this size measured 0.95-1.04x because
+  noise and fixed overheads dominate;
+- large outputs (over 20K rows) without a costly multi-join aggregation: fetching
+  rows dominates, so comparable rewrites measured 1.0-1.2x; most also failed the
+  precheck on unstable row order.
+
+Lessons: the wins in these groups were exact micro-benchmark tricks (filter before
+`UNNEST`, round-trip functions, monotone `MIN`/`MAX`, removing per-row work) and
+StackOverflow queries around 30 ms with fan-out or newest-N patterns.
+
+## Memory
+
+Some micro-benchmark queries can grow to tens of GB. The worker and
+`record_manual_rewrite.py` cap DuckDB at `--memory-limit 12GB` per query by
+default (`none` for unlimited, the original benchmark setting); a capped query
+spills or fails instead of exhausting the machine. The cap applies equally to the
+original and the rewrite. Lower it on smaller machines.
 
 ## Rewrite patterns that worked
 
@@ -187,6 +214,8 @@ copy of the tables).
 - `claude-code-manual-2026-12-05`: 16 promotions (21 queries attempted).
 - `claude-code-manual-2026-12-05-overnight`: 50 promotions (76 queries attempted,
   ~290 prechecked, 97 reviewed and skipped with reasons).
+- `claude-code-manual-2026-12-05-batch3`: 19 promotions (34 queries attempted)
+  from the `no_baseline`, `large_output_over_20k_rows` and `fast_under_30ms` batches.
 
 Both batches were applied to a copy of v4, published as `benchmarks/splits/v5`
 (v4 itself is unchanged). New merges go into v5. Details for each are in

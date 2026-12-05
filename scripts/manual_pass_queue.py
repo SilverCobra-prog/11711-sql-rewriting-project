@@ -135,7 +135,7 @@ def show(args):
 
 def skip(args):
     args.state.mkdir(parents=True, exist_ok=True)
-    with (args.state / 'skipped.jsonl').open('a', encoding='utf-8') as f:
+    with (args.state / 'skipped.jsonl').open('a', encoding='utf-8', newline='\n') as f:
         f.write(json.dumps({'query_index': args.index, 'reason': args.reason,
                             'author': args.author, 'skipped_utc': datetime.now(timezone.utc).isoformat()}) + '\n')
     print(f'skipped {args.index}')

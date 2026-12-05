@@ -42,6 +42,8 @@ def main():
     parser.add_argument('--output', type=Path, default=h.BASE / 'manual_passes')
     parser.add_argument('--author', default='claude-code-manual')
     parser.add_argument('--max-tries', type=int, default=3)
+    parser.add_argument('--memory-limit', default='12GB',
+                        help="DuckDB memory limit per query (default 12GB; 'none' for unlimited)")
     parser.add_argument('--precheck-timeout', type=int, default=90,
                         help='Seconds for the original-vs-itself check (runs the original twice)')
     parser.add_argument('--equivalence-timeout', type=int, default=300,
@@ -50,6 +52,7 @@ def main():
                         help='Seconds per timing round (12 executions: 2 warm-ups + 5 paired runs)')
     args = parser.parse_args()
 
+    memory_limit = None if str(args.memory_limit).lower() == 'none' else args.memory_limit
     queue = args.queue; (queue / 'done').mkdir(parents=True, exist_ok=True)
     log_path, todo_path = queue / 'worker.log', queue / 'todo.txt'
 
@@ -67,12 +70,13 @@ def main():
     def measure_args():
         return types.SimpleNamespace(split=args.split, output=args.output, author=args.author, threshold=1.1,
                                      repeats=5, threads=None, equivalence_timeout=args.equivalence_timeout, timing_timeout=args.timing_timeout,
-                                     setup_timeout=120, allow_empty_results=False, max_tries=args.max_tries)
+                                     setup_timeout=120, allow_empty_results=False, max_tries=args.max_tries,
+                                     memory_limit=memory_limit)
 
     rows = {r['query_index']: r for r in h.read_jsonl(args.split / 'silver.jsonl')}
     tasks = {r['query_index']: r for r in h.read_jsonl(args.split / 'execution_tasks.jsonl')}
     pre_args = types.SimpleNamespace(threads=None, setup_timeout=120, equivalence_timeout=args.precheck_timeout,
-                                     allow_empty_results=False)
+                                     allow_empty_results=False, memory_limit=memory_limit)
     log('worker started')
     while not (queue / 'STOP').exists():
         job = next(((int(t.stem), t.with_suffix('.sql'), t) for t in sorted(queue.glob('*.txt'), key=lambda p: p.stat().st_mtime)
@@ -85,6 +89,8 @@ def main():
                 line = f'[{index}] worker error: {error!r}'; traceback.print_exc()
             log('MEASURE ' + line)
             stamp = time.strftime('%Y%m%d%H%M%S')
+            # Recreate done/ each time: OS temp cleanup can remove an empty directory mid-run.
+            (queue / 'done').mkdir(parents=True, exist_ok=True)
             sql.rename(queue / 'done' / f'{index}-{stamp}.sql'); txt.rename(queue / 'done' / f'{index}-{stamp}.txt')
             continue
         todo = [l.strip() for l in todo_path.read_text().splitlines() if l.strip()] if todo_path.exists() else []

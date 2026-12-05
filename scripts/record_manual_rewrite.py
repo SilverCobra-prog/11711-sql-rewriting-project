@@ -42,7 +42,11 @@ def main():
     parser.add_argument('--timing-timeout', type=int, default=300)
     parser.add_argument('--setup-timeout', type=int, default=120)
     parser.add_argument('--allow-empty-results', action='store_true')
+    parser.add_argument('--memory-limit', default='12GB',
+                        help="DuckDB memory limit per query (default 12GB; 'none' for unlimited)")
     args = parser.parse_args()
+    if str(args.memory_limit).lower() == 'none':
+        args.memory_limit = None
     print(record(args, args.index, args.sql_file.read_text(encoding='utf-8'), args.reasoning))
 
 

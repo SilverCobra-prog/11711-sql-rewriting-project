@@ -180,7 +180,10 @@ class Bench:
         self.lock = threading.Lock()
 
     def settings(self, scratch, timeout):
-        return dict(threads=self.args.threads, memory='1000000TB', spill='-1', profile=False,
+        # A memory cap keeps one runaway query from exhausting the machine; DuckDB spills
+        # or fails that query instead. It applies equally to original and rewrite.
+        memory = getattr(self.args, 'memory_limit', None) or '1000000TB'
+        return dict(threads=self.args.threads, memory=memory, spill='-1', profile=False,
                     scratch=scratch, timeout=timeout, setup_timeout=self.args.setup_timeout,
                     case_timeout=timeout + self.args.setup_timeout)
 
@@ -265,7 +268,7 @@ class Journal:
     def append(self, record):
         with self.lock:
             self.histories.setdefault(record['query_index'], []).append(record)
-            with self.path.open('a', encoding='utf-8') as stream:
+            with self.path.open('a', encoding='utf-8', newline='\n') as stream:
                 stream.write(json.dumps(record, ensure_ascii=False) + '\n')
 
 
@@ -308,7 +311,7 @@ class Precheck:
                   'checked_utc': utc_now()}
         with self.lock:
             self.results[index] = record
-            with self.path.open('a', encoding='utf-8') as stream:
+            with self.path.open('a', encoding='utf-8', newline='\n') as stream:
                 stream.write(json.dumps(record) + '\n')
         return record
 
