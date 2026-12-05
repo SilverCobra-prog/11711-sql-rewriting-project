@@ -51,8 +51,8 @@
     "ood_test": 571
   },
   "test_total": 571,
-  "golden_count": 952,
-  "silver_count": 4284,
+  "golden_count": 955,
+  "silver_count": 4281,
   "golden_rule": "Training query with a verified equivalent rewrite whose first and confirmation paired speedups both exceed 1.1x in the frozen DuckDB benchmark protocol.",
   "golden_evidence": {
     "scope": "Completed v3 training results and completed validation first-pass measurements. Former ID-test rows have no rewrite evidence and remain silver.",
@@ -76,13 +76,14 @@
   },
   "runner_sha256": "d395955a8da9ca4c7eab350d2ec01af028d11c800e0e12730d942fa9eb709ca3",
   "manifest_sha256": {
-    "README.md": "62a6bc954d6423dc179d19030809bb32b170ef195ebed26a5a106b5d9d9a4ed2",
+    "README.md": "b548799a01775af7e4e30576abd2e4a13db9dd1c7a1353396eb86b67afb074ec",
     "chat_template.jinja": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
     "execution_tasks.jsonl": "5b8bd2028e7f66099bdf5247327ee86f75474f2b7eb852551659156219c3a316",
-    "golden.indices.json": "a51bc3ebded60334c80235870b236336fe38375ef298e819fc18776fa9aabca9",
-    "golden.jsonl": "0b5b8747fed9b2194829038524b94a200c8383345bb44306d2884609465bcb1f",
+    "golden.indices.json": "d51d6914b9dd1b2c6531e28b15b336b724b4231661b6dfd65a8ae6afb646f0d1",
+    "golden.jsonl": "528bdd2e3543290d6c8ecc1d9534dbf5816db420281fc73f84b1b60f491cc8e6",
     "golden_additions_claude-code-manual-2026-12-05-batch3.jsonl": "e29ceecf74678ecb0a1cf5cba661e38ed16e717e204f36ae0398cc8ac2bd7d0a",
     "golden_additions_claude-code-manual-2026-12-05-overnight.jsonl": "d5965eb53f57eb544dbc198a66a680329cad06ecbf72e13a0d89855c588eeae1",
+    "golden_additions_claude-code-manual-2026-12-05-slow-over-5s.jsonl": "5aafde634c754e23ecedb22cd3d6f1d33baf317459fa7b30bda177562d294317",
     "golden_additions_claude-code-manual-2026-12-05.jsonl": "3cac78f884f19599e37994abe99ec794b0391fe1bdab9ecc43ca4ab2a8e8d99c",
     "id_test.indices.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
     "id_test.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -94,8 +95,8 @@
     "removed_for_context.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "removed_for_test_contamination.jsonl": "2bc34719561934d3dc4a31cb04af1d98f43cc58091e03d4679a9783eb2c232d4",
     "restored_for_context.jsonl": "36c50747d3bd765d87146d42a91feb0f33d7ad7d14472d4363dfa0296feb3a9e",
-    "silver.indices.json": "8b9e8e8daf027a4494afd886adefced310bff1313fafa113b64a47666bf838f3",
-    "silver.jsonl": "f9e243f3121d3e740faefadaa8aba57b6c251b6549148a397c2426466f629fe2",
+    "silver.indices.json": "008915563754e106e995451f8145538d4b6384289d9cffb4ae1cd575deef4c26",
+    "silver.jsonl": "90ba6625bfb56ebd71fc79c667794d3aac21c74583636c5f7e1e0bdec1f55382",
     "test.indices.json": "da911d910a9b8e74176a4c27f7114dd8d8b5a65baf67449107018c980627fb9f",
     "test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
     "train.indices.json": "f34f344c89538dafc9d28741ec7cffd1f520e8a81f4b48d0b6b2c133a5c35f7e",
@@ -219,6 +220,20 @@
       "queries_attempted": 34,
       "attempts": 35,
       "evidence_file": "golden_additions_claude-code-manual-2026-12-05-batch3.jsonl",
+      "rule": "Exact result equivalence on the benchmark fixture; paired speedup > 1.1x in a first and a confirmation timing round (5 alternating executions each, medians, separate worker processes); at most three tries per query; originals that do not reproduce their own output were skipped before any try.",
+      "measurement_note": "Measured with scripts/record_manual_rewrite.py on a different machine than the initial golden build; speedups are not directly comparable across machines."
+    },
+    {
+      "source": "claude-code-manual-2026-12-05-slow-over-5s",
+      "added_utc": "2026-12-05T22:22:34.142381+00:00",
+      "promoted_indices": [
+        3283,
+        3714,
+        3719
+      ],
+      "queries_attempted": 8,
+      "attempts": 10,
+      "evidence_file": "golden_additions_claude-code-manual-2026-12-05-slow-over-5s.jsonl",
       "rule": "Exact result equivalence on the benchmark fixture; paired speedup > 1.1x in a first and a confirmation timing round (5 alternating executions each, medians, separate worker processes); at most three tries per query; originals that do not reproduce their own output were skipped before any try.",
       "measurement_note": "Measured with scripts/record_manual_rewrite.py on a different machine than the initial golden build; speedups are not directly comparable across machines."
     }

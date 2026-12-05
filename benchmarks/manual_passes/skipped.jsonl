@@ -163,6 +163,7 @@
 {"query_index": 3712, "reason": "large output (150K rows) combining small CTEs; output-bound", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:34:53.417179+00:00"}
 {"query_index": 2599, "reason": "full user list (267K rows) with a single posts join; output-bound", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:34:53.417179+00:00"}
 {"query_index": 2704, "reason": "full user list (267K rows) with pre-aggregated single joins; output-bound", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:34:53.417179+00:00"}
+{"query_index": 389, "reason": "A specialized list_aggregate rewrite was exactly equivalent but measured 1.000x; the remaining per-row list aggregates and 524k-row output leave no clear safe faster strategy.", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:35:13.166276+00:00"}
 {"query_index": 2722, "reason": "full user list (267K rows) of pre-aggregated joins; output-bound", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:36:00.925067+00:00"}
 {"query_index": 2869, "reason": "top 10 by vote count needs every question's count; single one-to-many join", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:36:00.925067+00:00"}
 {"query_index": 3099, "reason": "already pre-aggregated per user; little to gain at 30 ms", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:36:00.925067+00:00"}
@@ -198,6 +199,7 @@
 {"query_index": 2955, "reason": "single posts join per user; ~1x expected", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:37:27.718376+00:00"}
 {"query_index": 2796, "reason": "small CTE pipeline at 23 ms; nothing to restructure", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:37:27.718376+00:00"}
 {"query_index": 3423, "reason": "small CTE pipeline at 23 ms; nothing to restructure", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:37:27.718376+00:00"}
+{"query_index": 3296, "reason": "Pre-aggregating the user-post statistics was equivalent but measured 0.995x; the dominant substring-based tag scan is unchanged, and no other safe reduction is apparent.", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:37:29.436803+00:00"}
 {"query_index": 2893, "reason": "top 10 rows cut through tied votes of one post", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:37:59.118299+00:00"}
 {"query_index": 3608, "reason": "ranking over a single filtered posts scan; little to gain at 22 ms", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:37:59.118299+00:00"}
 {"query_index": 2979, "reason": "single posts join grouped by name; ~1x expected", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:37:59.118299+00:00"}
@@ -221,6 +223,7 @@
 {"query_index": 5781, "reason": "TPC-H CTE pipeline at 18 ms; nothing to restructure", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:39:25.758015+00:00"}
 {"query_index": 5948, "reason": "recursive supplier hierarchy; no clear safe speedup", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:39:25.758015+00:00"}
 {"query_index": 5952, "reason": "recursive part hierarchy with 6K-row output; nothing to restructure", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:39:25.758015+00:00"}
+{"query_index": 3405, "reason": "Pre-aggregating the filtered post counts was equivalent but only 1.031x; the expensive tag-to-post substring aggregation is unchanged, with no safe rewrite identified.", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:39:28.817032+00:00"}
 {"query_index": 2695, "reason": "CTE pipeline of independent aggregates at 18 ms; little to gain", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:39:50.977270+00:00"}
 {"query_index": 3033, "reason": "plain top 10 scan; nothing to restructure", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:39:50.977270+00:00"}
 {"query_index": 6256, "reason": "small TPC-H ranking pipeline at 17 ms; nothing to restructure", "author": "claude-code-manual", "skipped_utc": "2026-12-05T17:39:50.977270+00:00"}

@@ -15,8 +15,8 @@ only the OOD benchmark families in the test split. The v3 split remains frozen.
 | Split | Queries |
 | --- | ---: |
 | Training | 5236 |
-| Golden training subset | 952 |
-| Silver training subset | 4284 |
+| Golden training subset | 955 |
+| Silver training subset | 4281 |
 | Validation | 0 |
 | ID test | 0 |
 | OOD test | 571 |
@@ -50,3 +50,5 @@ and evaluation code.
 - `claude-code-manual-2026-12-05-overnight`: 50 silver rows promoted to golden (query_index 197, 204, 268, 287, 328, 1915, 2248, 2282, 2593, 2618, 2648, 2696, 2711, 2725, 2782, 2802, 2812, 2842, 2861, 2870, 2873, 2876, 2886, 2911, 2916, 2923, 2926, 2936, 2989, 3010, 3080, 3143, 3205, 3216, 3272, 3361, 3380, 3398, 3539, 3562, 3609, 3630, 3638, 3662, 3669, 4763, 4950, 4993, 5174, 5319). Rewrites were written by hand and checked with the same rule: exact result equivalence on the benchmark fixture and paired speedups above 1.1x in two independent timing rounds, at most three tries per query. Every attempt, including failed ones, is in `golden_additions_claude-code-manual-2026-12-05-overnight.jsonl`.
 
 - `claude-code-manual-2026-12-05-batch3`: 19 silver rows promoted to golden (query_index 2545, 2803, 2813, 2929, 3740, 4780, 6402, 6404, 6410, 6450, 6457, 6489, 6511, 6518, 6522, 6523, 6533, 6544, 6567). Rewrites were written by hand and checked with the same rule: exact result equivalence on the benchmark fixture and paired speedups above 1.1x in two independent timing rounds, at most three tries per query. Every attempt, including failed ones, is in `golden_additions_claude-code-manual-2026-12-05-batch3.jsonl`.
+
+- `claude-code-manual-2026-12-05-slow-over-5s`: 3 silver rows promoted to golden (query_index 3283, 3714, 3719). Rewrites were written by hand and checked with the same rule: exact result equivalence on the benchmark fixture and paired speedups above 1.1x in two independent timing rounds, at most three tries per query. Every attempt, including failed ones, is in `golden_additions_claude-code-manual-2026-12-05-slow-over-5s.jsonl`.
