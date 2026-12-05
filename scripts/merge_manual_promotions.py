@@ -43,7 +43,7 @@ def main():
     parser.add_argument('--journal', type=Path,
                         default=Path(__file__).resolve().parents[1] / 'benchmarks/manual_passes/attempts.jsonl')
     parser.add_argument('--split', type=Path,
-                        default=Path(__file__).resolve().parents[1] / 'benchmarks/splits/v5')
+                        default=Path(__file__).resolve().parents[1] / 'benchmarks/splits/v6')
     parser.add_argument('--source', required=True, help='Label recorded in summary.json for this addition')
     parser.add_argument('--threshold', type=float, default=1.1)
     args = parser.parse_args()

@@ -1,9 +1,9 @@
 ---
 name: manual-sql-passes
-description: Hand-write faster, exactly equivalent rewrites for v5 silver SQL queries and promote the ones that reach >1.1x in two timing rounds to golden (max 3 tries per query, no LLM API). Use when asked to do manual passes, rewrite silver queries, find speedups for silver, or continue the golden/silver promotion work.
+description: Hand-write faster, exactly equivalent rewrites for v6 silver SQL queries and promote the ones that reach >1.1x in two timing rounds to golden (max 3 tries per query, no LLM API). Use when asked to do manual passes, rewrite silver queries, find speedups for silver, or continue the golden/silver promotion work.
 ---
 
-# Manual rewrite passes (v5 silver -> golden)
+# Manual rewrite passes (v6 silver -> golden)
 
 Read `benchmarks/MANUAL_PASSES.md` first. It has the rule, the tools, the
 rewrite patterns that worked and the pitfalls. Summary of how to run it:
@@ -32,7 +32,7 @@ rewrite patterns that worked and the pitfalls. Summary of how to run it:
 4. To finish: `touch <Q>/STOP`, then run
    `python scripts/merge_manual_promotions.py --source claude-code-manual-<yyyy-mm-dd>`,
    check its output (golden/silver still partition train, checksums updated), and
-   commit `benchmarks/splits/v5` and `benchmarks/manual_passes` together.
+   commit `benchmarks/splits/v6` and `benchmarks/manual_passes` together.
    Never modify `benchmarks/splits/v4` (published, frozen).
    Commit or push only when the user asks.
 

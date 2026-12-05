@@ -4,7 +4,7 @@
 # ///
 """Shared measurement harness for manual SQL rewrite passes (no LLM API calls).
 
-A candidate rewrite of a v5 silver query qualifies when it is exactly result-
+A candidate rewrite of a v6 silver query qualifies when it is exactly result-
 equivalent to the original on the benchmark fixture and its paired speedup is
 above the threshold (1.1x) in two independent timing rounds. All DuckDB work
 reuses the repository runner (execute_all_queries.child) and comparator

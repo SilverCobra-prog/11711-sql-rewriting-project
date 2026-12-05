@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from benchmark_duckdb import BASE  # noqa: E402
 
 STATE = BASE / 'manual_passes'
-SPLIT = BASE / 'splits/v5'
+SPLIT = BASE / 'splits/v6'
 NONDETERMINISTIC_SQL = re.compile(r'CURRENT_|NOW\(\)|RANDOM\(|TODAY\(|UUID\(|GEN_RANDOM')
 UNORDERED_STRING_AGG = re.compile(r'(STRING_AGG|ARRAY_AGG|GROUP_CONCAT|LISTAGG)\s*\((?![^)]*ORDER BY)')
 

@@ -1,10 +1,10 @@
-# Manual rewrite passes over v5 silver
+# Manual rewrite passes over v6 silver
 
-Goal: move v5 **silver** training queries into **golden** by writing faster,
+Goal: move v6 **silver** training queries into **golden** by writing faster,
 exactly equivalent rewrites by hand (a person or a coding agent such as Claude
 Code). No LLM API is called; the rewrites are written in the session.
 
-## Rule (same as the v4/v5 golden rule)
+## Rule (same as the v4/v5/v6 golden rule)
 
 A rewrite qualifies only if:
 
@@ -78,13 +78,13 @@ When a batch is done, merge and commit:
 
 ```sh
 python scripts/merge_manual_promotions.py --source claude-code-manual-<yyyy-mm-dd>
-git add benchmarks/splits/v5 benchmarks/manual_passes
+git add benchmarks/splits/v6 benchmarks/manual_passes
 ```
 
 The merge skips queries already promoted, writes LF-only files, updates
 `golden`/`silver` (`.jsonl`, `.indices.json`), README counts and `summary.json`
 (counts, checksums and a `golden_additions` entry), and copies the new attempts to
-`benchmarks/splits/v5/golden_additions_<source>.jsonl`. Check that golden and
+`benchmarks/splits/v6/golden_additions_<source>.jsonl`. Check that golden and
 silver still partition `train.jsonl` (the script verifies this).
 
 ## Assigned batches
@@ -99,7 +99,7 @@ uv run scripts/manual_pass_queue.py batch <name> --queue $Q
 
 ### `slow_over_5s` (97 queries)
 
-Every v5 silver query that was not yet examined and whose original took more than
+Every v6 silver query that was not yet examined and whose original took more than
 5 s in the baseline run (`execution_profiled_fair.csv`): 5.1-77 s, median 11.5 s;
 46 on JOB, 37 on StackOverflow, 12 in-memory DuckDB benchmarks, 2 on TPC-H. It
 excludes queries with empty or failed baselines and SQL that is time-dependent or
@@ -217,7 +217,11 @@ copy of the tables).
 - `claude-code-manual-2026-12-05-batch3`: 19 promotions (34 queries attempted)
   from the `no_baseline`, `large_output_over_20k_rows` and `fast_under_30ms` batches.
 
-Both batches were applied to a copy of v4, published as `benchmarks/splits/v5`
-(v4 itself is unchanged). New merges go into v5. Details for each are in
-`benchmarks/splits/v5/summary.json` (`golden_additions`)
+The batches were applied to a copy of v4, published as `benchmarks/splits/v5`
+(v4 itself is unchanged). `benchmarks/splits/v6` is v5 without 13 training rows
+that duplicate or closely vary a test query (two of them golden; none from the
+manual passes); see `benchmarks/splits/v6/removed_for_test_contamination.jsonl`.
+New merges go into v6; run `python scripts/check_test_contamination.py --split v6`
+after each merge. Details for each batch are in
+`benchmarks/splits/v6/summary.json` (`golden_additions`)
 and the matching `golden_additions_*.jsonl` files.

@@ -38,7 +38,7 @@ import record_manual_rewrite as rmr  # noqa: E402
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--queue', type=Path, required=True, help='Work directory (jobs, todo.txt, worker.log)')
-    parser.add_argument('--split', type=Path, default=h.BASE / 'splits/v5')
+    parser.add_argument('--split', type=Path, default=h.BASE / 'splits/v6')
     parser.add_argument('--output', type=Path, default=h.BASE / 'manual_passes')
     parser.add_argument('--author', default='claude-code-manual')
     parser.add_argument('--max-tries', type=int, default=3)

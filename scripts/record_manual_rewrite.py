@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["duckdb==1.4.3"]
 # ///
-"""Measure one hand-written rewrite of a v5 silver query and journal it.
+"""Measure one hand-written rewrite of a v6 silver query and journal it.
 
 Uses the shared harness (manual_pass_harness.py): exact result equivalence on the
 benchmark fixture, then two paired timing rounds in fresh worker processes. Before
@@ -31,7 +31,7 @@ def main():
     parser.add_argument('--sql-file', type=Path, required=True)
     parser.add_argument('--reasoning', required=True)
     parser.add_argument('--author', default='claude-code-manual', help='Recorded as the attempt author')
-    parser.add_argument('--split', type=Path, default=cmp.BASE / 'splits/v5')
+    parser.add_argument('--split', type=Path, default=cmp.BASE / 'splits/v6')
     parser.add_argument('--output', type=Path, default=cmp.BASE / 'manual_passes',
                         help='Shared, version-controlled journal directory')
     parser.add_argument('--max-tries', type=int, default=3, help='Attempts allowed per query')
