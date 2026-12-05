@@ -1,0 +1,100 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["duckdb==1.4.3"]
+# ///
+"""Single serialized DuckDB worker for manual rewrite passes.
+
+Run it in the background while you write rewrites. It does all DuckDB work one
+job at a time so timings never compete with each other:
+
+1. Measurement jobs first: <queue>/<query_index>.sql plus <query_index>.txt (the
+   reasoning). Write the .sql first and the .txt last; a job starts only when both
+   exist. Each job is measured with record_manual_rewrite.record() and the files
+   move to <queue>/done/.
+2. When no job is waiting, it prechecks the next query_index from <queue>/todo.txt
+   (original vs itself; cached in <output>/precheck.jsonl).
+
+One line per event goes to <queue>/worker.log (PRECHECK <index> <verdict>,
+MEASURE <summary>). Create <queue>/STOP to stop after the current job.
+On Windows it asks the OS not to idle-sleep while running (closing the lid still
+sleeps the machine).
+
+    uv run scripts/manual_pass_worker.py --queue <dir>
+"""
+import argparse
+from pathlib import Path
+import sys
+import time
+import traceback
+import types
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import manual_pass_harness as h  # noqa: E402
+import record_manual_rewrite as rmr  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--queue', type=Path, required=True, help='Work directory (jobs, todo.txt, worker.log)')
+    parser.add_argument('--split', type=Path, default=h.BASE / 'splits/v5')
+    parser.add_argument('--output', type=Path, default=h.BASE / 'manual_passes')
+    parser.add_argument('--author', default='claude-code-manual')
+    parser.add_argument('--max-tries', type=int, default=3)
+    args = parser.parse_args()
+
+    queue = args.queue; (queue / 'done').mkdir(parents=True, exist_ok=True)
+    log_path, todo_path = queue / 'worker.log', queue / 'todo.txt'
+
+    def log(line):
+        with log_path.open('a', encoding='utf-8') as f:
+            f.write(time.strftime('%H:%M:%S ') + line + '\n')
+
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+        log('keep-awake requested')
+    except Exception:
+        pass
+
+    def measure_args():
+        return types.SimpleNamespace(split=args.split, output=args.output, author=args.author, threshold=1.1,
+                                     repeats=5, threads=None, equivalence_timeout=300, timing_timeout=300,
+                                     setup_timeout=120, allow_empty_results=False, max_tries=args.max_tries)
+
+    rows = {r['query_index']: r for r in h.read_jsonl(args.split / 'silver.jsonl')}
+    tasks = {r['query_index']: r for r in h.read_jsonl(args.split / 'execution_tasks.jsonl')}
+    pre_args = types.SimpleNamespace(threads=None, setup_timeout=120, equivalence_timeout=90, allow_empty_results=False)
+    log('worker started')
+    while not (queue / 'STOP').exists():
+        job = next(((int(t.stem), t.with_suffix('.sql'), t) for t in sorted(queue.glob('*.txt'), key=lambda p: p.stat().st_mtime)
+                    if t.name != 'todo.txt' and t.stem.isdigit() and t.with_suffix('.sql').exists()), None)
+        if job:
+            index, sql, txt = job
+            try:
+                line = rmr.record(measure_args(), index, sql.read_text(encoding='utf-8'), txt.read_text(encoding='utf-8').strip())
+            except Exception as error:
+                line = f'[{index}] worker error: {error!r}'; traceback.print_exc()
+            log('MEASURE ' + line)
+            stamp = time.strftime('%Y%m%d%H%M%S')
+            sql.rename(queue / 'done' / f'{index}-{stamp}.sql'); txt.rename(queue / 'done' / f'{index}-{stamp}.txt')
+            continue
+        todo = [l.strip() for l in todo_path.read_text().splitlines() if l.strip()] if todo_path.exists() else []
+        if todo:
+            index = int(todo[0])
+            try:
+                if index in rows:
+                    row, task, original = h.load_job(rows[index], tasks)
+                    v = h.Precheck(args.output / 'precheck.jsonl').check(row, task, original, h.Bench(pre_args))
+                    log(f'PRECHECK {index} {v["verdict"]}')
+                else:
+                    log(f'PRECHECK {index} not_in_silver')
+            except Exception as error:
+                log(f'PRECHECK {index} error {error!r}')
+            todo_path.write_text('\n'.join(todo[1:]) + ('\n' if len(todo) > 1 else ''))
+            continue
+        time.sleep(5)
+    log('worker stopped')
+
+
+if __name__ == '__main__':
+    main()

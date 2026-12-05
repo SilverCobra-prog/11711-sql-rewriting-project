@@ -1,0 +1,46 @@
+# Dataset split v5
+
+v5 is v4 with 66 silver training rows promoted to golden by manual rewrite passes (see `benchmarks/MANUAL_PASSES.md` and the additions listed at the end). Every other file is identical to v4, including train, OOD test and execution tasks. v4 remains frozen; use v5 explicitly in training and evaluation code.
+
+The rest of this README is carried over from v4.
+
+v4 combines every SQLStorm and DuckDB benchmark query from v2's
+training, validation, and ID-test partitions into one training pool. It keeps
+only the OOD benchmark families in the test split. The v3 split remains frozen.
+
+| Split | Queries |
+| --- | ---: |
+| Training | 5249 |
+| Golden training subset | 935 |
+| Silver training subset | 4314 |
+| Validation | 0 |
+| ID test | 0 |
+| OOD test | 571 |
+
+`golden.jsonl` contains training rows with a verified equivalent rewrite that
+exceeded 1.1x in both timing rounds. It uses completed v3 training results and
+completed validation first-pass measurements. Each row preserves the original SQL and
+adds `rewrite_sql` plus timing and review evidence. `silver.jsonl` contains all
+remaining training rows; absence of a confirmed rewrite is not proof that a
+query is unoptimizable. Golden and silver are disjoint and together cover
+`train.jsonl`.
+
+All 5249 SQLStorm/DuckDB source queries are included, including the 16
+rows previously excluded from v3 by the pilot prompt budget. The largest full
+prompt is 112,579 tokens, below the model's 262,144-token native context.
+Some prompts exceed the previous 3,072-token pilot input limit; training runs
+must be configured for the actual prompt lengths. `prompt_token_counts.jsonl`
+records each training row's size, and `restored_for_context.jsonl` identifies
+the 16 restored v3 rows.
+
+The OOD test set has 571 queries from the held-out benchmark families.
+The 500+ in-distribution queries formerly in ID test are now training data, so
+they are no longer held-out evaluation examples. In v5, use v5 explicitly in training
+and evaluation code.
+
+<!-- golden additions -->
+## Golden additions after the initial build
+
+- `claude-code-manual-2026-12-05`: 16 silver rows promoted to golden (query_index 350, 2647, 2727, 2762, 2764, 2772, 2790, 3142, 3243, 3245, 3352, 3568, 3572, 3641, 3671, 3741). Rewrites were written by hand and checked with the same rule: exact result equivalence on the benchmark fixture and paired speedups above 1.1x in two independent timing rounds, at most three tries per query. Every attempt, including failed ones, is in `golden_additions_claude-code-manual-2026-12-05.jsonl`.
+
+- `claude-code-manual-2026-12-05-overnight`: 50 silver rows promoted to golden (query_index 197, 204, 268, 287, 328, 1915, 2248, 2282, 2593, 2618, 2648, 2696, 2711, 2725, 2782, 2802, 2812, 2842, 2861, 2870, 2873, 2876, 2886, 2911, 2916, 2923, 2926, 2936, 2989, 3010, 3080, 3143, 3205, 3216, 3272, 3361, 3380, 3398, 3539, 3562, 3609, 3630, 3638, 3662, 3669, 4763, 4950, 4993, 5174, 5319). Rewrites were written by hand and checked with the same rule: exact result equivalence on the benchmark fixture and paired speedups above 1.1x in two independent timing rounds, at most three tries per query. Every attempt, including failed ones, is in `golden_additions_claude-code-manual-2026-12-05-overnight.jsonl`.
