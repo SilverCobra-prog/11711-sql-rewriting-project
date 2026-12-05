@@ -39,10 +39,15 @@ def main():
     parser.add_argument('--no-push', action='store_true')
     parser.add_argument('--colab', action='store_true', help='Evaluate imported Colab NF4 outputs, without AWS access')
     parser.add_argument('--few-shot', action='store_true', help='Evaluate the separate frozen three-shot Colab run')
+    parser.add_argument('--grpo', action='store_true', help='Evaluate the GRPO-trained (3 rewrites per prompt) Colab run')
     args = parser.parse_args(); run = args.work_dir.resolve()
-    if args.few_shot: args.colab = True
-    experiment = 'qwen35-9b-colab-nf4-three-shot-test-v1' if args.few_shot else 'qwen35-9b-colab-nf4-test-v1'
-    prefix = 'qwen35_9b_colab_three_shot' if args.few_shot else 'qwen35_9b_colab_nf4' if args.colab else 'qwen35_9b'
+    if args.few_shot and args.grpo: parser.error('Choose one experiment')
+    if args.few_shot or args.grpo: args.colab = True
+    import grpo_common
+    experiment = (grpo_common.EXPERIMENT if args.grpo else
+                  'qwen35-9b-colab-nf4-three-shot-test-v1' if args.few_shot else 'qwen35-9b-colab-nf4-test-v1')
+    prefix = (grpo_common.ARTIFACT_PREFIX if args.grpo else 'qwen35_9b_colab_three_shot' if args.few_shot else
+              'qwen35_9b_colab_nf4' if args.colab else 'qwen35_9b')
     public = BASE / (prefix + '_benchmark.status.json')
     def progress(phase, **extra):
         save(public, {'status': phase, 'model_id': 'Qwen/Qwen3.5-9B',
@@ -97,7 +102,7 @@ def main():
                 save(checkpoint, record)
             records.append(record)
         write_csv(baseline_path, records)
-        output = BASE / (prefix + ('_rewrites.csv' if args.few_shot else '_zero_shot.csv'))
+        output = BASE / (prefix + ('_rewrites.csv' if args.few_shot or args.grpo else '_zero_shot.csv'))
         runner = StreamingBenchmark(run, run / 'benchmark', baseline_path, output, inputs, 300, 3600, 8)
         progress('benchmarking', queries=len(inputs))
         for request in requests:
@@ -121,6 +126,10 @@ def main():
                     generation_software=json.dumps(session.get('software', {}), sort_keys=True),
                     generation_runner_sha256=session.get('runner_sha256', ''))
                 if args.few_shot: row['examples_sha256'] = prepared['examples_sha256']
+                if args.grpo:
+                    row.update(adapter_sha256=prepared['adapter_sha256'],
+                               grpo_num_generations=prepared['grpo_num_generations'],
+                               grpo_optimizer_steps=prepared['grpo_optimizer_steps'])
         write_csv(output, rows)
         progress('checking_equivalence', queries=len(inputs))
         subprocess.run(['uv', 'run', 'scripts/verify_rewrite_results.py', '--input', str(output),
@@ -135,8 +144,9 @@ def main():
         summary['by_split'] = {split: summarize([r for r in qualified_rows if r['split'] == split])
                                for split in ('id_test', 'ood_test')}
         save(summary_path, summary)
-        if args.few_shot:
-            subprocess.run([sys.executable, 'scripts/compare_colab_shots.py'], cwd=ROOT, check=True)
+        if args.few_shot or args.grpo:
+            subprocess.run([sys.executable, 'scripts/compare_colab_shots.py', *(['--grpo'] if args.grpo else [])],
+                           cwd=ROOT, check=True)
         progress('complete', queries=len(inputs))
         if args.colab:
             # No AWS credentials, upload fees or repository credentials needed on Colab.

@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import duckdb
@@ -40,12 +41,21 @@ class Config:
     memory_limit: str = "4GB"
     tool_timeout_s: float = 10.0
     verify_timeout_s: float | None = None  # equivalence checks run to completion
+    verify_workers: int = 2        # correctness only; timing stays serial
     timing_reps: int = 5           # timed runs per query, original/rewrite interleaved
     neutral_band: float = 0.10     # +-10% counts as "no change"
     max_tool_calls: int = 8
     max_profile_lines: int = 25
     # Reward weights (see score()). Worst equivalent rewrite stays above -1.
     correct_bonus: float = 0.10
+    # Defaults keep the original reward. trivial/same_plan penalties make returning the
+    # original (or an edit the optimizer undoes) cost something; bonus_requires_benefit pays
+    # correct_bonus only when speed leaves the neutral band or the resource term reaches
+    # resource_benefit_min, so a no-effect plan change is not preferred over the original.
+    trivial_penalty: float = 0.0
+    same_plan_penalty: float = 0.0
+    bonus_requires_benefit: bool = False
+    resource_benefit_min: float = 0.1
     w_speed: float = 0.75
     w_resource: float = 0.15
     orig_timeout_s: float = 300.0
@@ -56,18 +66,32 @@ class Config:
 BAD_OUTPUT_REWARD = -2.0
 
 CFG = Config()
+# Optional per-task databases: task_id -> {"dev": path, "timing": path, "verify": [paths]}.
+# Tasks not listed use CFG.dev_db / CFG.timing_db / CFG.verify_dbs.
+_TASK_DBS: dict[str, dict] = {}
 _DB: dict[str, duckdb.DuckDBPyConnection] = {}
 _DB_LOCK = threading.Lock()
 _TIMING_LOCK = threading.Lock()    # never time two queries at once
+_SCORING_LOCK = threading.RLock()  # no verification batch overlaps any scored timing
 _ORIG_PLAN: dict[str, str] = {}               # task_id -> plan fingerprint on timing DB
 _ORIG_METRICS: dict[str, dict[str, float]] = {}  # task_id -> profiler metrics on timing DB
 _PROFILE_DIR = tempfile.mkdtemp(prefix="duckrl_prof_")
-_SCORE_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
+_SCORE_CACHE: dict[tuple[str, str, str], tuple[float, str]] = {}
 
 
 def configure(**kw) -> None:
     for k, v in kw.items():
         setattr(CFG, k, v)
+
+
+def register_task_dbs(task_id: str, dev: str, timing: str, verify: list[str]) -> None:
+    """Score `task_id` against its own schema's databases instead of the defaults."""
+    _TASK_DBS[str(task_id)] = {"dev": dev, "timing": timing, "verify": list(verify)}
+
+
+def task_dbs(task_id: str) -> dict:
+    return _TASK_DBS.get(str(task_id)) or {
+        "dev": CFG.dev_db, "timing": CFG.timing_db, "verify": list(CFG.verify_dbs)}
 
 
 def _db(path: str) -> duckdb.DuckDBPyConnection:
@@ -124,8 +148,20 @@ def _run(cur, sql: str, timeout: float | None):
 
 
 def _norm(v):
+    """A hashable, comparable form of one result value. DuckDB returns LIST/ARRAY as list,
+    STRUCT/MAP as dict, which Counter cannot hash; they become tagged tuples, recursively."""
     if isinstance(v, float):
         return float(f"{v:.6g}")       # tolerate float summation-order noise
+    if isinstance(v, (list, tuple)):
+        return ("__list__",) + tuple(_norm(x) for x in v)
+    if isinstance(v, dict):
+        return ("__dict__",) + tuple((k, _norm(x)) for k, x in v.items())
+    if isinstance(v, (set, frozenset)):
+        return ("__set__",) + tuple(sorted((_norm(x) for x in v), key=repr))
+    try:
+        hash(v)
+    except TypeError:                  # any other unhashable value: compare by repr
+        return ("__repr__", repr(v))
     return v
 
 
@@ -317,7 +353,46 @@ def resource_reward(orig: dict[str, float], rew: dict[str, float]) -> float:
     return sum(terms) / len(terms)
 
 
+def _verify_rewrite(task_id, original, rewrite):
+    """Return ASTs or a failure; this phase never benchmarks or profiles."""
+    dbs = task_dbs(task_id)
+    try:
+        with _db(dbs['dev']).cursor() as cur:
+            ast_r, ast_o = parse_select(cur, rewrite), parse_select(cur, original)
+            cur.execute(f'EXPLAIN {rewrite}')
+    except (ValueError, duckdb.Error) as error:
+        return None, (BAD_OUTPUT_REWARD, f'invalid: {str(error)[:80]}')
+    ordered = is_ordered(ast_o)
+    for path in [dbs['dev']] + dbs['verify']:
+        with _db(path).cursor() as cur:
+            status, detail = compare(cur, original, rewrite, ordered, CFG.verify_timeout_s)
+        if status != 'match':
+            reason = 'verification_error' if status == 'orig_error' else 'not_equivalent'
+            return None, (BAD_OUTPUT_REWARD, f'{reason}@{os.path.basename(path)}: {detail[:80]}')
+    return (task_id, original, rewrite, ast_o, ast_r), None
+
+
 def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]:
+    with _SCORING_LOCK:
+        return _score(task_id, original, rewrite)
+
+
+def score_batch(candidates, workers=None):
+    """Verify distinct candidates concurrently, wait for all workers, then time serially.
+
+    candidates contains (task_id, original_sql, candidate_sql); result order is retained.
+    """
+    candidates = [(str(t), o, r.strip().rstrip(';') if r else r) for t, o, r in candidates]
+    with _SCORING_LOCK:
+        pending = list(dict.fromkeys(c for c in candidates if c[2] and c not in _SCORE_CACHE))
+        with ThreadPoolExecutor(max_workers=workers or CFG.verify_workers) as pool:
+            verified = list(pool.map(lambda c: _verify_rewrite(*c), pending))
+        # Executor shutdown is the barrier: no correctness worker remains active here.
+        checks = dict(zip(pending, verified))
+        return [_score(*c, verified=checks.get(c)) for c in candidates]
+
+
+def _score(task_id: str, original: str, rewrite: str | None, verified=None) -> tuple[float, str]:
     """Gated reward in [-2, 1]:
         no submission / not one SELECT / doesn't bind / timeout -> -2
         wrong result on the dev DB or any held-out DB           -> -2
@@ -325,13 +400,15 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
         same physical plan as the original on the timing DB     ->  0
         otherwise: correct_bonus + w_speed * speed_reward(S)
                    + w_resource * resource_reward(rows scanned, CPU time, peak memory)
+                   (with bonus_requires_benefit, correct_bonus only if speed_reward > 0
+                    or resource_reward >= resource_benefit_min)
     The worst equivalent rewrite (0.10 - 0.75 - 0.15 = -0.80) stays above every
     failure, and returning the original unchanged scores 0. Completion length,
     generation duration and equivalence-check duration do not affect reward."""
     if not rewrite or not rewrite.strip():
         return BAD_OUTPUT_REWARD, "no_submission"
     rewrite = rewrite.strip().rstrip(";")
-    key = (task_id, rewrite)
+    key = (task_id, original, rewrite)
     if key in _SCORE_CACHE:
         return _SCORE_CACHE[key]
 
@@ -339,28 +416,22 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
         _SCORE_CACHE[key] = (r, why)
         return r, why
 
-    cur = _db(CFG.dev_db).cursor()
-    try:
-        ast_r = parse_select(cur, rewrite)
-        ast_o = parse_select(cur, original)
-        cur.execute(f"EXPLAIN {rewrite}")
-    except (ValueError, duckdb.Error) as e:
-        return done(BAD_OUTPUT_REWARD, f"invalid: {str(e)[:80]}")
-
-    ordered = is_ordered(ast_o)
-    for path in [CFG.dev_db] + list(CFG.verify_dbs):
-        status, detail = compare(_db(path).cursor(), original, rewrite, ordered, CFG.verify_timeout_s)
-        if status in ("mismatch", "rew_error"):
-            return done(BAD_OUTPUT_REWARD, f"not_equivalent@{os.path.basename(path)}: {detail[:80]}")
+    proof, failure = verified if verified is not None else _verify_rewrite(task_id, original, rewrite)
+    if failure:
+        return done(*failure)
+    if proof[:3] != (task_id, original, rewrite):
+        raise ValueError('Verification proof belongs to another candidate')
+    ast_o, ast_r = proof[3:]
+    dbs = task_dbs(task_id)
 
     if _strip_locations(ast_r) == _strip_locations(ast_o):
-        return done(0.0, "trivial_ast")
+        return done(0.0 - CFG.trivial_penalty, "trivial_ast")
 
-    tcur = _db(CFG.timing_db).cursor()
+    tcur = _db(dbs["timing"]).cursor()
     if task_id not in _ORIG_PLAN:
         _ORIG_PLAN[task_id] = plan_fingerprint(tcur, original)
     if plan_fingerprint(tcur, rewrite) == _ORIG_PLAN[task_id]:
-        return done(0.0, "same_plan")
+        return done(0.0 - CFG.same_plan_penalty, "same_plan")
 
     try:
         t_o, t_r = _paired_times(tcur, original, rewrite)
@@ -376,7 +447,9 @@ def score(task_id: str, original: str, rewrite: str | None) -> tuple[float, str]
     s = t_o / max(t_r, 1e-6)
     sp = speed_reward(s, CFG.neutral_band)
     res = resource_reward(_ORIG_METRICS[task_id], m_r)
-    r = CFG.correct_bonus + CFG.w_speed * sp + CFG.w_resource * res
+    benefit = sp > 0 or res >= CFG.resource_benefit_min
+    bonus = CFG.correct_bonus if benefit or not CFG.bonus_requires_benefit else 0.0
+    r = bonus + CFG.w_speed * sp + CFG.w_resource * res
     return done(r, f"speedup={s:.2f}x speed={sp:+.2f} resource={res:+.2f}")
 
 
@@ -398,7 +471,7 @@ class RewriteEnv:
         self.submitted = None
         self.calls = 0
         self.reward, self.outcome = 0.0, ""
-        self._cur = _db(CFG.dev_db).cursor()
+        self._cur = _db(task_dbs(self.task_id)["dev"]).cursor()
         prof = profile(self._cur, self.original, CFG.tool_timeout_s, CFG.max_profile_lines)
         return "Profile of the ORIGINAL query on the dev database:\n" + prof
 

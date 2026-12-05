@@ -58,6 +58,14 @@ speedup and resource terms still measure the rewritten query itself. Query
 timing/profiling deadlines and the trainer's generation token budget remain
 separate controls.
 
+## Real schemas and per-task databases
+`db.build_tpc(out_dir, "tpch" | "tpcds")` builds the same dev / verify_* / timing roles on
+real TPC-H or TPC-DS data with DuckDB's generators (SF 0.01 dev, SF 0.02 and perturbed
+SF 0.01 verify, SF 0.1 timing). `env.register_task_dbs(task_id, dev, timing, verify)`
+scores a task against its own schema's databases; unregistered tasks use `env.CFG`.
+The Qwen3.5-9B GRPO benchmark uses both (see `benchmarks/QWEN35_COLAB_GRPO.md`).
+
+
 ## Before real training
 - Replace `synthetic_schema` with TPC-H / TPC-DS / DSB (`INSTALL tpch; CALL dbgen(sf=...)`)
   and make the verify variants with `perturb()`. Use a timing scale where originals take

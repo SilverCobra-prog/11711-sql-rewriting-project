@@ -6,7 +6,6 @@ No new runtime or compute-unit purchase is made by this script.
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
-import fcntl
 import hashlib
 import json
 from pathlib import Path
@@ -20,6 +19,13 @@ from colab_cli.common import state
 from colab_cli.contents import ContentsClient
 from colab_cli.runtime import ColabRuntime
 
+try:
+    import fcntl
+    def lock_exclusive(handle): fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except ImportError:  # Windows controller
+    import msvcrt
+    def lock_exclusive(handle): msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'benchmarks/results/colab-cli-a100'
 EXPERIMENT = 'qwen35-9b-colab-nf4-test-v1'
@@ -31,7 +37,7 @@ from pathlib import Path
 import json,os,subprocess,zipfile
 run=Path('/content/qwen35-9b-colab-nf4-test-v1')
 complete_at_start=(run/'generation_complete.json').exists()
-active=subprocess.run(['pgrep','-f',r'^(/usr/bin/python3|/content/qwen-vllm-env/bin/python) -u /content/11711-sql-rewriting-project/scripts/(colab_zero_shot.py generate|colab_vllm_zero_shot.py (--few-shot )?--work-dir)'],capture_output=True).returncode==0
+active=subprocess.run(['pgrep','-f',r'^(/usr/bin/python3|/content/qwen-vllm-env/bin/python) -u /content/11711-sql-rewriting-project/scripts/(colab_zero_shot.py generate|colab_vllm_zero_shot.py (--(few-shot|grpo) )?--work-dir)'],capture_output=True).returncode==0
 partial=Path('/content/qwen35-checkpoints.zip.part')
 with zipfile.ZipFile(partial,'w',compression=zipfile.ZIP_DEFLATED) as archive:
  for path in sorted(run.rglob('*')):
@@ -129,7 +135,20 @@ def main():
     parser.add_argument('--skip-drive', action='store_true', help='Keep local backups when no Drive API quota project is configured')
     parser.add_argument('--no-push', action='store_true')
     parser.add_argument('--few-shot', action='store_true', help='Monitor and evaluate the separate three-shot run')
+    parser.add_argument('--grpo', action='store_true', help='Monitor and evaluate the GRPO-trained test pass')
+    parser.add_argument('--skip-local-evaluation', action='store_true',
+                        help='Stop after downloading outputs; evaluate later on the machine that measured the baselines')
     args = parser.parse_args()
+    if args.few_shot and args.grpo: parser.error('Choose one experiment')
+    if args.grpo:
+        previous = EXPERIMENT
+        import grpo_common
+        EXPERIMENT = grpo_common.EXPERIMENT
+        WORK = ROOT / 'benchmarks/results' / grpo_common.WORK_NAME
+        ARTIFACT_PREFIX = grpo_common.ARTIFACT_PREFIX
+        PUBLIC = ROOT / 'benchmarks' / (ARTIFACT_PREFIX + '.status.json')
+        SNAPSHOT = SNAPSHOT.replace(previous, EXPERIMENT)
+        if args.session == 'qwen35-test-a100': args.session = grpo_common.SESSION
     if args.few_shot:
         previous = EXPERIMENT
         EXPERIMENT = 'qwen35-9b-colab-nf4-three-shot-test-v1'
@@ -141,7 +160,7 @@ def main():
     if not 0 < args.max_hours <= 24: parser.error('Hard runtime limit must be at most 24 hours')
     WORK.mkdir(parents=True, exist_ok=True)
     lock = (WORK / 'monitor.lock').open('a')
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    lock_exclusive(lock)
     http = get_credentials(provider=AuthProvider.OAUTH2)
     started = time.monotonic(); complete = False; failures = 0; inactive = 0; gpu_released = False
     latest = {}; directory = WORK / 'downloaded-outputs'
@@ -170,9 +189,12 @@ def main():
                 for row in successful:
                     group = by_engine.setdefault(row.get('session', {}).get('engine', 'transformers'), [])
                     group.append(row['generation_ms'] / 1000)
+                gpus = Counter(r.get('session', {}).get('gpu', 'unknown') for r in rows if r['status'] == 'generated')
                 latest = {'status': 'generation_complete' if complete else 'generating' if active else 'waiting_for_worker',
-                    'experiment': EXPERIMENT, 'hardware': 'NVIDIA A100-SXM4-40GB', 'queries': 1121,
+                    'experiment': EXPERIMENT, 'hardware': (gpus.most_common(1)[0][0] if gpus else 'NVIDIA A100-SXM4-40GB'),
+                    'generated_by_gpu': dict(gpus), 'queries': 1121,
                     'unique_requests': 1114, 'saved_attempts': len(rows), 'shot_count': 3 if args.few_shot else 0,
+                    **({'grpo_num_generations': 3} if args.grpo else {}),
                     'outcomes': dict(outcomes), 'a100_generated': len(successful),
                     'a100_mean_generation_seconds': sum(times) / len(times) if times else None,
                     'a100_by_engine': {name: {'generated': len(values), 'mean_request_latency_seconds': sum(values) / len(values)}
@@ -188,11 +210,23 @@ def main():
                             if not (directory / name).resolve().is_relative_to(directory.resolve()):
                                 raise ValueError('Unsafe output archive path')
                         saved.extractall(directory)
+                    if args.grpo:
+                        # The trained LoRA adapter, written once after training, fetched once here.
+                        ContentsClient(state.get_session(args.session)).download(
+                            '/content/grpo-adapter.zip', str(WORK / 'grpo-adapter.zip'))
                     break
             except Exception as error:
                 # Runtime file URLs contain proxy tokens; never print HTTP exception URLs.
                 failures += 1; print('Checkpoint monitor:', type(error).__name__, flush=True)
-                if failures >= 3: raise RuntimeError('Repeated checkpoint failure: ' + type(error).__name__) from None
+                # A local network blip looks the same as a dead VM; give up only when the
+                # session is gone or failures persist for about 15 minutes.
+                try:
+                    listed = subprocess.run(CLI + ['sessions'], cwd=ROOT, capture_output=True, text=True, timeout=120)
+                except (OSError, subprocess.TimeoutExpired):
+                    listed = None
+                if listed is not None and listed.returncode == 0 and f'[{args.session}]' not in listed.stdout:
+                    raise RuntimeError('Colab session ended; checkpoints saved') from None
+                if failures >= 15: raise RuntimeError('Repeated checkpoint failure: ' + type(error).__name__) from None
             maintenance = WORK / 'maintenance.json'
             if maintenance.exists() and datetime.now(timezone.utc) < datetime.fromisoformat(json.loads(maintenance.read_text())['expires_utc']):
                 inactive = 0
@@ -207,11 +241,16 @@ def main():
         save(PUBLIC, {**latest, 'gpu_released': gpu_released,
              'status': 'generation_complete' if complete else 'needs_attention'})
     if not gpu_released: raise RuntimeError('GPU cleanup needs attention; local benchmarking not started')
+    if args.skip_local_evaluation:
+        save(PUBLIC, {**latest, 'gpu_released': True, 'status': 'awaiting_local_evaluation'})
+        return
+    protocol = 'colab_grpo.py' if args.grpo else 'colab_few_shot.py' if args.few_shot else 'colab_zero_shot.py'
     subprocess.run(['uv', 'run', '--with', 'duckdb==1.4.3', '--with', 'boto3', '--with', 'botocore[crt]',
-        '--with', 'tokenizers', 'python', 'scripts/colab_few_shot.py' if args.few_shot else 'scripts/colab_zero_shot.py',
+        '--with', 'tokenizers', 'python', 'scripts/' + protocol,
         'import', '--source', str(directory)], cwd=ROOT, check=True)
     subprocess.run(['uv', 'run', 'scripts/benchmark_stored_heldout.py', '--colab', '--no-push',
-        *(['--few-shot'] if args.few_shot else []), '--work-dir', 'benchmarks/results/' + EXPERIMENT], cwd=ROOT, check=True)
+        *(['--few-shot'] if args.few_shot else []), *(['--grpo'] if args.grpo else []),
+        '--work-dir', 'benchmarks/results/' + EXPERIMENT], cwd=ROOT, check=True)
     save(PUBLIC, {**latest, 'gpu_released': True, 'status': 'local_evaluation_complete'})
     if not args.no_push: publish_results()
 

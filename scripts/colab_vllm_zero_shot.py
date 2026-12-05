@@ -53,8 +53,12 @@ def main():
     parser.add_argument('--limit', type=int, help='Optional number of NEXT first-pass attempts; saved candidates remain retained')
     parser.add_argument('--enforce-eager', action='store_true')
     parser.add_argument('--few-shot', action='store_true', help='Use the separate frozen three-shot protocol')
+    parser.add_argument('--grpo', action='store_true', help='Serve the merged GRPO-trained weights (colab_grpo.py)')
     args = parser.parse_args()
-    if args.few_shot:
+    if args.few_shot and args.grpo: parser.error('Choose one experiment protocol')
+    if args.grpo:
+        import colab_grpo as experiment_protocol
+    elif args.few_shot:
         import colab_few_shot as experiment_protocol
     else:
         import colab_zero_shot as experiment_protocol
@@ -62,6 +66,7 @@ def main():
     publish = experiment_protocol.publish
     validate_record = experiment_protocol.validate_record
     experiment = experiment_protocol.EXPERIMENT
+    record_extra = getattr(experiment_protocol, 'record_extra', None)
     if not 1 <= args.concurrency <= 4: parser.error('This run is bounded to four concurrent requests')
     run = args.work_dir.resolve(); run.mkdir(parents=True, exist_ok=True)
     lock = (run / 'vllm.lock').open('a'); fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -90,6 +95,10 @@ def main():
     if 'compress_statistics=True' not in loader_source or 'quant_type="nf4"' not in loader_source:
         raise ValueError('In-flight loader does not match the requested double-quantized NF4 format')
     tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION)
+    # Weights to serve; the GRPO protocol substitutes its merged checkpoint. Prompts are
+    # always rendered with the released tokenizer, so inputs stay identical across runs.
+    weights, weights_revision = experiment_protocol.engine_model(run) if hasattr(
+        experiment_protocol, 'engine_model') else (MODEL, REVISION)
     rendered = {}
     for row in pending:
         ids = encode_prompt(tokenizer, row)
@@ -103,14 +112,14 @@ def main():
     session = {'started_utc': now(), 'gpu': torch.cuda.get_device_name(0), 'engine': 'vllm',
         'runtime_variant': 'vllm-nf4-fast-kernels-continuous-batch4', 'max_concurrency': args.concurrency,
         'software': versions, 'runner_sha256': checksum(Path(__file__)),
-        'loader_source_sha256': digest(loader_source), 'dtype': 'float16',
+        'loader_source_sha256': digest(loader_source), 'dtype': 'float16', 'weights': weights,
         'quantization': 'nf4', 'double_quantization': True, 'max_model_len': 32768,
         'max_num_batched_tokens': 4096, 'enforce_eager': args.enforce_eager,
         'scheduling': 'Ascending full prompt token count, next input admitted as a slot frees',
         'timing': 'generation_ms is individual request latency under concurrency; throughput is separately measured'}
     save(run / ('vllm-session-' + str(time.time_ns()) + '.json'), session)
-    engine = LLMEngine.from_engine_args(EngineArgs(model=MODEL, revision=REVISION,
-        tokenizer_revision=REVISION, dtype='float16', quantization='bitsandbytes', load_format='bitsandbytes',
+    engine = LLMEngine.from_engine_args(EngineArgs(model=weights, revision=weights_revision,
+        tokenizer=MODEL, tokenizer_revision=REVISION, dtype='float16', quantization='bitsandbytes', load_format='bitsandbytes',
         language_model_only=True, max_model_len=32768, max_num_seqs=args.concurrency,
         max_num_batched_tokens=4096, gpu_memory_utilization=0.90, seed=0,
         enforce_eager=args.enforce_eager, enable_chunked_prefill=True))
@@ -130,6 +139,8 @@ def main():
             'prompt_token_ids_sha256': digest(json.dumps(rendered[key]))}
         if args.few_shot:
             record['examples_sha256'] = prepared['examples_sha256']
+        if record_extra is not None:
+            record.update(record_extra(prepared))
         save(run / 'responses' / (key + '.json'), record); records[key] = record
     def finish(row, output):
         key = row['request_key']; record = records[key]
