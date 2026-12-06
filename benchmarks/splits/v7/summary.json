@@ -26,7 +26,7 @@
   "parent_summary_sha256": "3620ee7ee9cee132cd41de8d5926c88c938b21f5721dfa09030e7a07d7dae057",
   "source_v2_summary_sha256": "838c88c07e38f129fbc33bb56ba2b272612f39bb9aebbc71899d966d56f93cae",
   "train_definition": "All SQLStorm and DuckDB benchmark rows from v2 train, validation and ID test; includes the 16 rows restored from the v3 context-filter exclusion list.",
-  "test_definition": "OOD benchmark families excluding Effi-SQL; ID test rows are moved into training.",
+  "test_definition": "OOD benchmark families only; ID test rows are moved into training. v7: Effi-SQL removed (SFT training data); see removed_from_test.jsonl.",
   "total_queries": 5394,
   "test_queries": 271,
   "counts": {
@@ -75,7 +75,7 @@
   },
   "runner_sha256": "d395955a8da9ca4c7eab350d2ec01af028d11c800e0e12730d942fa9eb709ca3",
   "manifest_sha256": {
-    "README.md": "6f4c52bfe2e3343a30440b4f2e462b34c60c06728c9bf07ce58a6add59d4a47d",
+    "README.md": "aeac6f9a3b7544641714fce6ec56c09771ab711d6413a0454384365b0a5bef6a",
     "chat_template.jinja": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
     "execution_tasks.jsonl": "3eb167b3c0bc829de524b3f0f472dce9176637eedac943bfa159ed3a5ba5047b",
     "golden.indices.json": "99b737a8d97fff73669da22413aeb320a7af896d9a9f96f6f33dc856ea194f9b",
@@ -94,6 +94,7 @@
     "removed_for_context.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "removed_for_test_contamination.jsonl": "2bc34719561934d3dc4a31cb04af1d98f43cc58091e03d4679a9783eb2c232d4",
     "removed_for_validation_overlap.jsonl": "87b1796a1e3e2e65061ee904619ddb30ff04fad82baa3ed2f990f8aa2de4282a",
+    "removed_from_test.jsonl": "6234f2392f89b581f36093b373d56bba60d578d42dd95edb0b9eb719b8369b2d",
     "restored_for_context.jsonl": "36c50747d3bd765d87146d42a91feb0f33d7ad7d14472d4363dfa0296feb3a9e",
     "silver.indices.json": "3ed749a56201ff4aa2d05dbcc88dc42c9890de4c311a1e6a8652e0499008c402",
     "silver.jsonl": "d1fd1d85b7e03053b4a7170f06251db8833419e8cc4d1f7a642d2340d13b3352",
@@ -265,6 +266,13 @@
     "built_utc": "2026-12-05T22:11:25.858835+00:00"
   },
   "v6_definition": "v5 without training rows that duplicate or closely vary a test query; all other files identical to v5.",
+  "test_exclusions": {
+    "datasets": {
+      "effi_sql": "Effi-SQL is SFT training data for the Ministral models (benchmarks/MINISTRAL_SFT.md)"
+    },
+    "removed": 300,
+    "evidence_file": "removed_from_test.jsonl"
+  },
   "validation": {
     "source": "v6 golden.jsonl",
     "size": 100,
@@ -469,13 +477,7 @@
     ],
     "overlap_rule": "token-trigram Jaccard >= 0.7 between any training SQL or golden rewrite and any validation SQL or rewrite (alias/quote/case-normalized, literals masked)",
     "evidence_file": "removed_for_validation_overlap.jsonl",
-    "built_utc": "2026-12-06T03:27:03.827871+00:00"
+    "built_utc": "2026-12-06T04:04:32.116008+00:00"
   },
-  "v7_definition": "v6 with 100 golden queries held out as validation and training rows that nearly copy them removed; the OOD test set excludes Effi-SQL.",
-  "test_exclusions": {
-    "datasets": [
-      "effi_sql"
-    ],
-    "reason": "Excluded from final test evaluation by user request."
-  }
+  "v7_definition": "v6 with 100 golden queries held out as validation and training rows that nearly copy them removed; the OOD test set without Effi-SQL (SFT training data)."
 }

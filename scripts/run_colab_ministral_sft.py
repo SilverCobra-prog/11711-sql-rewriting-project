@@ -281,11 +281,15 @@ def main():
             return
         except Exception:
             text = controller.log.read_text(errors='replace') if controller.log.exists() else ''
-            # Retry only when no GPU could be allocated (no VM ever ran the job).
-            if attempt > args.allocation_retries or 'HTTP 503' not in text or 'MINISTRAL_SFT_STARTED' in text:
+            # Retry only while the job never started on a VM (the session is always stopped):
+            # no GPU could be allocated, or the connection dropped while launching the job.
+            no_gpu = 'HTTP 503' in text
+            dropped = any(s in text for s in ('Connection was lost', 'ReadTimeout', 'Read timed out'))
+            if attempt > args.allocation_retries or not (no_gpu or dropped) or 'MINISTRAL_SFT_STARTED' in text:
                 raise
             wait = min(600, 120 * attempt)
-            print(f'No {args.gpu} available (attempt {attempt}); retrying in {wait // 60} min', flush=True)
+            reason = f'No {args.gpu} available' if no_gpu else 'Connection to the VM dropped before the job started'
+            print(f'{reason} (attempt {attempt}); retrying in {wait // 60} min', flush=True)
             time.sleep(wait)
 
 
