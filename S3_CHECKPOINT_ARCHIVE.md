@@ -38,7 +38,7 @@ pinned revision specified there from Hugging Face when needed.
 
 ## Scope and verification
 
-The upload contains **96 checkpoint and manifest files**, plus
+The RL checkpoint upload contains **96 checkpoint and manifest files**, plus
 `upload-manifest.json`. The manifest records every S3 key, byte count and SHA-256.
 The upload script validates local hashes against the checkpoint download receipts,
 uses S3 upload checksums and AES256 server-side encryption, and checks each
@@ -68,3 +68,20 @@ aws s3 sync \
 The adapter is inside `./checkpoint-185-archive/checkpoint/`. Use it with the pinned
 base revision; it is not a standalone full model. Training is intentionally frozen
 at update 185. Do not resume training on the 35 queries moved to v8 ID test.
+
+## SFT adapters
+
+The two existing SFT adapters are also stored under this same shared archive prefix:
+
+| Adapter | Actual training pairs | Optimizer steps | S3 directory relative to the archive prefix |
+| --- | ---: | ---: | --- |
+| SFT150 | 150 | 57 | `sft-adapters/sft150/` |
+| SFTall (referred to as “300”) | **244 verified pairs out of 300** | 93 | `sft-adapters/sftall/` |
+
+Each includes `adapter/adapter_model.safetensors`, `adapter/adapter_config.json`,
+`adapter/README.md`, and `training_receipt.json`. Their weights/configuration
+SHA-256 hashes match the adapters previously used for the recorded SFT validation
+runs. `sft-adapters/upload-manifest.json` records the uploaded objects, hashes,
+training counts and pinned base revision. The existing archive collaborator grant
+also covers these SFT adapters. These are separate from the base-start RL adapter
+selected at checkpoint 185.
