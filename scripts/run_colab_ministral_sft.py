@@ -1,0 +1,234 @@
+"""Run the Ministral 3 14B Effi-SQL SFT experiments on one Colab A100 via the Colab CLI.
+
+    uvx --from google-colab-cli python scripts/run_colab_ministral_sft.py --smoke      # ~1 h check
+    uvx --from google-colab-cli python scripts/run_colab_ministral_sft.py              # base, sft150, sftall
+
+Uses existing Colab compute units (never buys any). Launches the job detached on the VM,
+downloads each experiment's zip to benchmarks/results/ministral-effi-sft[-smoke]/ as soon
+as it is ready, and always stops the session at the end (or on any error). Rerunning
+skips experiments whose zip is already downloaded. Evaluate afterwards with
+scripts/evaluate_ministral_sft.py.
+"""
+import argparse
+import base64
+from datetime import datetime, timezone
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ministral_sft_common as common  # noqa: E402
+
+ROOT = common.ROOT
+CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
+FILES = ['scripts/ministral_sft_common.py', 'scripts/colab_ministral_sft.py',
+         'scripts/colab_ministral_sft_bootstrap.py', 'scripts/blind_rewrite_pass.py']
+
+
+def bundle():
+    paths = [ROOT / f for f in FILES] + sorted(common.DATA_DIR.glob('*.json*'))
+    manifest = json.loads((common.DATA_DIR / 'manifest.json').read_text())
+    for name, digest in manifest['files'].items():
+        if common.sha256_file(common.DATA_DIR / name) != digest:
+            raise ValueError(f'{name} differs from manifest.json; rebuild the data')
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in paths:
+            info = zipfile.ZipInfo(path.relative_to(ROOT).as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, path.read_bytes().replace(b'\r\n', b'\n'))
+    raw = stream.getvalue()
+    return raw, hashlib.sha256(raw).hexdigest()
+
+
+class Controller:
+    def __init__(self, args):
+        self.args = args
+        suffix = ('-smoke' if args.smoke else '') + ('' if args.gpu == 'A100' else '-' + args.gpu.lower())
+        self.session = 'ministral-effi-sft' + suffix
+        self.work = ROOT / 'benchmarks/results' / ('ministral-effi-sft' + suffix)
+        self.work.mkdir(parents=True, exist_ok=True)
+        self.log = self.work / 'runtime.log'
+        self.status_path = self.work / 'status.json'
+        self.serve_quantization = 'none' if args.gpu == 'A100' else 'fp8'
+
+    def status(self, **fields):
+        previous = json.loads(self.status_path.read_text()) if self.status_path.exists() else {}
+        self.status_path.write_text(json.dumps({**previous, **fields,
+            'updated_utc': datetime.now(timezone.utc).isoformat()}, indent=2) + '\n')
+
+    def client(self):
+        from colab_cli.common import state
+        from colab_cli.contents import ContentsClient
+        return ContentsClient(state.get_session(self.session))
+
+    def remote_names(self, path):
+        """Names in a VM folder; None if the session is gone; empty set if unknown right now."""
+        try:
+            sessions = subprocess.run(CLI + ['sessions'], cwd=ROOT, capture_output=True, text=True, timeout=120)
+            if sessions.returncode == 0 and f'[{self.session}]' not in sessions.stdout:
+                return None
+            listing = subprocess.run(CLI + ['ls', '-s', self.session, path], cwd=ROOT,
+                                     capture_output=True, text=True, timeout=120)
+            return {l.strip().rstrip('/') for l in listing.stdout.splitlines()} if listing.returncode == 0 else set()
+        except (OSError, subprocess.TimeoutExpired):
+            return set()
+
+    def fetch(self, remote, local):
+        part = local.with_name(local.name + '.part')
+        self.client().download(remote, str(part))
+        part.replace(local)
+
+    def download_experiment(self, name):
+        local = self.work / f'{name}.zip'
+        for attempt in range(3):
+            try:
+                self.fetch(f'/content/ministral-sft/out/{name}.zip', local)
+                with zipfile.ZipFile(local) as archive:
+                    if archive.testzip() is not None:
+                        raise ValueError('corrupt zip')
+                    archive.extractall(self.work / name)
+                print(f'Downloaded {name} -> {self.work / name}', flush=True)
+                return
+            except Exception as error:
+                print(f'{name} download failed ({type(error).__name__}: {error}); retrying', flush=True)
+                time.sleep(30)
+        raise RuntimeError(f'Could not download {name}.zip')
+
+    def remote_error(self):
+        names = self.remote_names('content/ministral-sft')
+        if names is None:
+            raise RuntimeError(f'Colab session {self.session} is gone')
+        if 'error.json' in names:
+            local = self.work / 'remote-error.json'
+            self.fetch('/content/ministral-sft/error.json', local)
+            for log in [f'{n}.log' for n in self.args.experiments] + ['download.log']:
+                if log in names:
+                    try:
+                        self.fetch('/content/ministral-sft/' + log, self.work / ('remote-' + log))
+                    except Exception:
+                        pass
+            raise RuntimeError('Colab job failed: ' + local.read_text())
+        return names
+
+    def launcher(self, raw, sha):
+        source = (f'BUNDLE_BASE64={base64.b64encode(raw).decode()!r}\nBUNDLE_SHA256={sha!r}\n'
+                  f'EXPERIMENTS={self.args.experiments!r}\nSMOKE={self.args.smoke!r}\n'
+                  f'EXPECTED_GPU={self.args.gpu!r}\nSERVE_QUANTIZATION={self.serve_quantization!r}\n' +
+                  (ROOT / 'scripts/colab_ministral_sft_bootstrap.py').read_text(encoding='utf-8'))
+        path = self.work / 'launch_detached.py'
+        path.write_text('''from pathlib import Path
+import subprocess, sys, time
+Path('/content/ministral-sft').mkdir(parents=True, exist_ok=True)
+Path('/content/ministral-sft-bootstrap.py').write_text(''' + repr(source) + ''')
+log = open('/content/ministral-sft/bootstrap.log', 'a')
+process = subprocess.Popen([sys.executable, '-u', '/content/ministral-sft-bootstrap.py'],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+print('MINISTRAL_SFT_STARTED', process.pid, flush=True)
+for line in process.stdout:   # mirrored to the controller; the job survives a dropped stream
+    print(line, end='', flush=True); log.write(line); log.flush()
+if process.wait():
+    raise RuntimeError('Ministral SFT job failed; see /content/ministral-sft/bootstrap.log')
+''', encoding='utf-8', newline='\n')
+        return path
+
+    def run(self):
+        raw, sha = bundle()
+        (self.work / 'source-bundle.zip').write_bytes(raw)
+        pending = [n for n in self.args.experiments if not (self.work / f'{n}.zip').exists()]
+        if not pending:
+            print('Every experiment is already downloaded', flush=True); return
+        launcher = self.launcher(raw, sha)
+        if self.log.exists():   # markers from an earlier attempt must not be read as this one's
+            self.log.replace(self.work / f'runtime-{time.strftime("%Y%m%d-%H%M%S")}.log')
+        if self.args.dry_run:
+            print(f'Dry run: bundle {sha} ({len(raw):,} bytes), launcher {launcher}; experiments {pending}', flush=True)
+            return
+        self.status_path.write_text('{}')   # fields from an earlier attempt must not carry over
+        self.status(status='allocating', gpu=self.args.gpu, serve_quantization=self.serve_quantization, experiments=self.args.experiments, smoke=self.args.smoke,
+                    bundle_sha256=sha, session=self.session)
+        process = None
+        deadline = time.monotonic() + self.args.max_hours * 3600
+        try:
+            with self.log.open('a') as log:
+                process = subprocess.Popen(CLI + ['run', '--gpu', self.args.gpu, '--session', self.session, '--keep',
+                                                  '--timeout', '0', str(launcher)],
+                                           cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                           env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'})
+                next_poll = time.monotonic() + 120
+                while pending:
+                    if time.monotonic() > deadline:
+                        raise TimeoutError(f'Exceeded {self.args.max_hours} h')
+                    text = self.log.read_text(errors='replace')
+                    if 'MINISTRAL_SFT_STARTED' in text and 'started' not in json.loads(self.status_path.read_text()):
+                        self.status(status='running', started=True)
+                    for name in list(pending):
+                        if f'MINISTRAL_SFT_EXPERIMENT_DONE {name}' in text:
+                            self.download_experiment(name); pending.remove(name)
+                            self.status(**{name: 'downloaded'})
+                    started = 'MINISTRAL_SFT_STARTED' in text or 'Session READY' in text
+                    if pending and (process.poll() is not None or time.monotonic() >= next_poll) and started:
+                        next_poll = time.monotonic() + 120
+                        names = self.remote_error()
+                        done = self.remote_names('content/ministral-sft/out') or set()
+                        for name in list(pending):
+                            if f'{name}.zip' in done:
+                                self.download_experiment(name); pending.remove(name)
+                                self.status(**{name: 'downloaded'})
+                        if process.poll() is not None and pending and not names:
+                            raise RuntimeError(f'Launcher exited before the job started; see {self.log}')
+                    elif process.poll() is not None and not started:
+                        raise RuntimeError(f'Colab run ended before the job started; see {self.log}')
+                    time.sleep(15)
+            self.status(status='complete')
+            print('All experiments downloaded to', self.work, flush=True)
+        except Exception as error:
+            self.status(status='needs_attention', error=f'{type(error).__name__}: {error}')
+            raise
+        finally:
+            subprocess.run(CLI + ['stop', '-s', self.session], cwd=ROOT)
+            if process is not None and process.poll() is None:
+                process.terminate()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--experiments', default='base,sft150,sftall',
+                        help='comma-separated subset of ' + ','.join(common.EXPERIMENTS))
+    parser.add_argument('--smoke', action='store_true',
+                        help='2 training steps on 16 examples and 4 queries per eval set, for base and sft150')
+    parser.add_argument('--max-hours', type=float, default=6.0, help='give up and stop the session after this')
+    parser.add_argument('--gpu', choices=('A100', 'L4'), default='A100',
+                        help='A100 serves in BF16; L4 (24 GB) serves every experiment with FP8 weights')
+    parser.add_argument('--dry-run', action='store_true', help='build the bundle and launcher only; no Colab')
+    parser.add_argument('--allocation-retries', type=int, default=8,
+                        help='retries when Colab has no A100 (HTTP 503); waits 2-10 min between, no units used')
+    args = parser.parse_args()
+    args.experiments = ['base', 'sft150'] if args.smoke and args.experiments == 'base,sft150,sftall' \
+        else [e.strip() for e in args.experiments.split(',') if e.strip()]
+    unknown = set(args.experiments) - set(common.EXPERIMENTS)
+    if unknown:
+        parser.error(f'unknown experiments {sorted(unknown)}')
+    controller = Controller(args)
+    for attempt in range(1, args.allocation_retries + 2):
+        try:
+            controller.run()
+            return
+        except Exception:
+            text = controller.log.read_text(errors='replace') if controller.log.exists() else ''
+            # Retry only when no GPU could be allocated (no VM ever ran the job).
+            if attempt > args.allocation_retries or 'HTTP 503' not in text or 'MINISTRAL_SFT_STARTED' in text:
+                raise
+            wait = min(600, 120 * attempt)
+            print(f'No {args.gpu} available (attempt {attempt}); retrying in {wait // 60} min', flush=True)
+            time.sleep(wait)
+
+
+if __name__ == '__main__':
+    main()
