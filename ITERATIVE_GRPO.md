@@ -1,3 +1,8 @@
+> **Final model:** The user finalized this run at **checkpoint 185 / 740 queries**.
+> **No further training.** The remaining 35 golden queries are ID test in v8.
+> See [RL_CHECKPOINT_185.md](RL_CHECKPOINT_185.md) for canonical weights, counts and provenance.
+> The full 194-update configuration below is retained as historical run documentation.
+
 # Iterative SQL rewrite GRPO
 
 The separate `scripts/train_iterative_grpo.py` run gives the model the original SQL

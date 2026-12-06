@@ -139,6 +139,9 @@ def preflight():
 
 @app.function(image=image, timeout=24 * 3600, volumes={'/artifacts': artifacts})
 def prepare_and_train(train_hours: float = 22.0):
+    artifacts.reload()
+    if Path('/artifacts/ministral-base-iterative-grpo-golden-v3/final_checkpoint.json').exists():
+        raise RuntimeError('This run is finalized at checkpoint 185 by user request; no further training.')
     count = prepare_golden.remote()
     if count != 775:
         raise ValueError(f'Expected all 775 golden queries; got {count}')

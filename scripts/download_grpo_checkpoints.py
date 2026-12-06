@@ -28,11 +28,16 @@ def poll(destination):
     by_id = {r['query_index']: r for r in golden}
     entries = list(volume.iterdir('/' + RUN, recursive=True))
     markers = [e for e in entries if e.path.endswith('/completed_queries.json')]
+    final_entry = next((e for e in entries if e.path == f'{RUN}/final_checkpoint.json'), None)
+    final = json.loads(b''.join(volume.read_file(final_entry.path))) if final_entry else None
+    final_count = final['completed_training_prompts'] if final else len(golden)
+    if final:
+        save(destination / 'final_checkpoint.json', final)
     downloaded = []
     for marker in sorted(markers, key=lambda e: int(PurePosixPath(e.path).parent.name.split('-')[-1])):
         meta = json.loads(b''.join(volume.read_file(marker.path)))
         count = meta['completed_training_prompts']
-        if count % 200 and count != len(golden):
+        if count % 200 and count != final_count:
             continue
         checkpoint = PurePosixPath(marker.path).parent
         target = destination / f'queries-{count:06d}'
@@ -81,7 +86,9 @@ def poll(destination):
         save(destination / 'evaluation_summary.json', json.loads(b''.join(volume.read_file(report.path))))
     save(status, {'updated_utc': datetime.now(timezone.utc).isoformat(),
                   'run': RUN, 'downloaded_query_milestones': downloaded,
-                  'complete': len(golden) in downloaded and report is not None})
+                  'final_training_query_count': final_count,
+                  'training_checkpoint_downloaded': final_count in downloaded,
+                  'complete': final_count in downloaded and report is not None})
     print(json.dumps({'downloaded_query_milestones': downloaded}), flush=True)
 
 
