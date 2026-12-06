@@ -395,6 +395,8 @@ def _verify_rewrite(task_id, original, rewrite):
             cur.execute(f'EXPLAIN {rewrite}')
     except (ValueError, duckdb.Error) as error:
         return None, (BAD_OUTPUT_REWARD, f'invalid: {str(error)[:80]}')
+    if CFG.trivial_penalty and _strip_locations(ast_r) == _strip_locations(ast_o):
+        return None, (-CFG.trivial_penalty, 'trivial_ast')
     ordered = is_ordered(ast_o)
     for path in [dbs['dev']] + dbs['verify']:
         with _db(path).cursor() as cur:

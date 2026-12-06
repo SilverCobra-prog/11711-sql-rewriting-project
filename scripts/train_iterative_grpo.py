@@ -83,7 +83,7 @@ def main():
     parser.add_argument('--train-hours', type=float, default=8)
     parser.add_argument('--db-dir', type=Path, default=Path('/tmp/iterative-grpo-dbs'))
     parser.add_argument('--local-run-dir', type=Path, default=Path('/tmp/iterative-grpo-local'))
-    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/ministral-base-iterative-grpo-golden-v1'))
+    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/ministral-base-iterative-grpo-golden-v2'))
     parser.add_argument('--lora-rank', type=int, default=16)
     parser.add_argument('--learning-rate', type=float, default=1e-5)
     parser.add_argument('--verification-workers', type=int, default=2)
@@ -176,6 +176,8 @@ def main():
                     stream.write(json.dumps({'step': state.global_step, **(logs or {})}) + '\n')
 
         def on_step_end(self, trainer_args, state, control, **kwargs):
+            if state.global_step == 1 or state.global_step >= args.max_steps:
+                control.should_save = True
             stop = torch.tensor(int(time.monotonic() - started >= deadline_seconds), device='cuda')
             torch.distributed.all_reduce(stop, op=torch.distributed.ReduceOp.MAX)
             if stop.item():
@@ -186,15 +188,27 @@ def main():
         def on_save(self, trainer_args, state, control, **kwargs):
             if torch.distributed.get_rank() == 0:
                 checkpoint = Path(trainer_args.output_dir) / f'checkpoint-{state.global_step}'
+                count = min(state.global_step * PROMPTS_PER_UPDATE, real_prompt_count)
+                interval_start = ((count - 1) // CHECKPOINT_EVERY_PROMPTS) * CHECKPOINT_EVERY_PROMPTS
                 (checkpoint / 'completed_queries.json').write_text(json.dumps({
                     'optimizer_step': state.global_step,
                     'completed_training_prompts': min(state.global_step * PROMPTS_PER_UPDATE, real_prompt_count),
                     'rollouts_per_prompt': 4,
+                    'cumulative_query_indices': [r['query_index'] for r in pool[:count]],
+                    'interval_query_indices': [r['query_index'] for r in pool[interval_start:count]],
+                    'golden_sha256': manifest['golden_sha256'],
                     'starting_policy': 'pinned base model with fresh zero-delta LoRA',
                     'starting_adapter_sha256': None,
                     'base_model': MODEL, 'base_revision': REVISION,
                     'validation_split': 'benchmarks/splits/v7/validation.jsonl',
                 }, indent=2) + '\n')
+                import shutil
+                saved = sorted(checkpoint.parent.glob('checkpoint-*'),
+                               key=lambda p: int(p.name.split('-')[-1]))
+                for previous in saved[:-2]:
+                    step = int(previous.name.split('-')[-1])
+                    if step * PROMPTS_PER_UPDATE % CHECKPOINT_EVERY_PROMPTS:
+                        shutil.rmtree(previous)
             return control
 
     def final_submission_reward(environments, **kwargs):
@@ -220,7 +234,7 @@ def main():
         vllm_tensor_parallel_size=1, vllm_gpu_memory_utilization=0.50,
         vllm_max_model_length=40960, vllm_enable_sleep_mode=True, vllm_model_impl='auto',
         logging_steps=1, log_completions=False, report_to='none',
-        save_strategy='steps', save_steps=CHECKPOINT_EVERY_PROMPTS // PROMPTS_PER_UPDATE,
+        save_strategy='steps', save_steps=5,
         save_total_limit=None,
         remove_unused_columns=False)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset,
@@ -233,7 +247,7 @@ def main():
         adapter_dir = args.output_dir / 'adapter'
         trainer.model.save_pretrained(str(adapter_dir))
         receipt = {
-            'experiment': 'ministral-base-iterative-grpo-golden-v1', 'model_id': MODEL,
+            'experiment': 'ministral-base-iterative-grpo-golden-v2', 'model_id': MODEL,
             'model_revision': REVISION, 'algorithm': 'GRPO',
             'starting_policy': 'pinned base model with fresh zero-delta LoRA',
                     'starting_adapter_sha256': None,

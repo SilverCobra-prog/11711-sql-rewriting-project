@@ -46,7 +46,8 @@ There are four prompts per optimizer update and four sampled trajectories per
 prompt. The 777-query pass takes **195 updates**, with three explicit repeat
 prompts filling the final batch. No golden original is dropped. Weights and
 optimizer checkpoints are retained after 200, 400, and 600 completed prompts,
-and the final adapter after 777. Each milestone has a `completed_queries.json`
+and the final adapter after 777. Recovery checkpoints are also saved after the
+first update and every five updates, keeping the newest two recovery points. Each milestone has a `completed_queries.json`
 receipt and is committed to the artifact Volume when complete. Use the 100-query
 v7 validation split to validate checkpoints; reserve test for final reporting.
 
@@ -71,5 +72,17 @@ round speedups above 1.1x. The report includes correctness/coverage, confirmed
 improvements, and geometric mean speedup with original-query fallback for failed
 or unverified rewrites. These are SQL execution speedups; model generation time
 is recorded separately. Test scores do not select or change the RL checkpoint.
-Results are saved under `ministral-base-iterative-grpo-golden-v1/test/` in the
+Results are saved under `ministral-base-iterative-grpo-golden-v2/test/` in the
 artifact Volume, including `evaluation_summary.json`.
+
+The local `org.sqlrewrite.grpo-checkpoint-download` launchd job checks the artifact
+Volume every minute. It downloads the 200/400/600-query milestones and final
+777-query checkpoint to `benchmarks/results/ministral-base-iterative-grpo-golden-v2-downloaded/`.
+Each directory includes optimizer/scheduler/RNG state, SHA-256 download receipts,
+and `trained_queries.json` listing the exact original query indices and hashes in
+that interval and cumulatively. The final test summary is collected too. The Mac
+must be awake and online; missed milestones are downloaded on a later poll.
+
+```sh
+python scripts/download_grpo_checkpoints.py --once
+```

@@ -103,6 +103,9 @@ def compare_results(con,original,rewritten,workspace,execution_limit_ms=None,exe
                     return {**result,'equivalence_status':'different','equivalence_reason':f'Statement {number}: output column names or types differ'}
                 count=0
                 while batch:=clock.call(con.fetchmany,10000):
+                    if side == 1 and count + len(batch) > counts[0]:
+                        return {**result, 'equivalence_status': 'different',
+                                'equivalence_reason': f'Statement {number}: rewrite returns more rows than original'}
                     encoded=[encode(tuple(row)) for row in batch]
                     sign=1 if side==0 else -1
                     disk.executemany('INSERT INTO bag VALUES (?,?) ON CONFLICT(row) DO UPDATE SET n=n+excluded.n',

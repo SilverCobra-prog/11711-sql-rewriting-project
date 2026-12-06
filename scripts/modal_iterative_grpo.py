@@ -74,11 +74,11 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
         f"{REMOTE_ROOT}/scripts/train_iterative_grpo.py",
         "--golden-prepared-dir", "/golden",
         "--max-steps", str(max_steps), "--train-hours", str(train_hours),
-        "--output-dir", "/artifacts/ministral-base-iterative-grpo-golden-v1",
+        "--output-dir", "/artifacts/ministral-base-iterative-grpo-golden-v2",
         "--local-run-dir", "/tmp/iterative-grpo-local",
         "--db-dir", "/tmp/iterative-grpo-dbs",
     ]
-    checkpoint_root = Path('/artifacts/ministral-base-iterative-grpo-golden-v1/checkpoints')
+    checkpoint_root = Path('/artifacts/ministral-base-iterative-grpo-golden-v2/checkpoints')
     completed = sorted(checkpoint_root.glob('checkpoint-*/completed_queries.json'),
                        key=lambda p: int(p.parent.name.split('-')[-1]))
     if completed:
@@ -88,7 +88,7 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
     try:
         process = subprocess.Popen(command, cwd=REMOTE_ROOT)
         while process.poll() is None:
-            for marker in Path('/artifacts/ministral-base-iterative-grpo-golden-v1/checkpoints').glob(
+            for marker in Path('/artifacts/ministral-base-iterative-grpo-golden-v2/checkpoints').glob(
                     'checkpoint-*/completed_queries.json'):
                 if str(marker) not in committed:
                     artifacts.commit()
@@ -104,7 +104,7 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
         artifacts.commit()
         model_cache.commit()
         print("Committed training artifacts and model cache", flush=True)
-        if not Path('/artifacts/ministral-base-iterative-grpo-golden-v1/grpo_training.json').exists():
+        if not Path('/artifacts/ministral-base-iterative-grpo-golden-v2/grpo_training.json').exists():
             print('Time segment finished; resuming full golden run from last checkpoint.', flush=True)
             train.spawn(max_steps=max_steps, train_hours=train_hours)
 
