@@ -1,0 +1,20 @@
+{
+  "ood_test": {
+    "queries": 271,
+    "status_counts": {
+      "not_equivalent": 52,
+      "below_threshold": 173,
+      "empty_result_unverifiable": 17,
+      "generation_error": 22,
+      "qualified": 4,
+      "not_verified": 2,
+      "not_confirmed": 1
+    },
+    "equivalent_changed": 178,
+    "unchanged_copies": 0,
+    "qualified_over_1.1x_both_rounds": 4,
+    "geomean_paired_speedup_equivalent_changed": 0.9197358356835941,
+    "median_paired_speedup_equivalent_changed": 0.9673864479304037,
+    "geomean_speedup_with_original_fallback": 0.9465269067417488
+  }
+}

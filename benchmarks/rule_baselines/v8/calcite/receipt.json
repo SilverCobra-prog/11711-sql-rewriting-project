@@ -1,0 +1,49 @@
+{
+  "baseline": "calcite",
+  "jar_sha256": "2076f62417ceb54cfcbcad58dbf0832f8603300f270772b01d0d0d93efc35cda",
+  "split_hashes": {
+    "ood_test": "7e6a0a1d87f6c9223538be07084b43b4285ec0153cebbdb2abdbc6e73b0326ca"
+  },
+  "generation_timeout": 60,
+  "learned_mcts_budget": 20,
+  "settings": {
+    "baseline": "calcite",
+    "jar": "/private/tmp/sql-rule-baselines/rbot-calcite-runtime.jar",
+    "phase": "generate",
+    "generation_timeout": 60,
+    "threshold": 1.1,
+    "repeats": 5,
+    "threads": 2,
+    "equivalence_timeout": 300,
+    "timing_timeout": 300,
+    "setup_timeout": 120,
+    "memory_limit": "12GB",
+    "limit": null,
+    "allow_empty_results": false
+  },
+  "started_utc": "2026-12-06T21:47:53.264603+00:00",
+  "expected_queries": {
+    "ood_test": 271
+  },
+  "generation_complete": true,
+  "generation_counts": {
+    "generated": 249,
+    "generation_error": 22
+  },
+  "notes": [
+    "The first three generation requests were smoke-tested with the identical configuration, then the full journal resumed. Smoke measurement was discarded before the full evaluation.",
+    "35 ID generation attempts occurred before the scope correction; excluded from retained experiment results. No ID equivalence or timing was executed. OOD measurement resumed from journal after interrupt."
+  ],
+  "scope": "OOD only, per user correction",
+  "evaluation_complete": true,
+  "evaluated_queries": 271,
+  "evaluation_settings": {
+    "threads": 2,
+    "memory_limit": "12GB",
+    "repeats": 5,
+    "threshold": 1.1,
+    "equivalence_timeout": 300,
+    "timing_timeout": 300,
+    "setup_timeout": 120
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "LLM4Rewrite": {
+    "repository": "https://github.com/curtis-sun/LLM4Rewrite",
+    "commit": "c9c90e5d7867888c3aaba86e4fc9e6d48f53b375",
+    "upstream_jar": "CalciteRewrite/out/artifacts/LearnedRewrite_jar/LearnedRewrite.jar",
+    "upstream_jar_sha256": "4040d466996e035faae3612f0742c146aed705a22c32fb39ab92604b15f0f0a1",
+    "runtime_jar": "rbot-calcite-runtime.jar",
+    "runtime_jar_sha256": "2076f62417ceb54cfcbcad58dbf0832f8603300f270772b01d0d0d93efc35cda",
+    "removed_signature_metadata": [
+      "META-INF/DUMMY.SF",
+      "META-INF/DUMMY.DSA"
+    ]
+  },
+  "LearnedRewrite": {
+    "repository": "https://github.com/XuanheZhou/LearnedRewrite",
+    "commit": "4fd732bff7b8443e16f5b8400628c9048438397e",
+    "upstream_jar": "rewriter_java.jar",
+    "upstream_jar_sha256": "07faf6ba08b381225f9c547235c45d4c37dfc2fe838be3276fd264f71e3a4d87",
+    "runtime_jar": "learned-runtime.jar",
+    "runtime_jar_sha256": "7e3539cfa38d776b07627300e34548533eddace614a5c7f98a43c0d61aa128e0",
+    "removed_signature_metadata": [
+      "META-INF/DUMMY.DSA"
+    ]
+  },
+  "LLM-R2": {
+    "repository": "https://github.com/DAMO-NLP-SG/LLM-R2",
+    "commit": "91ba530b45b1353d6d2cc45d816dfefc34dbad92",
+    "upstream_jar": "src/rewriter_java.jar",
+    "upstream_jar_sha256": "07faf6ba08b381225f9c547235c45d4c37dfc2fe838be3276fd264f71e3a4d87",
+    "runtime_jar": "llmr2-runtime.jar",
+    "runtime_jar_sha256": "7e3539cfa38d776b07627300e34548533eddace614a5c7f98a43c0d61aa128e0",
+    "removed_signature_metadata": [
+      "META-INF/DUMMY.DSA"
+    ]
+  }
+}
