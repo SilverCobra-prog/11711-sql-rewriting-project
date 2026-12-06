@@ -1,0 +1,68 @@
+{
+  "s3_prefix": "s3://sql-rewriting-data-617847241307-use2-20261122/datasets/v1/models/ministral-effi-sft-l4/",
+  "base_model": "mistralai/Ministral-3-14B-Instruct-2512-BF16",
+  "base_revision": "e4cc03482199411cf0051723b3303e2c6a93c8b6",
+  "method": "QLoRA (NF4 base during training); PEFT LoRA adapter",
+  "experiments": {
+    "sft150": "150 Effi-SQL pairs (train_effi150.jsonl)",
+    "sftall": "244 Effi-SQL pairs (train_effi_all.jsonl)"
+  },
+  "files": {
+    "sft150/adapter/adapter_config.json": {
+      "bytes": 1173,
+      "sha256": "6d7d1402387e74fe43cbebef2af567325c843ddb7d93c7eef34983c3a17726b7"
+    },
+    "sft150/adapter/adapter_model.safetensors": {
+      "bytes": 243877680,
+      "sha256": "2eb34d2227ee02599a78bc49d3b76dcf82f61a6c8832162c5eb703f92177f00f"
+    },
+    "sft150/adapter/README.md": {
+      "bytes": 5244,
+      "sha256": "52b1b85bdbbfa8225bc0df612fa018098dfbfd2224a6f64dffc3665015b03c84"
+    },
+    "sft150/responses.jsonl": {
+      "bytes": 472439,
+      "sha256": "c783531dc1869037305de293c60cdc21a0b813f5f81d76371c8affc023961de2"
+    },
+    "sft150/responses.receipt.json": {
+      "bytes": 232,
+      "sha256": "9477dc1c3444e4b33d5625204bfaac32410c6c671c65eeece255a1dc79ca0c02"
+    },
+    "sft150/training_log.jsonl": {
+      "bytes": 8341,
+      "sha256": "18ef247bc28e6b365f972e3aec39761424bffc7c5dc090da0ae104f7f55229a6"
+    },
+    "sft150/training_receipt.json": {
+      "bytes": 5102,
+      "sha256": "20565295028bf62ae413aa1515ab46eda9535286edeaeba7adb694b77e2805ae"
+    },
+    "sftall/adapter/adapter_config.json": {
+      "bytes": 1173,
+      "sha256": "6d7d1402387e74fe43cbebef2af567325c843ddb7d93c7eef34983c3a17726b7"
+    },
+    "sftall/adapter/adapter_model.safetensors": {
+      "bytes": 243877680,
+      "sha256": "3534b9564be23eeec5e30c29cc9823744179af86918fb60e2b1572142baa1da7"
+    },
+    "sftall/adapter/README.md": {
+      "bytes": 5244,
+      "sha256": "52b1b85bdbbfa8225bc0df612fa018098dfbfd2224a6f64dffc3665015b03c84"
+    },
+    "sftall/responses.jsonl": {
+      "bytes": 403244,
+      "sha256": "36fe768665e69936b28427b5a343ccd62419bbcf35134d13733bf99d8b91b1dd"
+    },
+    "sftall/responses.receipt.json": {
+      "bytes": 232,
+      "sha256": "22f13698f29d2dd31582efdc29eadf47a5c882e0867d7c22593764529dae0a42"
+    },
+    "sftall/training_log.jsonl": {
+      "bytes": 13661,
+      "sha256": "0067cf6372a70f61802680e92291c036ca7913910f29ea3eaf891975c91d136a"
+    },
+    "sftall/training_receipt.json": {
+      "bytes": 7681,
+      "sha256": "73ed86ddcd65555b649c6fbc2cea5e68bacccc4c442aa025d5ce303ffb88b7f7"
+    }
+  }
+}
