@@ -1,6 +1,8 @@
 # Dataset split v7
 
-v7 is v6 with a held-out **validation set**: 100 golden queries drawn at random (seed 11711, prompts up to 3500 tokens) moved from training to `validation.jsonl`. 113 further training rows (78 golden, 35 silver) whose SQL or golden rewrite is a near copy of a validation query or its rewrite (token-trigram Jaccard >= 0.7 after normalization) are removed from training and listed in `removed_for_validation_overlap.jsonl`. Use validation to choose models, checkpoints and settings; **never train on `validation.jsonl`, `test.jsonl` or `ood_test.jsonl`**. Train only on this split's `train.jsonl`, `golden.jsonl` and `silver.jsonl`: v6's golden set and the `golden_additions_*` evidence logs still contain the validation queries. `scripts/check_test_contamination.py --split v7` checks training against both the test set and validation. The OOD test set is unchanged from v6; v6 remains frozen. Use v7 explicitly in training and evaluation code.
+v7 is v6 with a held-out **validation set**: 100 golden queries drawn at random (seed 11711, prompts up to 3500 tokens) moved from training to `validation.jsonl`. 113 further training rows (78 golden, 35 silver) whose SQL or golden rewrite is a near copy of a validation query or its rewrite (token-trigram Jaccard >= 0.7 after normalization) are removed from training and listed in `removed_for_validation_overlap.jsonl`. Use validation to choose models, checkpoints and settings; **never train on `validation.jsonl`, `test.jsonl` or `ood_test.jsonl`**. Train only on this split's `train.jsonl`, `golden.jsonl` and `silver.jsonl`: v6's golden set and the `golden_additions_*` evidence logs still contain the validation queries. `scripts/check_test_contamination.py --split v7` checks training against both the test set and validation.
+
+**Test set: Effi-SQL removed.** The 300 Effi-SQL queries are SFT training data for the Ministral models (`benchmarks/MINISTRAL_SFT.md`), so v7's `test.jsonl` / `ood_test.jsonl` keep only the other 271 OOD queries (JOB, TPC-DS, DSB, TPC-H); `removed_from_test.jsonl` lists the removed ones. Results on v7's test set are not comparable with results on the 571-query test set of v4-v6; v6 keeps it. v6 remains frozen. Use v7 explicitly in training and evaluation code.
 
 The v6 description follows.
 
@@ -23,7 +25,7 @@ only the OOD benchmark families in the test split. The v3 split remains frozen.
 | Silver training subset | 4246 |
 | Validation | 100 |
 | ID test | 0 |
-| OOD test | 571 |
+| OOD test | 271 |
 
 `golden.jsonl` contains training rows with a verified equivalent rewrite that
 exceeded 1.1x in both timing rounds. It uses completed v3 training results and
@@ -41,7 +43,7 @@ must be configured for the actual prompt lengths. `prompt_token_counts.jsonl`
 records each training row's size, and `restored_for_context.jsonl` identifies
 the 16 restored v3 rows.
 
-The OOD test set has 571 queries from the held-out benchmark families.
+In v4-v6 the OOD test set has 571 queries from the held-out benchmark families (v7: 271, without Effi-SQL).
 The 500+ in-distribution queries formerly in ID test are now training data, so
 they are no longer held-out evaluation examples. In v7, use v7 explicitly in training
 and evaluation code.

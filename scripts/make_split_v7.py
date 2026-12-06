@@ -16,8 +16,15 @@ copy of one, so training data cannot leak into validation:
 
 Train, golden, silver, their indices, execution tasks and prompt token counts drop the
 removed rows; train/golden/silver also drop the validation rows (execution tasks and
-prompt token counts keep them, for evaluation). The OOD test set and all other files
-are byte-identical to v6. v6 stays frozen, but its golden.jsonl (and the
+prompt token counts keep them, for evaluation).
+
+Test set: the 300 Effi-SQL queries are removed from test.jsonl / ood_test.jsonl (and
+their indices), leaving 271 (JOB, TPC-DS, DSB, TPC-H). Effi-SQL is SFT training data
+for the Ministral models (benchmarks/MINISTRAL_SFT.md), so it can no longer serve as
+test data; removed_from_test.jsonl lists the queries. Their execution tasks stay.
+v6 keeps the full 571-query test set for models that never saw Effi-SQL.
+
+All other files are byte-identical to v6. v6 stays frozen, but its golden.jsonl (and the
 golden_additions_* evidence logs in both splits) contain the validation queries: train
 only on v7's train/golden/silver.
 
@@ -38,6 +45,7 @@ from check_test_contamination import shingles, tokens  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 SRC, DST = ROOT / 'benchmarks/splits/v6', ROOT / 'benchmarks/splits/v7'
 SIZE, SEED, MAX_PROMPT_TOKENS, THRESHOLD = 100, 11711, 3500, 0.7
+TEST_EXCLUDED = {'effi_sql': 'Effi-SQL is SFT training data for the Ministral models (benchmarks/MINISTRAL_SFT.md)'}
 
 
 def sha(path):
@@ -121,6 +129,19 @@ def main():
         'matching_validation_text': vfield, 'matching_validation_query_id': train[vi]['query_id'],
     } for i, (s, field, vi, vfield) in sorted(removed.items())])
 
+    # Test set without the datasets used as SFT training data.
+    test_removed = {r['query_index']: r for r in test if r['dataset'] in TEST_EXCLUDED}
+    for name in ('test.jsonl', 'ood_test.jsonl'):
+        assert filter_jsonl(name, set(test_removed)) == len(test_removed)
+    for name in ('test', 'ood_test'):
+        write_json(DST / f'{name}.indices.json',
+                   [i for i in json.loads((SRC / f'{name}.indices.json').read_text()) if i not in test_removed])
+    write_jsonl(DST / 'removed_from_test.jsonl', [{
+        'query_index': i, 'dataset': r['dataset'], 'query_id': r['query_id'], 'input_sha256': r['input_sha256'],
+        'reason': TEST_EXCLUDED[r['dataset']]} for i, r in sorted(test_removed.items())])
+    test = read_jsonl(DST / 'ood_test.jsonl')
+    assert read_jsonl(DST / 'test.jsonl') == test and not {r['dataset'] for r in test} & set(TEST_EXCLUDED)
+
     # Partition checks.
     tr = read_jsonl(DST / 'train.jsonl')
     g, s = read_jsonl(DST / 'golden.jsonl'), read_jsonl(DST / 'silver.jsonl')
@@ -146,11 +167,19 @@ def main():
         '`ood_test.jsonl`**. Train only on this split\'s `train.jsonl`, `golden.jsonl` and `silver.jsonl`: '
         'v6\'s golden set and the `golden_additions_*` evidence logs still contain the validation queries. '
         '`scripts/check_test_contamination.py --split v7` checks training against both the test set and '
-        'validation. The OOD test set is unchanged from v6; v6 remains frozen. Use v7 explicitly in '
-        'training and evaluation code.\n\nThe v6 description follows.\n\n')
+        'validation.\n\n'
+        f'**Test set: Effi-SQL removed.** The {len(test_removed)} Effi-SQL queries are SFT training data for '
+        'the Ministral models (`benchmarks/MINISTRAL_SFT.md`), so v7\'s `test.jsonl` / `ood_test.jsonl` keep '
+        f'only the other {len(test)} OOD queries (JOB, TPC-DS, DSB, TPC-H); `removed_from_test.jsonl` lists '
+        'the removed ones. Results on v7\'s test set are not comparable with results on the 571-query test '
+        'set of v4-v6; v6 keeps it. v6 remains frozen. Use v7 explicitly in training and evaluation code.'
+        '\n\nThe v6 description follows.\n\n')
     readme = readme.replace('v6 is v5 without', intro + 'v6 is v5 without', 1)
+    readme = readme.replace('The OOD test set has 571 queries from the held-out benchmark families.',
+                            f'In v4-v6 the OOD test set has 571 queries from the held-out benchmark families '
+                            f'(v7: {len(test)}, without Effi-SQL).', 1)
     counts = {'Training': len(tr), 'Golden training subset': len(g), 'Silver training subset': len(s),
-              'Validation': len(validation)}
+              'Validation': len(validation), 'OOD test': len(test)}
     for label, n in counts.items():
         readme, k = re.subn(rf'^\| {re.escape(label)} \| \d+ \|$', f'| {label} | {n} |', readme, flags=re.M)
         assert k == 1, label
@@ -166,7 +195,15 @@ def main():
     summary['counts']['train'] = dict(sorted(by_dataset.items()))
     summary['totals']['train'] = len(tr)
     summary['totals']['validation'] = len(validation)
-    summary['total_queries'] = len(tr) + len(validation) + summary['test_queries']
+    by_dataset = {}
+    for r in test:
+        by_dataset[r['dataset']] = by_dataset.get(r['dataset'], 0) + 1
+    summary['counts']['ood_test'] = dict(sorted(by_dataset.items()))
+    summary['totals']['ood_test'] = summary['test_queries'] = summary['test_total'] = len(test)
+    summary['test_definition'] += ' v7: Effi-SQL removed (SFT training data); see removed_from_test.jsonl.'
+    summary['test_exclusions'] = {'datasets': TEST_EXCLUDED, 'removed': len(test_removed),
+                                  'evidence_file': 'removed_from_test.jsonl'}
+    summary['total_queries'] = len(tr) + len(validation) + len(test)
     summary['golden_count'], summary['silver_count'] = len(g), len(s)
     summary['validation'] = {
         'source': 'v6 golden.jsonl', 'size': SIZE, 'seed': SEED, 'max_prompt_tokens': MAX_PROMPT_TOKENS,
@@ -178,12 +215,13 @@ def main():
         'built_utc': datetime.now(timezone.utc).isoformat(),
     }
     summary['v7_definition'] = (f'v6 with {SIZE} golden queries held out as validation and training rows that '
-                                'nearly copy them removed; the OOD test set is identical to v6.')
+                                'nearly copy them removed; the OOD test set without Effi-SQL (SFT training data).')
     files = sorted(p.name for p in DST.iterdir() if p.is_file() and p.name != 'summary.json')
     summary['manifest_sha256'] = {name: sha(DST / name) for name in files}
     write_json(DST / 'summary.json', summary)
     print(f'v7: train {len(tr)}, golden {len(g)}, silver {len(s)}, validation {len(validation)}, '
-          f'removed for overlap {len(removed)} (golden {len(removed_golden)})')
+          f'removed for overlap {len(removed)} (golden {len(removed_golden)}), '
+          f'test {len(test)} (removed {len(test_removed)} Effi-SQL)')
 
 
 if __name__ == '__main__':
