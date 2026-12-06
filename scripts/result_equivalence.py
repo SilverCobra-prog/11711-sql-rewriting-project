@@ -56,7 +56,7 @@ class ExecutionBudget:
 
     def call(self,function,*args):
         remaining=None if self.limit_ms is None else self.limit_ms/1000-self.used
-        if remaining is not None and remaining<=0:raise TimeoutError('Rewrite exceeded 4x original execution limit')
+        if remaining is not None and remaining<=0:raise TimeoutError('Rewrite execution budget exceeded')
         def interrupt():self.expired.set();self.con.interrupt()
         timer=None;start=time.monotonic()
         if self.clock is not None:
@@ -70,7 +70,7 @@ class ExecutionBudget:
             if self.clock is not None:
                 with self.clock.get_lock():self.clock[:]=[0,self.used]
             if timer is not None:timer.cancel();timer.join()
-            if self.expired.is_set():raise TimeoutError('Rewrite exceeded 4x original execution limit')
+            if self.expired.is_set():raise TimeoutError('Rewrite execution budget exceeded')
 
 
 def compare_results(con,original,rewritten,workspace,execution_limit_ms=None,execution_clock=None):

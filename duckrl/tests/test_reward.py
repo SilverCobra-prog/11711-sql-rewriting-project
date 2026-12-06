@@ -65,6 +65,29 @@ class RewardTests(unittest.TestCase):
             self.assertEqual(env.compare(con, 'SELECT 1', 'SELECT 1 UNION ALL SELECT 1', False, None)[0], 'mismatch')
             timer.assert_not_called()
 
+    def test_disk_verification_interrupts_runaway_aggregate_and_reuses_connection(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+        with duckdb.connect(config={'threads': 1}) as con, \
+                patch.object(env, 'CFG', env.Config(exact_disk_comparison=True)):
+            started = time.monotonic()
+            status, detail = env.compare(con, 'SELECT 1 AS x',
+                'SELECT sum(a.i * b.i) AS x FROM range(10000000) a(i), range(10000000) b(i)',
+                False, 0.05)
+            self.assertEqual(status, 'rew_error')
+            self.assertIn('budget exceeded', detail)
+            self.assertLess(time.monotonic() - started, 5)
+            self.assertEqual(env.compare(con, 'SELECT 1 AS x', 'SELECT 1 AS x', False, 1)[0], 'match')
+
+    def test_disk_verification_errors_receive_failure_reward(self):
+        with duckdb.connect() as con, patch.object(env, '_db', return_value=con), \
+                patch.object(env, 'CFG', env.Config(verify_timeout_s=60)), \
+                patch.object(env, 'compare', return_value=('rew_error', 'Rewrite execution budget exceeded')) as compare:
+            verified, failure = env._verify_rewrite('timeout', 'SELECT 1 AS x', 'SELECT 2 AS x')
+            self.assertIsNone(verified)
+            self.assertEqual(failure[0], -2.0)
+            self.assertIn('verification_error', failure[1])
+            self.assertEqual(compare.call_args.args[-1], 60)
+
     def test_explicit_query_deadlines_still_start_and_cancel_timer(self):
         cur = Mock()
         cur.fetchall.return_value = [(1,)]

@@ -195,7 +195,8 @@ def compare(cur, original: str, rewrite: str, ordered: bool, timeout: float | No
     if CFG.exact_disk_comparison:
         from result_equivalence import compare_results
         with tempfile.TemporaryDirectory(prefix='golden-grpo-equivalence-') as directory:
-            result = compare_results(cur, original, rewrite, directory)
+            result = compare_results(cur, original, rewrite, directory,
+                execution_limit_ms=None if timeout is None else timeout * 1000)
         status = result['equivalence_status']
         return ('match' if status == 'equivalent' else 'mismatch' if status == 'different' else 'rew_error',
                 result['equivalence_reason'])
@@ -416,7 +417,7 @@ def _verify_rewrite(task_id, original, rewrite):
         with _db(path).cursor() as cur:
             status, detail = compare(cur, original, rewrite, ordered, CFG.verify_timeout_s)
         if status != 'match':
-            reason = 'verification_error' if status == 'orig_error' else 'not_equivalent'
+            reason = 'not_equivalent' if status == 'mismatch' else 'verification_error'
             return None, (BAD_OUTPUT_REWARD, f'{reason}@{os.path.basename(path)}: {detail[:80]}')
     return (task_id, original, rewrite, ast_o, ast_r), None
 
