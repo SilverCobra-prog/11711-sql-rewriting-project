@@ -9,6 +9,14 @@ See [RL_CHECKPOINT_185.md](RL_CHECKPOINT_185.md) for training and split provenan
 - Archive prefix: `archives/ministral-rl-checkpoint185-20261206/`.
 - [Open the archive in the AWS console](https://s3.console.aws.amazon.com/s3/buckets/sql-rewriting-data-617847241307-use2-20261122?region=us-east-2&prefix=archives%2Fministral-rl-checkpoint185-20261206%2F&showversions=false).
 
+## Collaborator access
+
+The archive grants `s3:ListBucket` (scoped to this archive prefix) and
+`s3:GetObject` to AWS account **869843198886**, matching the existing
+`datasets/v1/` collaborator grant. The policy was validated with IAM Access
+Analyzer (no findings), applied, and read back to verify it. S3 reports that the
+bucket policy is not public. Existing dataset permissions remain unchanged.
+
 ## Saved checkpoints
 
 Each checkpoint directory contains the LoRA adapter weights/configuration,
