@@ -1,0 +1,8 @@
+{
+  "adapter": "sft150",
+  "sha256": {
+    "adapter_config.json": "6d7d1402387e74fe43cbebef2af567325c843ddb7d93c7eef34983c3a17726b7",
+    "adapter_model.safetensors": "2eb34d2227ee02599a78bc49d3b76dcf82f61a6c8832162c5eb703f92177f00f",
+    "README.md": "52b1b85bdbbfa8225bc0df612fa018098dfbfd2224a6f64dffc3665015b03c84"
+  }
+}

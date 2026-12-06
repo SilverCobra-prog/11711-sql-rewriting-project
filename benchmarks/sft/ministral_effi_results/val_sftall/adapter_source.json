@@ -1,0 +1,8 @@
+{
+  "adapter": "sftall",
+  "sha256": {
+    "adapter_config.json": "6d7d1402387e74fe43cbebef2af567325c843ddb7d93c7eef34983c3a17726b7",
+    "adapter_model.safetensors": "3534b9564be23eeec5e30c29cc9823744179af86918fb60e2b1572142baa1da7",
+    "README.md": "52b1b85bdbbfa8225bc0df612fa018098dfbfd2224a6f64dffc3665015b03c84"
+  }
+}

@@ -17,8 +17,10 @@ base, then the adapter. How they were trained and evaluated is in
 | `sft150` | 150 Effi-SQL pairs (`benchmarks/sft/ministral_effi/train_effi150.jsonl`) |
 | `sftall` | all 244 Effi-SQL pairs with a DuckDB-verified target (`train_effi_all.jsonl`) |
 
-Which one to start RL from: see the evaluation results in `benchmarks/MINISTRAL_SFT.md`.
-If that section is missing, ask the user; do not guess.
+Which one to start RL from: chosen on the v7 validation set (never the test set), `sftall`
+is the better adapter (30 equivalent rewrites of 100 against 18 for `sft150`). The
+untrained base model scored higher than either on validation (48), so starting RL from
+the base model is also defensible. Details: "Results" in `benchmarks/MINISTRAL_SFT.md`.
 
 ## 1. Check access (do not skip)
 
