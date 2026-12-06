@@ -1,4 +1,4 @@
-"""Launch the single-node, eight-GPU iterative GRPO job on Modal."""
+"""Launch the single-node, four-GPU iterative GRPO job on Modal."""
 from pathlib import Path
 import subprocess
 import sys
@@ -7,7 +7,7 @@ import time
 import modal
 
 ROOT = Path(__file__).resolve().parents[1]
-NODES = 8
+NODES = 4
 ARTIFACT_VOLUME = "sql-rewriting-iterative-grpo-artifacts"
 MODEL_VOLUME = "sql-rewriting-hf-cache"
 REMOTE_ROOT = "/root/project"
@@ -37,7 +37,7 @@ model_cache = modal.Volume.from_name(MODEL_VOLUME, create_if_missing=True)
 
 @app.function(
     image=image,
-    gpu="A100-80GB:8",
+    gpu="A100-80GB:4",
     timeout=12 * 60 * 60,
     cpu=16, memory=65536,
     volumes={"/artifacts": artifacts, "/root/.cache/huggingface": model_cache},

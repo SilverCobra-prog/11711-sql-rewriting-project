@@ -32,7 +32,7 @@ them before training. Candidate databases are local to each rank. The training
 worker is configured for Transformers generation (`use_vllm=False`); it does not
 claim a measured vLLM speedup.
 
-Launch on Modal with eight A100 80GB GPUs in one container:
+Launch on Modal with four A100 80GB GPUs in one container:
 
 ```sh
 modal run --detach scripts/modal_iterative_grpo.py --max-steps 50 --train-hours 8
