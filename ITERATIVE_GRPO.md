@@ -32,7 +32,7 @@ them before training. Candidate databases are local to each rank. The training
 worker is configured for Transformers generation (`use_vllm=False`); it does not
 claim a measured vLLM speedup.
 
-Launch on Modal with four A100 80GB GPUs in one container:
+Launch on Modal with eight RTX PRO 6000 GPUs in one container:
 
 ```sh
 modal run --detach scripts/modal_iterative_grpo.py --max-steps 50 --train-hours 8
@@ -58,7 +58,7 @@ Queue automatic final evaluation separately:
 modal run --detach scripts/modal_grpo_test.py
 ```
 
-The CPU coordinator waits for the completed A100 run's receipt and final adapter.
+The CPU coordinator waits for the completed training run's receipt and final adapter.
 It then uses one A100 to merge the adapter and generate one greedy SQL rewrite
 per query with the existing SFT evaluation prompt, without tool feedback. It uses
 the 271 v7 OOD test queries (Effi-SQL excluded), not validation. DuckDB evaluation

@@ -1,4 +1,4 @@
-"""Launch the single-node, four-GPU iterative GRPO job on Modal."""
+"""Launch the single-node, eight-GPU iterative GRPO job on Modal."""
 from pathlib import Path
 import subprocess
 import sys
@@ -7,7 +7,7 @@ import time
 import modal
 
 ROOT = Path(__file__).resolve().parents[1]
-NODES = 4
+NODES = 8
 ARTIFACT_VOLUME = "sql-rewriting-iterative-grpo-artifacts"
 MODEL_VOLUME = "sql-rewriting-hf-cache"
 REMOTE_ROOT = "/root/project"
@@ -37,7 +37,7 @@ model_cache = modal.Volume.from_name(MODEL_VOLUME, create_if_missing=True)
 
 @app.function(
     image=image,
-    gpu="A100-80GB:4",
+    gpu="RTX-PRO-6000:8",
     timeout=12 * 60 * 60,
     cpu=16, memory=65536,
     volumes={"/artifacts": artifacts, "/root/.cache/huggingface": model_cache},
@@ -54,7 +54,7 @@ def train(max_steps: int = 50, train_hours: float = 8.0):
         "--local-run-dir", "/tmp/iterative-grpo-local",
         "--db-dir", "/tmp/iterative-grpo-dbs",
     ]
-    print(f"Starting {NODES} workers on A100 80GB GPUs", flush=True)
+    print(f"Starting {NODES} workers on RTX PRO 6000 GPUs", flush=True)
     committed = set()
     try:
         process = subprocess.Popen(command, cwd=REMOTE_ROOT)
