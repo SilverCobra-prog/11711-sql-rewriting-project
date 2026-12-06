@@ -315,10 +315,24 @@ def profile(cur, sql: str, timeout: float, max_lines: int) -> str:
     return summarize_profile(profile_json(cur, sql, timeout), max_lines)
 
 
+# A quoted SQL string literal (kept as is), or a qualified name such as x.g or
+# timing.main.t.g (reduced to its last part).
+_QUALIFIED_NAME = re.compile(r"'(?:[^']|'')*'|\b(?:[A-Za-z_][\w$]*\.)+([A-Za-z_][\w$]*)\b")
+
+
+def _unqualify(text: str) -> str:
+    """Drop table/alias qualifiers from column references, outside string literals."""
+    return _QUALIFIED_NAME.sub(lambda m: m.group(1) or m.group(0), text)
+
+
 def plan_fingerprint(cur, sql: str) -> str:
     """Physical plan (EXPLAIN) reduced to what SPA compares: operator types, tables,
     filters, join types/conditions, groups and aggregates. Estimated cardinalities
-    and PROJECTION labels are dropped, so alias-only edits share a fingerprint."""
+    and PROJECTION labels are dropped, and column references lose their table/alias
+    qualifiers, so alias-only edits share a fingerprint. (DuckDB prints some
+    operators' expressions with the query's own alias, e.g. ORDER BY "x.g" versus
+    "timing.main.t.g", so without that an alias rename looked like a new plan and
+    escaped same_plan_penalty.) Scanned table names are kept."""
     rows = cur.execute("EXPLAIN (FORMAT JSON) " + sql).fetchall()
     plan = json.loads(next(v for k, v in rows if k == "physical_plan"))
 
@@ -327,7 +341,7 @@ def plan_fingerprint(cur, sql: str) -> str:
         info = {k: v for k, v in node.get("extra_info", {}).items()
                 if k != "Estimated Cardinality" and not (k == "Projections" and name == "PROJECTION")}
         return [name, info, [norm(c) for c in node.get("children", [])]]
-    return json.dumps([norm(n) for n in plan], sort_keys=True)
+    return _unqualify(json.dumps([norm(n) for n in plan], sort_keys=True))
 
 
 # Profiler fields used as resource terms, with a floor so zero values stay finite.
