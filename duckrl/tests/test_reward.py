@@ -86,5 +86,37 @@ class RewardTests(unittest.TestCase):
             self.assertIsNone(compare.call_args.args[-1])
 
 
+class PlanFingerprintTests(unittest.TestCase):
+    ORIGINAL = ("SELECT g, count(*) AS n FROM t WHERE id IN (SELECT id FROM t WHERE v > 500) "
+                "GROUP BY g ORDER BY g")
+    ALIASED = ("SELECT x.g, count(*) AS n FROM t AS x WHERE x.id IN (SELECT y.id FROM t AS y "
+               "WHERE y.v > 500) GROUP BY x.g ORDER BY x.g")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.con = duckdb.connect()
+        cls.con.execute("CREATE TABLE t AS SELECT i AS id, i % 97 AS g, (i * 7) % 1000 AS v, "
+                        "'a.b' AS s FROM range(2000) r(i)")
+
+    def fingerprint(self, sql):
+        return env.plan_fingerprint(self.con, sql)
+
+    def test_alias_rename_with_order_by_shares_the_original_plan(self):
+        # DuckDB prints ORDER BY with the query's alias ("x.g"); that alone must not
+        # make an alias-only rewrite look like a new plan and escape same_plan_penalty.
+        self.assertEqual(self.fingerprint(self.ALIASED), self.fingerprint(self.ORIGINAL))
+
+    def test_a_different_plan_still_differs(self):
+        better = "SELECT g, count(*) AS n FROM t WHERE v > 500 GROUP BY g ORDER BY g"
+        self.assertNotEqual(self.fingerprint(better), self.fingerprint(self.ORIGINAL))
+
+    def test_string_literals_with_dots_are_not_rewritten(self):
+        self.assertNotEqual(self.fingerprint("SELECT count(*) FROM t WHERE s = 'a.b'"),
+                            self.fingerprint("SELECT count(*) FROM t WHERE s = 'c.b'"))
+
+    def test_unqualify_keeps_literals_and_numbers(self):
+        self.assertEqual(env._unqualify("x.g ASC, timing.main.t.v, 'a.b', 1.5"), "g ASC, v, 'a.b', 1.5")
+
+
 if __name__ == '__main__':
     unittest.main()
