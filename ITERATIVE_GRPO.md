@@ -14,11 +14,15 @@ incomplete, inequivalent, timed out, or uninspected final SQL receives `-2`.
 Otherwise the existing speed and resource score is used, with its `0.10` correct
 answer bonus.
 
-The worker uses the frozen TPC-H/TPC-DS GRPO task manifest. By default it prepares
-200 timing-eligible prompts for 50 optimizer steps, with four prompts and four
-completions per optimizer step. It uses the pinned Qwen3.5-9B checkpoint with BF16
-weights and LoRA. The original plan context, prepared prompt pool, final rewards,
-and run receipt are saved with the experiment artifacts.
+The worker reads `benchmarks/splits/v7/train.jsonl` and verifies its checksum,
+then checks the selected tasks against the v7 OOD test split. The current reward
+environment can build and verify TPC-H/TPC-DS databases, so it selects those
+SQLStorm rows from v7; it does not yet train on the JOB, StackOverflow, or DuckDB
+benchmark rows. By default it prepares 200 timing-eligible prompts for 50
+optimizer steps, with four prompts and four completions per optimizer step. It
+uses the pinned Qwen3.5-9B checkpoint with BF16 weights and LoRA. The original
+plan context, prepared prompt pool, final rewards, and run receipt are saved with
+the experiment artifacts.
 
 Run the worker under a distributed launcher. All ranks must use the same task pool
 and original plan context; the worker selects those on rank zero and broadcasts

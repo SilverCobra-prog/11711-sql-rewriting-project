@@ -13,14 +13,43 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'duckrl'))
 
-from grpo_common import (BASE, MODEL, REVISION,
-    TASKS, TASK_MANIFEST, checksum, digest, read_jsonl)
+from grpo_common import (BASE, MODEL, REVISION, assert_no_held_out_overlap,
+    checksum, digest, held_out_signatures, read_jsonl)
 
 PROMPTS_PER_UPDATE = 4  # four Modal workers x one prompt each
 MAX_REWRITE_ATTEMPTS = 3
 MAX_TOOL_CALLING_ITERATIONS = 7  # 3 x (profile + result check), then submit
 MAX_COMPLETION_LENGTH = 8192
 MAX_PROMPT_LENGTH = 4096
+V7_SPLIT = BASE / 'splits/v7'
+
+
+def load_v7_tpc_training_tasks():
+    """Load the new v7 train split, restricted to schemas this GRPO env can score."""
+    summary_path = V7_SPLIT / 'summary.json'
+    summary = json.loads(summary_path.read_text())
+    train_path = V7_SPLIT / 'train.jsonl'
+    test_path = V7_SPLIT / 'test.jsonl'
+    if checksum(train_path) != summary['manifest_sha256']['train.jsonl']:
+        raise ValueError('v7 training split checksum differs from its summary manifest')
+    if checksum(test_path) != summary['manifest_sha256']['test.jsonl']:
+        raise ValueError('v7 test split checksum differs from its summary manifest')
+    all_train = read_jsonl(train_path)
+    if len(all_train) != summary['totals']['train']:
+        raise ValueError('v7 train split row count differs from its summary')
+    tasks = [row for row in all_train
+        if row['dataset'] == 'sqlstorm' and row['schema'] in ('tpch', 'tpcds')]
+    if not tasks or any(digest(row['sql']) != row['input_sha256'] for row in tasks):
+        raise ValueError('v7 TPC task rows are empty or differ from their SQL hashes')
+    held_out = held_out_signatures(read_jsonl(test_path))
+    leakage = assert_no_held_out_overlap(tasks, held_out, 'v7 OOD test split')
+    return tasks, {
+        'tasks_sha256': checksum(train_path),
+        'source_train_rows': len(all_train),
+        'supported_tpc_train_rows': len(tasks),
+        'source_manifest_sha256': checksum(summary_path),
+        'ood_leakage_check': leakage,
+    }
 
 SYSTEM_PROMPT = """You are a DuckDB SQL performance engineer. Rewrite the original query in
 up to three sequential attempts. The original query's EXPLAIN ANALYZE is provided as
@@ -72,7 +101,7 @@ def main():
     from grpo_explain import training_inputs
     from duckrl import env, db
 
-    tasks, manifest = protocol.load_tasks()
+    tasks, manifest = load_v7_tpc_training_tasks()
     local_rank = int(os.environ.get('LOCAL_RANK', '0'))
     torch.cuda.set_device(local_rank)
     torch.distributed.init_process_group(backend='nccl', init_method='env://')
@@ -167,6 +196,11 @@ def main():
             'train_seconds': time.monotonic() - started,
             'prompts_per_update': PROMPTS_PER_UPDATE, 'num_generations': 4,
             'training_pool_size': len(pool), 'training_pool_sha256': checksum(pool_path),
+            'training_source': 'benchmarks/splits/v7/train.jsonl',
+            'source_train_rows': manifest['source_train_rows'],
+            'supported_tpc_train_rows': manifest['supported_tpc_train_rows'],
+            'source_manifest_sha256': manifest['source_manifest_sha256'],
+            'ood_leakage_check': manifest['ood_leakage_check'],
             'train_explain_analyze_sha256': sha256(args.local_run_dir / 'train_explain_analyze.jsonl'),
             'max_rewrite_attempts': MAX_REWRITE_ATTEMPTS,
             'reward': 'final submission only; same SQL AST or DuckDB physical plan = -1; invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources',
