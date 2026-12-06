@@ -198,6 +198,8 @@ def compare(cur, original: str, rewrite: str, ordered: bool, timeout: float | No
             result = compare_results(cur, original, rewrite, directory,
                 execution_limit_ms=None if timeout is None else timeout * 1000)
         status = result['equivalence_status']
+        if result.get('execution_timed_out'):
+            return 'rew_timeout', result['equivalence_reason']
         return ('match' if status == 'equivalent' else 'mismatch' if status == 'different' else 'rew_error',
                 result['equivalence_reason'])
     """Returns (status, detail). status in {match, mismatch, orig_error, rew_error}."""
@@ -208,7 +210,7 @@ def compare(cur, original: str, rewrite: str, ordered: bool, timeout: float | No
     try:
         b, _ = _run(cur, rewrite, timeout)
     except duckdb.InterruptException:
-        return "rew_error", "timeout"
+        return "rew_timeout", "timeout"
     except duckdb.Error as e:
         return "rew_error", str(e)[:200]
     a = [tuple(map(_norm, r)) for r in a]
@@ -567,7 +569,12 @@ class RewriteEnv:
         self._guard(sql)
         ordered = is_ordered(parse_select(self._cur, self.original))
         status, detail = compare(self._cur, self.original, sql, ordered, CFG.verify_timeout_s)
-        return {"match": "MATCH", "mismatch": "MISMATCH", "rew_error": "ERROR",
+        if status == 'rew_timeout' and getattr(self, 'terminate_on_verification_timeout', False):
+            self.submitted = sql
+            self.reward, self.outcome = BAD_OUTPUT_REWARD, 'verification_timeout'
+            self._verification_timed_out = True
+            return "Verification timed out. Episode closed with a -2 reward; no further rewrites."
+        return {"match": "MATCH", "mismatch": "MISMATCH", "rew_error": "ERROR", "rew_timeout": "ERROR",
                 "orig_error": "ERROR (original)"}[status] + f": {detail}"
 
     def submit(self, sql: str) -> str:
@@ -598,11 +605,13 @@ class IterativeRewriteEnv(RewriteEnv):
     ``explain_analyze``.
     """
 
+    terminate_on_verification_timeout = True
     max_rewrite_attempts = 3
     max_candidate_tool_calls = 6
 
     def reset(self, **kwargs) -> str:
         configure_iterative_reward()
+        self._verification_timed_out = False
         self.original = kwargs["sql"]
         self.task_id = str(kwargs["task_id"])
         self.analysis = str(kwargs.get("explain_analyze", "")).strip()

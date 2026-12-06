@@ -128,7 +128,8 @@ def compare_results(con,original,rewritten,workspace,execution_limit_ms=None,exe
                 return {**result,'equivalence_reason':f'Statement {number}: row order differs; ORDER BY ties require analysis'}
         return {**result,'equivalence_status':'equivalent','equivalence_reason':'All result sets match on loaded test data'}
     except Exception as error:
-        return {**result,'equivalence_reason':str(error)}
+        return {**result,'equivalence_reason':str(error),
+                'execution_timed_out':isinstance(error,TimeoutError)}
     finally:
         if disk is not None:disk.close()
         storage.unlink(missing_ok=True)

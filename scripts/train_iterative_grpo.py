@@ -98,6 +98,8 @@ def main():
     from transformers import AutoTokenizer, TrainerCallback
     from transformers import Mistral3ForConditionalGeneration
     from trl import GRPOConfig, GRPOTrainer
+    from grpo_timeout_termination import install_timeout_termination
+    install_timeout_termination(GRPOTrainer)
 
     import colab_grpo as protocol
     from grpo_explain import training_inputs
@@ -261,6 +263,7 @@ def main():
             'golden_sha256': manifest['golden_sha256'],
             'verification_scope': 'exact result equivalence on each frozen golden benchmark fixture',
             'rewrite_verification_timeout_s': args.verification_timeout_s,
+            'verification_timeout_terminates_trajectory': True,
             'train_explain_analyze_sha256': checksum(prepared_path),
             'max_rewrite_attempts': MAX_REWRITE_ATTEMPTS,
             'reward': 'final submission only; same SQL AST or DuckDB physical plan = -1; invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources',

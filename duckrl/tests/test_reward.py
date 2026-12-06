@@ -73,10 +73,31 @@ class RewardTests(unittest.TestCase):
             status, detail = env.compare(con, 'SELECT 1 AS x',
                 'SELECT sum(a.i * b.i) AS x FROM range(10000000) a(i), range(10000000) b(i)',
                 False, 0.05)
-            self.assertEqual(status, 'rew_error')
+            self.assertEqual(status, 'rew_timeout')
             self.assertIn('budget exceeded', detail)
             self.assertLess(time.monotonic() - started, 5)
             self.assertEqual(env.compare(con, 'SELECT 1 AS x', 'SELECT 1 AS x', False, 1)[0], 'match')
+
+    def test_iterative_first_candidate_timeout_ends_trajectory_and_locks_reward(self):
+        agent = env.IterativeRewriteEnv()
+        agent.original = 'SELECT 1 AS x'
+        agent.task_id = 'timeout'
+        agent.submitted = None
+        agent.calls = 0
+        agent._candidate_sql = set()
+        with duckdb.connect() as con, patch.object(env, 'compare', return_value=('rew_timeout', 'budget exceeded')):
+            agent._cur = con
+            feedback = agent.check_results('SELECT 2 AS x')
+            self.assertIn('Episode closed', feedback)
+            self.assertTrue(agent._verification_timed_out)
+            self.assertEqual(agent.outcome, 'verification_timeout')
+            self.assertEqual(env.reward_env([agent]), [-2.0])
+            self.assertEqual(len(agent._candidate_sql), 1)
+            with self.assertRaises(ValueError):
+                agent.check_results('SELECT 3 AS x')
+            with self.assertRaises(ValueError):
+                agent.submit('SELECT 1 AS x')
+            self.assertEqual(env.reward_env([agent]), [-2.0])
 
     def test_disk_verification_errors_receive_failure_reward(self):
         with duckdb.connect() as con, patch.object(env, '_db', return_value=con), \

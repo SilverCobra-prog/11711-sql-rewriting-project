@@ -41,7 +41,9 @@ training episode if it was not already cached. Exact result comparisons use disk
 storage, and timing drains results instead of materializing them in Python memory.
 Candidate verification has a cumulative 60-second SQL execution budget per comparison
 (across execution and result fetching). Timed-out candidates remain unverified and
-receive the existing -2 failure reward on final submission. Original-query execution
+immediately end their trajectory with the existing -2 failure reward, including
+when the first candidate times out in check_results. No further SQL tool calls or
+model generations are run for that trajectory. Other trajectories continue. Original-query execution
 is not charged to that candidate budget.
 Correctness is checked on the frozen benchmark fixture, not on independent datasets;
 matching that fixture is not proof of equivalence on all data.
