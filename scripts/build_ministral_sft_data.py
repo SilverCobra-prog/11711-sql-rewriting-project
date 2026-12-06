@@ -15,6 +15,8 @@ Outputs (benchmarks/sft/ministral_effi/):
   eval_test271.jsonl         OOD test queries outside Effi-SQL    (all experiments)
   eval_effi_all.jsonl        all 300 Effi-SQL originals           (base)
   eval_effi_heldout150.jsonl the 150 Effi-SQL originals not in train_effi150 (sft150)
+  eval_golden_val150.jsonl   validation: split v7's validation.jsonl (150 held-out golden queries),
+                             used to choose between adapters without touching the test set
   manifest.json              counts, policy and SHA-256 of every file
 
     python scripts/build_ministral_sft_data.py
@@ -90,6 +92,9 @@ def main():
         'eval_effi_all.jsonl': [eval_row(r) for r in effi],
         'eval_effi_heldout150.jsonl': [eval_row(r) for r in effi if r['query_index'] not in small_ids],
     }
+    validation = common.ROOT / 'benchmarks/splits/v7/validation.jsonl'   # v7 = v6 + held-out validation
+    if validation.exists():
+        files['eval_golden_val150.jsonl'] = [eval_row(r) for r in common.read_jsonl(validation)]
     for name, rows in files.items():
         common.write_jsonl(out / name, rows)
     assert len(files['eval_effi_heldout150.jsonl']) == len(effi) - args.train_small

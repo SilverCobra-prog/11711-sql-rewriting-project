@@ -8,6 +8,10 @@ downloads each experiment's zip to benchmarks/results/ministral-effi-sft[-smoke]
 as it is ready, and always stops the session at the end (or on any error). Rerunning
 skips experiments whose zip is already downloaded. Evaluate afterwards with
 scripts/evaluate_ministral_sft.py.
+
+Validation of the already-trained adapters (no retraining; uploads them from --adapters-dir):
+    uvx --from google-colab-cli python scripts/run_colab_ministral_sft.py --gpu L4 \
+        --experiments val_base,val_sft150,val_sftall
 """
 import argparse
 import base64
@@ -57,6 +61,53 @@ class Controller:
         self.log = self.work / 'runtime.log'
         self.status_path = self.work / 'status.json'
         self.serve_quantization = 'none' if args.gpu == 'A100' else 'fp8'
+        self.adapters = {}   # source experiment -> {file name: sha256}, for experiments that reuse one
+        for name in args.experiments:
+            source = common.EXPERIMENTS[name].get('adapter')
+            if source:
+                folder = args.adapters_dir / source / 'adapter'
+                files = sorted(p for p in folder.glob('*') if p.is_file())
+                if not any(p.name == 'adapter_model.safetensors' for p in files):
+                    raise FileNotFoundError(f'{name} needs the trained adapter in {folder}')
+                self.adapters[source] = {p.name: common.sha256_file(p) for p in files}
+
+    @staticmethod
+    def upload_file(client, local, remote, chunk_bytes=16 << 20):
+        """Jupyter chunked upload: chunk 1 creates (overwrites) the file, later chunks append and
+        -1 marks the last. The CLI's own upload sends a whole file as one request, too large for
+        a 244 MB adapter. The VM checks every file's SHA-256 afterwards."""
+        size = Path(local).stat().st_size
+        with open(local, 'rb') as stream:
+            number = 1
+            while True:
+                data = stream.read(chunk_bytes)
+                last = stream.tell() >= size
+                client._request('PUT', remote, json_data={
+                    'name': remote.rsplit('/', 1)[-1], 'path': remote, 'type': 'file', 'format': 'base64',
+                    'content': base64.b64encode(data).decode('ascii'),
+                    'chunk': 1 if number == 1 else (-1 if last else number)})
+                if last:
+                    return
+                number += 1
+
+    def upload_adapters(self):
+        client = self.client()
+        for source, files in self.adapters.items():
+            remote = f'/content/ministral-sft/adapters/{source}'
+            for name in files:
+                for attempt in range(3):
+                    try:
+                        self.upload_file(client, self.args.adapters_dir / source / 'adapter' / name, f'{remote}/{name}')
+                        break
+                    except Exception as error:
+                        if attempt == 2:
+                            raise
+                        print(f'upload of {source}/{name} failed ({error}); retrying', flush=True)
+                        time.sleep(30)
+            marker = self.work / 'UPLOAD_DONE'
+            marker.write_text('ok\n')
+            client.upload(str(marker), f'{remote}/UPLOAD_DONE')
+            print(f'Uploaded adapter {source} ({len(files)} files)', flush=True)
 
     def status(self, **fields):
         previous = json.loads(self.status_path.read_text()) if self.status_path.exists() else {}
@@ -120,7 +171,8 @@ class Controller:
     def launcher(self, raw, sha):
         source = (f'BUNDLE_BASE64={base64.b64encode(raw).decode()!r}\nBUNDLE_SHA256={sha!r}\n'
                   f'EXPERIMENTS={self.args.experiments!r}\nSMOKE={self.args.smoke!r}\n'
-                  f'EXPECTED_GPU={self.args.gpu!r}\nSERVE_QUANTIZATION={self.serve_quantization!r}\n' +
+                  f'EXPECTED_GPU={self.args.gpu!r}\nSERVE_QUANTIZATION={self.serve_quantization!r}\n'
+                  f'ADAPTERS={self.adapters!r}\n' +
                   (ROOT / 'scripts/colab_ministral_sft_bootstrap.py').read_text(encoding='utf-8'))
         path = self.work / 'launch_detached.py'
         path.write_text('''from pathlib import Path
@@ -162,12 +214,17 @@ if process.wait():
                                            cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                                            env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'})
                 next_poll = time.monotonic() + 120
+                uploaded = not self.adapters
                 while pending:
                     if time.monotonic() > deadline:
                         raise TimeoutError(f'Exceeded {self.args.max_hours} h')
                     text = self.log.read_text(errors='replace')
                     if 'MINISTRAL_SFT_STARTED' in text and 'started' not in json.loads(self.status_path.read_text()):
                         self.status(status='running', started=True)
+                    if not uploaded and 'MINISTRAL_SFT_UPLOAD_ADAPTERS' in text:
+                        self.status(adapters='uploading')
+                        self.upload_adapters(); uploaded = True
+                        self.status(adapters='uploaded')
                     for name in list(pending):
                         if f'MINISTRAL_SFT_EXPERIMENT_DONE {name}' in text:
                             self.download_experiment(name); pending.remove(name)
@@ -206,6 +263,8 @@ def main():
     parser.add_argument('--max-hours', type=float, default=6.0, help='give up and stop the session after this')
     parser.add_argument('--gpu', choices=('A100', 'L4'), default='A100',
                         help='A100 serves in BF16; L4 (24 GB) serves every experiment with FP8 weights')
+    parser.add_argument('--adapters-dir', type=Path, default=ROOT / 'benchmarks/results/ministral-effi-sft-l4',
+                        help='where <experiment>/adapter/ holds adapters reused by val_* experiments')
     parser.add_argument('--dry-run', action='store_true', help='build the bundle and launcher only; no Colab')
     parser.add_argument('--allocation-retries', type=int, default=8,
                         help='retries when Colab has no A100 (HTTP 503); waits 2-10 min between, no units used')

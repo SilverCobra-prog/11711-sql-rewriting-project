@@ -16,7 +16,11 @@ normalization and fails on any match:
 It also checks golden rewrites (rewrite_sql) and any extra JSONL files given with
 --also (for example an SFT sample, whose rows carry original_sql/rewrite_sql).
 
-    python scripts/check_test_contamination.py --split v6
+If the split has a validation.jsonl (v7+), the same checks run against the validation
+queries' SQL and verified rewrites, with --validation-threshold (default 0.7: validation
+is drawn from the training distribution, where SQLStorm templates share many 3-grams).
+
+    python scripts/check_test_contamination.py --split v7
     python scripts/check_test_contamination.py --split v6 --also benchmarks/sft/x.jsonl
 """
 import argparse
@@ -69,6 +73,8 @@ def main():
     parser.add_argument('--also', type=Path, action='append', default=[],
                         help='extra JSONL to check (rows with sql, original_sql and/or rewrite_sql)')
     parser.add_argument('--near-threshold', type=float, default=0.4)
+    parser.add_argument('--validation-threshold', type=float, default=0.7,
+                        help='near-duplicate threshold against validation.jsonl (same distribution as training)')
     parser.add_argument('--report', type=Path, help='write every finding as JSONL here')
     args = parser.parse_args()
 
@@ -92,50 +98,61 @@ def main():
                 found = re.search(r'<sql>\n(.*)\n</sql>', text, re.S)
                 items.append((f'{path.name}:{r.get("query_index")}:{m["role"]}', r, found[1] if found else text))
 
-    ids = {
-        'query_index': {r['query_index'] for r in test},
-        'query_id': {(r['dataset'], r['query_id']) for r in test},
-        'input_sha256': {r['input_sha256'] for r in test},
-        'source_sha256': {r['source_sha256'] for r in test},
-        'leakage_group': {r['leakage_group'] for r in test},
-    }
-    exact = {' '.join(tokens(r['sql'], False)): r for r in test}
-    masked = {}
-    test_sh = []
-    for r in test:
-        t = tokens(r['sql'], True)
-        masked[' '.join(t)] = r
-        test_sh.append((r, shingles(t)))
+    held_sets = [('test', [(r, r['sql']) for r in test], args.near_threshold)]
+    validation = read_jsonl(split / 'validation.jsonl') if (split / 'validation.jsonl').exists() else []
+    if validation:   # v7+: originals and verified rewrites of the held-out validation queries
+        held_sets.append(('validation', [(r, r[f]) for r in validation for f in ('sql', 'rewrite_sql') if r.get(f)],
+                          args.validation_threshold))
 
     findings = []
-    seen_rows = set()
-    for label, row, sql in items:
-        if id(row) not in seen_rows and row.get('query_index') is not None:
-            seen_rows.add(id(row))
-            for key, values in ids.items():
-                value = (row.get('dataset'), row.get('query_id')) if key == 'query_id' else row.get(key)
-                if value is not None and value in values:
-                    findings.append({'item': label, 'check': key, 'value': str(value)})
-        if (m := exact.get(' '.join(tokens(sql, False)))):
-            findings.append({'item': label, 'check': 'same_sql_normalized', 'test': m['query_index'], 'test_query_id': m['query_id']})
-            continue
-        t = tokens(sql, True)
-        if (m := masked.get(' '.join(t))):
-            findings.append({'item': label, 'check': 'same_sql_except_literals', 'test': m['query_index'], 'test_query_id': m['query_id']})
-            continue
-        sh = shingles(t)
-        best = max(((len(sh & s) / len(sh | s), r) for r, s in test_sh), key=lambda p: p[0])
-        if best[0] >= args.near_threshold:
-            findings.append({'item': label, 'check': 'near_duplicate', 'similarity': round(best[0], 3),
-                             'test': best[1]['query_index'], 'test_query_id': best[1]['query_id']})
+    for held_name, held, threshold in held_sets:
+        rows = list({id(r): r for r, _ in held}.values())
+        ids = {
+            'query_index': {r['query_index'] for r in rows},
+            'query_id': {(r['dataset'], r['query_id']) for r in rows},
+            'input_sha256': {r['input_sha256'] for r in rows},
+            'source_sha256': {r['source_sha256'] for r in rows},
+            'leakage_group': {r['leakage_group'] for r in rows},
+        }
+        exact = {' '.join(tokens(sql, False)): r for r, sql in held}
+        masked, held_sh = {}, []
+        for r, sql in held:
+            t = tokens(sql, True)
+            masked[' '.join(t)] = r
+            held_sh.append((r, shingles(t)))
+        seen_rows = set()
+        for label, row, sql in items:
+            if id(row) not in seen_rows and row.get('query_index') is not None:
+                seen_rows.add(id(row))
+                for key, values in ids.items():
+                    value = (row.get('dataset'), row.get('query_id')) if key == 'query_id' else row.get(key)
+                    if value is not None and value in values:
+                        findings.append({'held_out': held_name, 'item': label, 'check': key, 'value': str(value)})
+            if (m := exact.get(' '.join(tokens(sql, False)))):
+                findings.append({'held_out': held_name, 'item': label, 'check': 'same_sql_normalized',
+                                 'held_query_index': m['query_index'], 'held_query_id': m['query_id']})
+                continue
+            t = tokens(sql, True)
+            if (m := masked.get(' '.join(t))):
+                findings.append({'held_out': held_name, 'item': label, 'check': 'same_sql_except_literals',
+                                 'held_query_index': m['query_index'], 'held_query_id': m['query_id']})
+                continue
+            sh = shingles(t)
+            best = max(((len(sh & s) / len(sh | s) if sh | s else 0.0, r) for r, s in held_sh), key=lambda p: p[0])
+            if best[0] >= threshold:
+                findings.append({'held_out': held_name, 'item': label, 'check': 'near_duplicate',
+                                 'similarity': round(best[0], 3), 'held_query_index': best[1]['query_index'],
+                                 'held_query_id': best[1]['query_id']})
 
     print(f'split {args.split}: {len(train)} training rows ({len(golden)} golden), {len(test)} test rows, '
-          f'{len(items)} SQL texts checked; near-duplicate threshold {args.near_threshold}')
+          f'{len(validation)} validation rows, {len(items)} SQL texts checked; near-duplicate threshold '
+          f'{args.near_threshold} (test), {args.validation_threshold} (validation)')
     if args.report:
         args.report.write_text(''.join(json.dumps(f) + '\n' for f in findings), encoding='utf-8')
     for f in findings:
         print('  FOUND', json.dumps(f))
-    print('PASS: no training/SFT SQL matches a test query' if not findings else f'FAIL: {len(findings)} findings')
+    print('PASS: no training/SFT SQL matches a test' + (' or validation' if validation else '') + ' query'
+          if not findings else f'FAIL: {len(findings)} findings')
     sys.exit(1 if findings else 0)
 
 

@@ -1,8 +1,12 @@
 """Colab VM orchestrator for the Ministral Effi-SQL SFT experiments.
 
 run_colab_ministral_sft.py prepends BUNDLE_BASE64, BUNDLE_SHA256, EXPERIMENTS, SMOKE,
-EXPECTED_GPU and SERVE_QUANTIZATION, then runs this file detached on the VM. Phases:
-  extract -> install -> download -> for each experiment: [train -> merge] -> generate -> package
+EXPECTED_GPU, SERVE_QUANTIZATION and ADAPTERS, then runs this file detached on the VM. Phases:
+  extract -> install -> download -> for each experiment: [train | uploaded adapter -> merge]
+  -> generate -> package
+An experiment with 'adapter' reuses an adapter trained earlier: the bootstrap prints
+MINISTRAL_SFT_UPLOAD_ADAPTERS, the controller uploads the files to ADAPTER_DIR/<name>/ and
+then an UPLOAD_DONE file, and the bootstrap checks every file against ADAPTERS (SHA-256).
 Each experiment's outputs are zipped to /content/ministral-sft/out/<experiment>.zip as soon
 as it finishes, so the controller can download it even if a later phase fails.
 Markers printed for the controller: MINISTRAL_SFT_READY, MINISTRAL_SFT_EXPERIMENT_DONE <name>,
@@ -17,6 +21,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 
 WORK = Path('/content/ministral-sft')
@@ -25,6 +30,7 @@ VENV = Path('/content/ministral-env')
 PYTHON = str(VENV / 'bin/python')
 MODEL_DIR = Path('/content/models/ministral-3-14b-instruct-bf16')
 OUT = WORK / 'out'
+ADAPTER_DIR = WORK / 'adapters'
 ENV = os.environ.copy()
 ENV.update(VLLM_WORKER_MULTIPROC_METHOD='spawn', VLLM_NO_USAGE_STATS='1', HF_HUB_DISABLE_TELEMETRY='1',
            HF_HUB_DISABLE_PROGRESS_BARS='1', TOKENIZERS_PARALLELISM='false', HF_HUB_ENABLE_HF_TRANSFER='1',
@@ -102,6 +108,21 @@ def package(name, folder):
     part.replace(OUT / f'{name}.zip')
 
 
+def uploaded_adapter(source, timeout=3 * 3600):
+    folder = ADAPTER_DIR / source
+    deadline = time.time() + timeout
+    while not (folder / 'UPLOAD_DONE').exists():
+        if time.time() > deadline:
+            raise TimeoutError(f'adapter {source} was not uploaded')
+        time.sleep(10)
+    for name, digest in ADAPTERS[source].items():
+        path = folder / name
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f'uploaded adapter file {source}/{name} is missing or corrupt')
+    print('Verified uploaded adapter', source, flush=True)
+    return folder
+
+
 def experiment(name):
     import ministral_sft_common as common
     spec = common.EXPERIMENTS[name]
@@ -116,6 +137,14 @@ def experiment(name):
         progress(**{name: 'merging'})
         serve = Path('/content/merged') / name
         run('merge', '--model-dir', MODEL_DIR, '--adapter', folder / 'adapter', '--out', serve, log=f'{name}.log')
+    elif spec.get('adapter'):
+        progress(**{name: 'waiting for adapter'})
+        adapter = uploaded_adapter(spec['adapter'])
+        progress(**{name: 'merging'})
+        serve = Path('/content/merged') / name
+        run('merge', '--model-dir', MODEL_DIR, '--adapter', adapter, '--out', serve, log=f'{name}.log')
+        (folder / 'adapter_source.json').write_text(json.dumps({'adapter': spec['adapter'],
+                                                                'sha256': ADAPTERS[spec['adapter']]}, indent=2))
     progress(**{name: 'generating'})
     evals = [arg for key in spec['eval'] for arg in ('--eval', data / common.EVAL_FILES[key])]
     run('generate', '--model-dir', serve, *evals, '--out', folder / 'responses.jsonl',
@@ -134,6 +163,10 @@ def main():
              serve_quantization=SERVE_QUANTIZATION)
     extract()
     sys.path.insert(0, str(REPO / 'scripts'))
+    for source in ADAPTERS:
+        (ADAPTER_DIR / source).mkdir(parents=True, exist_ok=True)
+    if ADAPTERS:
+        print('MINISTRAL_SFT_UPLOAD_ADAPTERS', ' '.join(ADAPTERS), flush=True)
     install()
     if not (MODEL_DIR / 'download_receipt.json').exists():
         run('download', '--model-dir', MODEL_DIR, log='download.log')

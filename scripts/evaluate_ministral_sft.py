@@ -11,6 +11,7 @@ round when the first exceeds 1.1x). Original and rewrite are timed together on t
 machine, so no stored baseline is needed. Resumable.
 
     uv run scripts/evaluate_ministral_sft.py --results benchmarks/results/ministral-effi-sft
+    uv run scripts/evaluate_ministral_sft.py --results benchmarks/results/ministral-effi-sft-l4 --experiments val_base,val_sft150,val_sftall      # validation (150 golden)
 """
 import argparse
 import json
@@ -66,7 +67,7 @@ def summarize(records):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--results', type=Path, required=True)
-    parser.add_argument('--split', type=Path, default=cmp.BASE / 'splits/v6')
+    parser.add_argument('--split', type=Path, default=cmp.BASE / 'splits/v7')   # OOD test identical to v6
     parser.add_argument('--experiments', default='base,sft150,sftall')
     parser.add_argument('--threshold', type=float, default=1.1)
     parser.add_argument('--repeats', type=int, default=5)
@@ -78,7 +79,8 @@ def main():
     args = parser.parse_args()
     args.allow_empty_results = False
 
-    test = {r['query_index']: r for r in cmp.read_jsonl(args.split / 'ood_test.jsonl')}
+    # Test queries, plus the held-out validation queries for the val_* experiments.
+    test = {r['query_index']: r for f in ('ood_test.jsonl', 'validation.jsonl') for r in cmp.read_jsonl(args.split / f)}
     tasks = {r['query_index']: r for r in cmp.read_jsonl(args.split / 'execution_tasks.jsonl')}
     bench = cmp.Bench(args)
     summary = {}
@@ -116,7 +118,8 @@ def main():
             print(f'{name} [{n}/{len(responses)}] {key}: {record["status"]} {record.get("paired_speedup") or ""}', flush=True)
         summary[name] = summarize(list(done.values()))
     path = args.results / 'evaluation_summary.json'
-    path.write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
+    previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}   # keep other experiments
+    path.write_text(json.dumps({**previous, **summary}, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(summary, indent=2))
 
 

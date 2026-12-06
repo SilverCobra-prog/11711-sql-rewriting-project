@@ -7,7 +7,8 @@
     "train_effi150.jsonl": 150,
     "eval_test271.jsonl": 271,
     "eval_effi_all.jsonl": 300,
-    "eval_effi_heldout150.jsonl": 150
+    "eval_effi_heldout150.jsonl": 150,
+    "eval_golden_val150.jsonl": 150
   },
   "target_sources": {
     "effi_reference": 209,
@@ -77,6 +78,7 @@
     "train_effi150.jsonl": "c4a6e51f2a7f5b29cb204de5c78eaf869e31392c2967c28bff3031ea1bdc0f3f",
     "eval_test271.jsonl": "f78b34ef890b4d713a99969965c236b1b9a7f2366462dd0cd740062cca7c384b",
     "eval_effi_all.jsonl": "4b6f15cf1063d61901a0792162a52a20a95415ed1e2bf362ebf3e154d5da48ff",
-    "eval_effi_heldout150.jsonl": "a7e9e21136f27b3d99c8bb4ad1c92fce1d981cfc13f8bf2d76555ca164ef4223"
+    "eval_effi_heldout150.jsonl": "a7e9e21136f27b3d99c8bb4ad1c92fce1d981cfc13f8bf2d76555ca164ef4223",
+    "eval_golden_val150.jsonl": "cd1fd2e714e3f6e47c0299b91377cd884b90870c345ea67fedf6181aa8f7a2a0"
   }
 }
