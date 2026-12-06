@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-RUN = 'ministral-base-iterative-grpo-golden-v2'
+RUN = 'ministral-base-iterative-grpo-golden-v3'
 VOLUME = 'sql-rewriting-iterative-grpo-artifacts'
 
 

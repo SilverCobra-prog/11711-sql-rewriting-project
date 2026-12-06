@@ -4,7 +4,7 @@ import modal
 
 ROOT = Path(__file__).resolve().parents[1]
 REMOTE = '/root/project'
-RUN = '/artifacts/ministral-base-iterative-grpo-golden-v2'
+RUN = '/artifacts/ministral-base-iterative-grpo-golden-v3'
 app = modal.App('sql-rewriting-grpo-test')
 artifacts = modal.Volume.from_name('sql-rewriting-iterative-grpo-artifacts')
 cache = modal.Volume.from_name('sql-rewriting-hf-cache')

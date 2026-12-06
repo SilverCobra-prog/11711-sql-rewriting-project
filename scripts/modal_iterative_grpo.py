@@ -64,7 +64,7 @@ def prepare_golden():
     cpu=16, memory=131072,
     volumes={"/artifacts": artifacts, "/root/.cache/huggingface": model_cache, "/golden": golden_data},
 )
-def train(max_steps: int = 195, train_hours: float = 22.0):
+def train(max_steps: int = 194, train_hours: float = 22.0):
     rank = 0
     artifacts.reload()
     golden_data.reload()
@@ -74,21 +74,21 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
         f"{REMOTE_ROOT}/scripts/train_iterative_grpo.py",
         "--golden-prepared-dir", "/golden",
         "--max-steps", str(max_steps), "--train-hours", str(train_hours),
-        "--output-dir", "/artifacts/ministral-base-iterative-grpo-golden-v2",
+        "--output-dir", "/artifacts/ministral-base-iterative-grpo-golden-v3",
         "--local-run-dir", "/tmp/iterative-grpo-local",
         "--db-dir", "/tmp/iterative-grpo-dbs",
     ]
-    checkpoint_root = Path('/artifacts/ministral-base-iterative-grpo-golden-v2/checkpoints')
+    checkpoint_root = Path('/artifacts/ministral-base-iterative-grpo-golden-v3/checkpoints')
     completed = sorted(checkpoint_root.glob('checkpoint-*/completed_queries.json'),
                        key=lambda p: int(p.parent.name.split('-')[-1]))
     if completed:
         command.extend(['--resume-from-checkpoint', str(completed[-1].parent)])
-    print(f"Starting {NODES} workers on RTX PRO 6000 GPUs for all 777 golden queries", flush=True)
+    print(f"Starting {NODES} workers on RTX PRO 6000 GPUs for all 775 golden queries", flush=True)
     committed = set()
     try:
         process = subprocess.Popen(command, cwd=REMOTE_ROOT)
         while process.poll() is None:
-            for marker in Path('/artifacts/ministral-base-iterative-grpo-golden-v2/checkpoints').glob(
+            for marker in Path('/artifacts/ministral-base-iterative-grpo-golden-v3/checkpoints').glob(
                     'checkpoint-*/completed_queries.json'):
                 if str(marker) not in committed:
                     artifacts.commit()
@@ -104,7 +104,7 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
         artifacts.commit()
         model_cache.commit()
         print("Committed training artifacts and model cache", flush=True)
-        if not Path('/artifacts/ministral-base-iterative-grpo-golden-v2/grpo_training.json').exists():
+        if not Path('/artifacts/ministral-base-iterative-grpo-golden-v3/grpo_training.json').exists():
             print('Time segment finished; resuming full golden run from last checkpoint.', flush=True)
             train.spawn(max_steps=max_steps, train_hours=train_hours)
 
@@ -140,10 +140,10 @@ def preflight():
 @app.function(image=image, timeout=24 * 3600, volumes={'/artifacts': artifacts})
 def prepare_and_train(train_hours: float = 22.0):
     count = prepare_golden.remote()
-    if count != 777:
-        raise ValueError(f'Expected all 777 golden queries; got {count}')
+    if count != 775:
+        raise ValueError(f'Expected all 775 golden queries; got {count}')
     # Spawn so the CPU coordinator can exit while the GPU job survives detached.
-    call = train.spawn(max_steps=195, train_hours=train_hours)
+    call = train.spawn(max_steps=194, train_hours=train_hours)
     print(f'Golden preparation complete; submitted training call {call.object_id}', flush=True)
     return call.object_id
 
@@ -160,7 +160,7 @@ def probe_vllm():
 
 
 @app.local_entrypoint()
-def main(max_steps: int = 195, train_hours: float = 22.0, preflight_only: bool = False):
+def main(max_steps: int = 194, train_hours: float = 22.0, preflight_only: bool = False):
     if max_steps < 1 or not 0 < train_hours <= 23:
         raise ValueError("max_steps must be positive and train_hours must be in (0, 23]")
     if preflight_only:

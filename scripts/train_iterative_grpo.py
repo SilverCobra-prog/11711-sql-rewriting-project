@@ -76,14 +76,14 @@ def iterative_tokenizer():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--max-steps', type=int, default=195)
+    parser.add_argument('--max-steps', type=int, default=194)
     parser.add_argument('--golden-prepared-dir', type=Path, required=True)
     parser.add_argument('--resume-from-checkpoint', type=Path)
     parser.add_argument('--rollout-backend', choices=('vllm', 'transformers'), default='vllm')
     parser.add_argument('--train-hours', type=float, default=8)
     parser.add_argument('--db-dir', type=Path, default=Path('/tmp/iterative-grpo-dbs'))
     parser.add_argument('--local-run-dir', type=Path, default=Path('/tmp/iterative-grpo-local'))
-    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/ministral-base-iterative-grpo-golden-v2'))
+    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/ministral-base-iterative-grpo-golden-v3'))
     parser.add_argument('--lora-rank', type=int, default=16)
     parser.add_argument('--learning-rate', type=float, default=1e-5)
     parser.add_argument('--verification-workers', type=int, default=2)
@@ -143,7 +143,7 @@ def main():
         records.append({'prompt': messages, 'sql': task['sql'], 'task_id': task_id,
                         'explain_analyze': analyses[task_id]})
     # GRPO requires complete groups of four prompts. Pad only the final batch;
-    # retain and report all 777 originals, with three explicitly marked repeats.
+    # retain and report all originals, with explicitly marked padding repeats.
     real_prompt_count = len(records)
     while len(records) % PROMPTS_PER_UPDATE:
         records.append({**records[len(records) - real_prompt_count], 'batch_padding': True})
@@ -247,7 +247,7 @@ def main():
         adapter_dir = args.output_dir / 'adapter'
         trainer.model.save_pretrained(str(adapter_dir))
         receipt = {
-            'experiment': 'ministral-base-iterative-grpo-golden-v2', 'model_id': MODEL,
+            'experiment': 'ministral-base-iterative-grpo-golden-v3', 'model_id': MODEL,
             'model_revision': REVISION, 'algorithm': 'GRPO',
             'starting_policy': 'pinned base model with fresh zero-delta LoRA',
                     'starting_adapter_sha256': None,

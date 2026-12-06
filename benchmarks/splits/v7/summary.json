@@ -50,8 +50,8 @@
     "ood_test": 271
   },
   "test_total": 271,
-  "golden_count": 777,
-  "silver_count": 4246,
+  "golden_count": 775,
+  "silver_count": 4248,
   "golden_rule": "Training query with a verified equivalent rewrite whose first and confirmation paired speedups both exceed 1.1x in the frozen DuckDB benchmark protocol.",
   "golden_evidence": {
     "scope": "Completed v3 training results and completed validation first-pass measurements. Former ID-test rows have no rewrite evidence and remain silver.",
@@ -75,11 +75,11 @@
   },
   "runner_sha256": "d395955a8da9ca4c7eab350d2ec01af028d11c800e0e12730d942fa9eb709ca3",
   "manifest_sha256": {
-    "README.md": "aeac6f9a3b7544641714fce6ec56c09771ab711d6413a0454384365b0a5bef6a",
+    "README.md": "a19f9ef878461675301552a05f754f63470297e7238d9d48edb327f0ebbab8b2",
     "chat_template.jinja": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
     "execution_tasks.jsonl": "3eb167b3c0bc829de524b3f0f472dce9176637eedac943bfa159ed3a5ba5047b",
-    "golden.indices.json": "99b737a8d97fff73669da22413aeb320a7af896d9a9f96f6f33dc856ea194f9b",
-    "golden.jsonl": "1b0c159d47363723da2815084835698d1b69a4a2f0be92a3906af58431ea0af1",
+    "golden.indices.json": "10a3c352049cab481994b28c890480f2093c0310744f1215786037f019dc2da5",
+    "golden.jsonl": "bf859ef6b828d9fdba95060314faeaec74fec3a25e303afa6ffb17ea4812fb5d",
     "golden_additions_claude-code-manual-2026-12-05-batch3.jsonl": "e29ceecf74678ecb0a1cf5cba661e38ed16e717e204f36ae0398cc8ac2bd7d0a",
     "golden_additions_claude-code-manual-2026-12-05-overnight.jsonl": "d5965eb53f57eb544dbc198a66a680329cad06ecbf72e13a0d89855c588eeae1",
     "golden_additions_claude-code-manual-2026-12-05-slow-over-5s.jsonl": "5aafde634c754e23ecedb22cd3d6f1d33baf317459fa7b30bda177562d294317",
@@ -96,8 +96,8 @@
     "removed_for_validation_overlap.jsonl": "87b1796a1e3e2e65061ee904619ddb30ff04fad82baa3ed2f990f8aa2de4282a",
     "removed_from_test.jsonl": "6234f2392f89b581f36093b373d56bba60d578d42dd95edb0b9eb719b8369b2d",
     "restored_for_context.jsonl": "36c50747d3bd765d87146d42a91feb0f33d7ad7d14472d4363dfa0296feb3a9e",
-    "silver.indices.json": "3ed749a56201ff4aa2d05dbcc88dc42c9890de4c311a1e6a8652e0499008c402",
-    "silver.jsonl": "d1fd1d85b7e03053b4a7170f06251db8833419e8cc4d1f7a642d2340d13b3352",
+    "silver.indices.json": "db0cbb656bedc6ec6b06fccf1ccd0ae63afa8dd11b26b9dae283bf4abdf263e6",
+    "silver.jsonl": "f2e0f04497f6550a39af5516b4fee7830d6f3e3b16049f8e94af8e424e83006b",
     "test.indices.json": "e2b726ac68bce0f37b15f5536976000fec4c1b8a8bd29b1dfd3d81027c636916",
     "test.jsonl": "7e6a0a1d87f6c9223538be07084b43b4285ec0153cebbdb2abdbc6e73b0326ca",
     "train.indices.json": "7d3ca34f71256d594ffd4da13b67473b6d8a503fa2b0c24cf7442eea12c8eddf",
@@ -479,5 +479,19 @@
     "evidence_file": "removed_for_validation_overlap.jsonl",
     "built_utc": "2026-12-06T04:04:32.116008+00:00"
   },
-  "v7_definition": "v6 with 100 golden queries held out as validation and training rows that nearly copy them removed; the OOD test set without Effi-SQL (SFT training data)."
+  "v7_definition": "v6 with 100 golden queries held out as validation and training rows that nearly copy them removed; the OOD test set without Effi-SQL (SFT training data).",
+  "golden_demotions": [
+    {
+      "source_commit": "87733656e8fb6b105aa65babcb2b67a8aa1d00b3",
+      "indices": [
+        3283,
+        3714
+      ],
+      "already_in_validation_indices": [
+        3719
+      ],
+      "reason": "User requested these promotions be excluded from golden before RL restart.",
+      "evidence_retained": true
+    }
+  ]
 }

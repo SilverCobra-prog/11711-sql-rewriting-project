@@ -67,7 +67,7 @@ class RewardTests(unittest.TestCase):
 
     def test_explicit_query_deadlines_still_start_and_cancel_timer(self):
         cur = Mock()
-        cur.execute.return_value.fetchall.return_value = [(1,)]
+        cur.fetchall.return_value = [(1,)]
         with patch.object(env.threading, 'Timer') as timer:
             self.assertEqual(env._run(cur, 'SELECT 1', 2.0)[0], [(1,)])
             timer.assert_called_once_with(2.0, cur.interrupt)

@@ -14,7 +14,7 @@ incomplete, inequivalent, timed out, or uninspected final SQL receives `-2`.
 Otherwise the existing speed and resource score is used, with its `0.10` correct
 answer bonus.
 
-The worker uses all **777 v7 golden training queries**: 708 SQLStorm and 69 DuckDB
+The worker uses all **775 v7 golden training queries**: 706 SQLStorm and 69 DuckDB
 benchmark queries. It verifies split membership and excludes validation/test rows.
 Only original SQL and measured original-query context reach the policy; golden
 reference rewrites and review evidence are never supplied to generation or reward.
@@ -43,17 +43,17 @@ Correctness is checked on the frozen benchmark fixture, not on independent datas
 matching that fixture is not proof of equivalence on all data.
 
 There are four prompts per optimizer update and four sampled trajectories per
-prompt. The 777-query pass takes **195 updates**, with three explicit repeat
+prompt. The 775-query pass takes **194 updates**, with one explicit repeat
 prompts filling the final batch. No golden original is dropped. Weights and
 optimizer checkpoints are retained after 200, 400, and 600 completed prompts,
-and the final adapter after 777. Recovery checkpoints are also saved after the
+and the final adapter after 775. Recovery checkpoints are also saved after the
 first update and every five updates, keeping the newest two recovery points. Each milestone has a `completed_queries.json`
 receipt and is committed to the artifact Volume when complete. Use the 100-query
 v7 validation split to validate checkpoints; reserve test for final reporting.
 
 A training container runs for up to 22 training hours per segment. At an optimizer
 boundary it saves a resumable checkpoint and submits the next segment if the full
-pass is incomplete. The final `grpo_training.json` is written only when all 195
+pass is incomplete. The final `grpo_training.json` is written only when all 194
 updates are complete; earlier segments write `grpo_progress.json`.
 
 Queue automatic final evaluation separately:
@@ -72,12 +72,12 @@ round speedups above 1.1x. The report includes correctness/coverage, confirmed
 improvements, and geometric mean speedup with original-query fallback for failed
 or unverified rewrites. These are SQL execution speedups; model generation time
 is recorded separately. Test scores do not select or change the RL checkpoint.
-Results are saved under `ministral-base-iterative-grpo-golden-v2/test/` in the
+Results are saved under `ministral-base-iterative-grpo-golden-v3/test/` in the
 artifact Volume, including `evaluation_summary.json`.
 
 The local `org.sqlrewrite.grpo-checkpoint-download` launchd job checks the artifact
 Volume every minute. It downloads the 200/400/600-query milestones and final
-777-query checkpoint to `benchmarks/results/ministral-base-iterative-grpo-golden-v2-downloaded/`.
+775-query checkpoint to `benchmarks/results/ministral-base-iterative-grpo-golden-v3-downloaded/`.
 Each directory includes optimizer/scheduler/RNG state, SHA-256 download receipts,
 and `trained_queries.json` listing the exact original query indices and hashes in
 that interval and cumulatively. The final test summary is collected too. The Mac
