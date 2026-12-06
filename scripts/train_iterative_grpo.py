@@ -88,9 +88,10 @@ def main():
     parser.add_argument('--learning-rate', type=float, default=1e-5)
     parser.add_argument('--verification-workers', type=int, default=2)
     parser.add_argument('--verification-timeout-s', type=float, default=60.0)
+    parser.add_argument('--sql-wall-budget-s', type=float, default=300.0)
     args = parser.parse_args()
-    if args.verification_timeout_s <= 0 or args.max_steps < 1 or not 0 < args.train_hours <= 23:
-        parser.error('--verification-timeout-s and --max-steps must be positive; --train-hours in (0, 23]')
+    if args.sql_wall_budget_s <= 0 or args.verification_timeout_s <= 0 or args.max_steps < 1 or not 0 < args.train_hours <= 23:
+        parser.error('--sql-wall-budget-s, --verification-timeout-s and --max-steps must be positive; --train-hours in (0, 23]')
 
     import torch
     from datasets import Dataset
@@ -104,6 +105,7 @@ def main():
     import colab_grpo as protocol
     from grpo_explain import training_inputs
     from duckrl import env, db
+    from duckrl.sql_budget import SQLBudgetedIterativeRewriteEnv
 
     from grpo_golden import load_tasks
     expected = load_tasks()
@@ -119,6 +121,7 @@ def main():
     from datetime import timedelta
     torch.distributed.init_process_group(backend='nccl', init_method='env://', timeout=timedelta(hours=2))
     env.configure(threads=2, memory_limit='12GB', verify_timeout_s=args.verification_timeout_s,
+        sql_wall_budget_s=args.sql_wall_budget_s,
         orig_timeout_s=600.0, verify_workers=args.verification_workers,
         stream_results=True, exact_disk_comparison=True,
         lazy_original_analysis=True,
@@ -220,7 +223,8 @@ def main():
             for episode, reward in zip(environments, rewards):
                 stream.write(json.dumps({'task_id': episode.task_id, 'reward': reward,
                     'outcome': episode.outcome, 'submitted_sql': episode.submitted,
-                    'attempts': len(episode._candidate_sql)}) + '\n')
+                    'attempts': len(episode._candidate_sql),
+                    'sql_wall_used_s': getattr(episode, '_sql_wall_used_s', None)}) + '\n')
         return rewards
 
     config = GRPOConfig(
@@ -242,7 +246,7 @@ def main():
         remove_unused_columns=False)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset,
         processing_class=tokenizer, callbacks=[ProgressCallback()],
-        reward_funcs=final_submission_reward, environment_factory=env.IterativeRewriteEnv)
+        reward_funcs=final_submission_reward, environment_factory=SQLBudgetedIterativeRewriteEnv)
 
     trainer.train(resume_from_checkpoint=str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None)
     rank = int(os.environ.get('RANK', '0'))
@@ -264,6 +268,8 @@ def main():
             'verification_scope': 'exact result equivalence on each frozen golden benchmark fixture',
             'rewrite_verification_timeout_s': args.verification_timeout_s,
             'verification_timeout_terminates_trajectory': True,
+            'sql_wall_budget_s': args.sql_wall_budget_s,
+            'sql_wall_budget_scope': 'cumulative reset, tool calls, exact comparison and reward scoring; excludes model generation',
             'train_explain_analyze_sha256': checksum(prepared_path),
             'max_rewrite_attempts': MAX_REWRITE_ATTEMPTS,
             'reward': 'final submission only; same SQL AST or DuckDB physical plan = -1; invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources',

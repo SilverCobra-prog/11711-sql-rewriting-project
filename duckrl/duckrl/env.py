@@ -34,6 +34,7 @@ import duckdb
 
 @dataclass
 class Config:
+    sql_wall_budget_s: float | None = None
     lazy_original_analysis: bool = False
     max_cached_databases: int = 0
     stream_results: bool = False

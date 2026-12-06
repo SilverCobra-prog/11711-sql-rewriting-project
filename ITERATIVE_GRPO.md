@@ -92,3 +92,15 @@ must be awake and online; missed milestones are downloaded on a later poll.
 ```sh
 python scripts/download_grpo_checkpoints.py --once
 ```
+
+## SQL wall-clock budget (staged for next worker resume)
+
+The next worker launch uses a cumulative **300-second wall-clock budget per
+trajectory**, covering original analysis, candidate profiling, exact result checks
+(including Python encoding and SQLite), and final reward timing/profiling. A
+persistent CPU subprocess performs these operations; the parent kills it when its
+remaining budget expires, records `sql_wall_timeout`, and awards -2. Each reset
+gets a new budget. Time between calls, including model generation, is excluded;
+CPU worker startup and RPC overhead count. The 60-second rewrite-verification
+execution cap still applies inside this total budget. This is not an update-wide
+limit. The current running job is unchanged; activate on its next normal resume.
