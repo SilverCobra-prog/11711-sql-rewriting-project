@@ -1,6 +1,6 @@
 # Dataset split v7
 
-v7 is v6 with a held-out **validation set**: 150 golden queries drawn at random (seed 11711, prompts up to 3500 tokens) moved from training to `validation.jsonl`. 119 further training rows (81 golden, 38 silver) whose SQL or golden rewrite is a near copy of a validation query or its rewrite (token-trigram Jaccard >= 0.7 after normalization) are removed from training and listed in `removed_for_validation_overlap.jsonl`. Use validation to choose models, checkpoints and settings; **never train on `validation.jsonl`, `test.jsonl` or `ood_test.jsonl`**. Train only on this split's `train.jsonl`, `golden.jsonl` and `silver.jsonl`: v6's golden set and the `golden_additions_*` evidence logs still contain the validation queries. `scripts/check_test_contamination.py --split v7` checks training against both the test set and validation. The OOD test set is unchanged from v6; v6 remains frozen. Use v7 explicitly in training and evaluation code.
+v7 is v6 with a held-out **validation set**: 100 golden queries drawn at random (seed 11711, prompts up to 3500 tokens) moved from training to `validation.jsonl`. 113 further training rows (78 golden, 35 silver) whose SQL or golden rewrite is a near copy of a validation query or its rewrite (token-trigram Jaccard >= 0.7 after normalization) are removed from training and listed in `removed_for_validation_overlap.jsonl`. Use validation to choose models, checkpoints and settings; **never train on `validation.jsonl`, `test.jsonl` or `ood_test.jsonl`**. Train only on this split's `train.jsonl`, `golden.jsonl` and `silver.jsonl`: v6's golden set and the `golden_additions_*` evidence logs still contain the validation queries. `scripts/check_test_contamination.py --split v7` checks training against both the test set and validation. The OOD test set is unchanged from v6; v6 remains frozen. Use v7 explicitly in training and evaluation code.
 
 The v6 description follows.
 
@@ -18,10 +18,10 @@ only the OOD benchmark families in the test split. The v3 split remains frozen.
 
 | Split | Queries |
 | --- | ---: |
-| Training | 4967 |
-| Golden training subset | 724 |
-| Silver training subset | 4243 |
-| Validation | 150 |
+| Training | 5023 |
+| Golden training subset | 777 |
+| Silver training subset | 4246 |
+| Validation | 100 |
 | ID test | 0 |
 | OOD test | 571 |
 

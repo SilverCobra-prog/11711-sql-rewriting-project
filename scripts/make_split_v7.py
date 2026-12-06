@@ -1,11 +1,11 @@
-"""Build dataset split v7: v6 with a held-out validation set of 150 golden queries.
+"""Build dataset split v7: v6 with a held-out validation set of 100 golden queries.
 
 v6 has no validation set, so anything tuned on held-out data (choosing an SFT adapter,
-an RL checkpoint, a reward setting) would have to use the test set. v7 moves 150
+an RL checkpoint, a reward setting) would have to use the test set. v7 moves 100
 golden queries into validation.jsonl and removes every training row that is a near
 copy of one, so training data cannot leak into validation:
 
-- validation: 150 golden rows drawn at random (seed 11711) from the v6 golden queries
+- validation: 100 golden rows drawn at random (seed 11711) from the v6 golden queries
   whose prompt fits the 3,500-token budget (split counter); rows are kept whole,
   including the verified rewrite_sql;
 - removed: training rows whose SQL, or golden rewrite, has token-trigram Jaccard
@@ -37,7 +37,7 @@ from check_test_contamination import shingles, tokens  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC, DST = ROOT / 'benchmarks/splits/v6', ROOT / 'benchmarks/splits/v7'
-SIZE, SEED, MAX_PROMPT_TOKENS, THRESHOLD = 150, 11711, 3500, 0.7
+SIZE, SEED, MAX_PROMPT_TOKENS, THRESHOLD = 100, 11711, 3500, 0.7
 
 
 def sha(path):
@@ -177,7 +177,7 @@ def main():
         'evidence_file': 'removed_for_validation_overlap.jsonl',
         'built_utc': datetime.now(timezone.utc).isoformat(),
     }
-    summary['v7_definition'] = ('v6 with 150 golden queries held out as validation and training rows that '
+    summary['v7_definition'] = (f'v6 with {SIZE} golden queries held out as validation and training rows that '
                                 'nearly copy them removed; the OOD test set is identical to v6.')
     files = sorted(p.name for p in DST.iterdir() if p.is_file() and p.name != 'summary.json')
     summary['manifest_sha256'] = {name: sha(DST / name) for name in files}

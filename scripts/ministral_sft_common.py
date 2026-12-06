@@ -13,7 +13,7 @@ every experiment, plus Effi-SQL queries a model was not trained on (all 300 for
 base, the other 150 for sft150).
 
 Validation (val_*): base and the two already-trained adapters (uploaded to the VM, not
-retrained) on 150 golden queries, to choose an adapter without using the test set.
+retrained) on 100 held-out golden queries (split v7 validation), to choose an adapter without using the test set.
 """
 import ast
 import hashlib
@@ -34,12 +34,12 @@ EXPERIMENTS = {
     'sft150': {'train': 'train_effi150.jsonl', 'eval': ['test271', 'effi_heldout150']},
     'sftall': {'train': 'train_effi_all.jsonl', 'eval': ['test271']},
     # 'adapter': reuse the adapter trained by that experiment (uploaded by the controller).
-    'val_base': {'train': None, 'eval': ['golden_val150']},
-    'val_sft150': {'train': None, 'adapter': 'sft150', 'eval': ['golden_val150']},
-    'val_sftall': {'train': None, 'adapter': 'sftall', 'eval': ['golden_val150']},
+    'val_base': {'train': None, 'eval': ['golden_val100']},
+    'val_sft150': {'train': None, 'adapter': 'sft150', 'eval': ['golden_val100']},
+    'val_sftall': {'train': None, 'adapter': 'sftall', 'eval': ['golden_val100']},
 }
 EVAL_FILES = {'test271': 'eval_test271.jsonl', 'effi_all': 'eval_effi_all.jsonl',
-              'effi_heldout150': 'eval_effi_heldout150.jsonl', 'golden_val150': 'eval_golden_val150.jsonl'}
+              'effi_heldout150': 'eval_effi_heldout150.jsonl', 'golden_val100': 'eval_golden_val100.jsonl'}
 TRAINING = {
     'method': 'qlora', 'quant_type': 'nf4', 'double_quant': True, 'compute_dtype': 'bfloat16',
     'lora_r': 16, 'lora_alpha': 32, 'lora_dropout': 0.05,

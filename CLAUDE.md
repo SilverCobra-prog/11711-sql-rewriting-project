@@ -7,7 +7,7 @@
 - Train (SFT, RL/GRPO, few-shot example selection, reward tuning) **only** on v7's
   `train.jsonl`, `golden.jsonl` or `silver.jsonl`, or on files built from them.
 - **Never train on, or pick few-shot examples from:**
-  - `validation.jsonl`: 150 held-out golden queries. Use it only to choose between
+  - `validation.jsonl`: 100 held-out golden queries. Use it only to choose between
     models, checkpoints and settings (for example which SFT adapter to start RL from,
     when to stop RL).
   - `test.jsonl` / `ood_test.jsonl`: the OOD test set. Use it only for final reporting,
@@ -15,7 +15,7 @@
   - Older splits' `golden.jsonl` (v4-v6) and any `golden_additions_*.jsonl`: they contain
     the validation queries and their rewrites.
   - `benchmarks/sft/ministral_effi/eval_*.jsonl`: evaluation inputs.
-- v7 also dropped 119 training rows that nearly copy a validation query
+- v7 also dropped 113 training rows that nearly copy a validation query
   (`removed_for_validation_overlap.jsonl`); do not add them back.
 - Before training on any new data file, run
   `python scripts/check_test_contamination.py --split v7 --also <file>` and do not train
