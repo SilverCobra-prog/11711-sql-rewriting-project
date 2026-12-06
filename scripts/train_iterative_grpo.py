@@ -184,6 +184,9 @@ def main():
 
     model = Mistral3ForConditionalGeneration.from_pretrained(MODEL, revision=REVISION,
         dtype=torch.bfloat16, device_map={'': local_rank}, attn_implementation='sdpa')
+    # TRL's tool loop reads this from the top-level VLM config; Ministral stores
+    # the language context limit inside text_config instead.
+    model.config.max_position_embeddings = model.config.text_config.max_position_embeddings
     model = PeftModel.from_pretrained(model, str(args.sft_adapter), is_trainable=True)
     model.config.use_cache = False
     model.config.text_config.use_cache = False
