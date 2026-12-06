@@ -16,8 +16,8 @@ copy of one, so training data cannot leak into validation:
 
 Train, golden, silver, their indices, execution tasks and prompt token counts drop the
 removed rows; train/golden/silver also drop the validation rows (execution tasks and
-prompt token counts keep them, for evaluation). The OOD test set and all other files
-are byte-identical to v6. v6 stays frozen, but its golden.jsonl (and the
+prompt token counts keep them, for evaluation). Effi-SQL is excluded from the v7
+OOD test set, leaving 271 queries. v6 stays frozen, but its golden.jsonl (and the
 golden_additions_* evidence logs in both splits) contain the validation queries: train
 only on v7's train/golden/silver.
 
@@ -68,6 +68,42 @@ def filter_jsonl(name, drop):
 
 def jaccard(a, b):
     return len(a & b) / len(a | b) if a | b else 0.0
+
+
+def remove_effi_sql_test(split_dir):
+    """Exclude Effi-SQL from final evaluation while preserving training artifacts."""
+    summary = json.loads((split_dir / 'summary.json').read_text())
+    removed = 0
+    for name in ('test', 'ood_test'):
+        path = split_dir / f'{name}.jsonl'
+        lines = path.read_text().splitlines(keepends=True)
+        kept = [line for line in lines if json.loads(line)['dataset'] != 'effi_sql']
+        removed = max(removed, len(lines) - len(kept))
+        path.write_text(''.join(kept), encoding='utf-8', newline='')
+        rows = [json.loads(line) for line in kept]
+        write_json(split_dir / f'{name}.indices.json', [row['query_index'] for row in rows])
+    counts = {}
+    for row in rows:
+        counts[row['dataset']] = counts.get(row['dataset'], 0) + 1
+    summary['counts']['ood_test'] = dict(sorted(counts.items()))
+    summary['totals']['ood_test'] = summary['test_total'] = summary['test_queries'] = len(rows)
+    summary['total_queries'] = sum(summary['totals'][k] for k in ('train', 'validation', 'ood_test'))
+    summary['test_definition'] = 'OOD benchmark families excluding Effi-SQL; ID test rows are moved into training.'
+    summary['v7_definition'] = summary['v7_definition'].replace(
+        'the OOD test set is identical to v6.', 'the OOD test set excludes Effi-SQL.')
+    summary['test_exclusions'] = {'datasets': ['effi_sql'], 'reason': 'Excluded from final test evaluation by user request.'}
+    readme_path = split_dir / 'README.md'
+    readme = readme_path.read_text().replace(
+        'The OOD test set is unchanged from v6; v6 remains frozen.',
+        'Effi-SQL is excluded from the v7 OOD test set; v6 remains frozen.')
+    readme = re.sub(r'^\| OOD test \| \d+ \|$', f'| OOD test | {len(rows)} |', readme, flags=re.M)
+    readme = re.sub(r'The OOD test set has \d+ queries from the held-out benchmark families\.',
+        f'The OOD test set has {len(rows)} queries from DSB, JOB, TPC-DS and TPC-H. Effi-SQL is excluded.', readme)
+    readme_path.write_text(readme, encoding='utf-8', newline='\n')
+    summary['manifest_sha256'] = {p.name: sha(p) for p in sorted(split_dir.iterdir())
+        if p.is_file() and p.name != 'summary.json'}
+    write_json(split_dir / 'summary.json', summary)
+    return removed
 
 
 def main():
@@ -182,6 +218,7 @@ def main():
     files = sorted(p.name for p in DST.iterdir() if p.is_file() and p.name != 'summary.json')
     summary['manifest_sha256'] = {name: sha(DST / name) for name in files}
     write_json(DST / 'summary.json', summary)
+    remove_effi_sql_test(DST)
     print(f'v7: train {len(tr)}, golden {len(g)}, silver {len(s)}, validation {len(validation)}, '
           f'removed for overlap {len(removed)} (golden {len(removed_golden)})')
 

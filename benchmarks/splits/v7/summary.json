@@ -26,9 +26,9 @@
   "parent_summary_sha256": "3620ee7ee9cee132cd41de8d5926c88c938b21f5721dfa09030e7a07d7dae057",
   "source_v2_summary_sha256": "838c88c07e38f129fbc33bb56ba2b272612f39bb9aebbc71899d966d56f93cae",
   "train_definition": "All SQLStorm and DuckDB benchmark rows from v2 train, validation and ID test; includes the 16 rows restored from the v3 context-filter exclusion list.",
-  "test_definition": "OOD benchmark families only; ID test rows are moved into training.",
-  "total_queries": 5694,
-  "test_queries": 571,
+  "test_definition": "OOD benchmark families excluding Effi-SQL; ID test rows are moved into training.",
+  "total_queries": 5394,
+  "test_queries": 271,
   "counts": {
     "train": {
       "duckdb": 414,
@@ -38,7 +38,6 @@
     "id_test": {},
     "ood_test": {
       "dsb": 37,
-      "effi_sql": 300,
       "job": 113,
       "tpcds": 99,
       "tpch": 22
@@ -48,9 +47,9 @@
     "train": 5023,
     "validation": 100,
     "id_test": 0,
-    "ood_test": 571
+    "ood_test": 271
   },
-  "test_total": 571,
+  "test_total": 271,
   "golden_count": 777,
   "silver_count": 4246,
   "golden_rule": "Training query with a verified equivalent rewrite whose first and confirmation paired speedups both exceed 1.1x in the frozen DuckDB benchmark protocol.",
@@ -76,7 +75,7 @@
   },
   "runner_sha256": "d395955a8da9ca4c7eab350d2ec01af028d11c800e0e12730d942fa9eb709ca3",
   "manifest_sha256": {
-    "README.md": "1702fc8a05002522df43f8d5e7bf5a7a926bf076ed32860f8797f4959bc3d044",
+    "README.md": "6f4c52bfe2e3343a30440b4f2e462b34c60c06728c9bf07ce58a6add59d4a47d",
     "chat_template.jinja": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
     "execution_tasks.jsonl": "3eb167b3c0bc829de524b3f0f472dce9176637eedac943bfa159ed3a5ba5047b",
     "golden.indices.json": "99b737a8d97fff73669da22413aeb320a7af896d9a9f96f6f33dc856ea194f9b",
@@ -87,8 +86,8 @@
     "golden_additions_claude-code-manual-2026-12-05.jsonl": "3cac78f884f19599e37994abe99ec794b0391fe1bdab9ecc43ca4ab2a8e8d99c",
     "id_test.indices.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
     "id_test.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "ood_test.indices.json": "da911d910a9b8e74176a4c27f7114dd8d8b5a65baf67449107018c980627fb9f",
-    "ood_test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "ood_test.indices.json": "e2b726ac68bce0f37b15f5536976000fec4c1b8a8bd29b1dfd3d81027c636916",
+    "ood_test.jsonl": "7e6a0a1d87f6c9223538be07084b43b4285ec0153cebbdb2abdbc6e73b0326ca",
     "other_dataset_families.jsonl": "4df2fa5a53657f5a1f1bd6f60ab1c1f7b374d2d2f15bc598326a46ff023512e9",
     "prompt_token_counts.jsonl": "4f615710b0c38616673b7e0918f19bce8855abb06310385914b3f7bd6a4519c4",
     "removed_duplicates.jsonl": "b65831cc3c596e1d32244f978fcd4698534e308b9b6b1d09a97d8c589cb27655",
@@ -98,8 +97,8 @@
     "restored_for_context.jsonl": "36c50747d3bd765d87146d42a91feb0f33d7ad7d14472d4363dfa0296feb3a9e",
     "silver.indices.json": "3ed749a56201ff4aa2d05dbcc88dc42c9890de4c311a1e6a8652e0499008c402",
     "silver.jsonl": "d1fd1d85b7e03053b4a7170f06251db8833419e8cc4d1f7a642d2340d13b3352",
-    "test.indices.json": "da911d910a9b8e74176a4c27f7114dd8d8b5a65baf67449107018c980627fb9f",
-    "test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "test.indices.json": "e2b726ac68bce0f37b15f5536976000fec4c1b8a8bd29b1dfd3d81027c636916",
+    "test.jsonl": "7e6a0a1d87f6c9223538be07084b43b4285ec0153cebbdb2abdbc6e73b0326ca",
     "train.indices.json": "7d3ca34f71256d594ffd4da13b67473b6d8a503fa2b0c24cf7442eea12c8eddf",
     "train.jsonl": "03677c70a19711463ce6c919ddc5f6e3969db8e81a60511b31843e6bc98efeb6",
     "validation.indices.json": "fc66c98b5939f4f705ea54a4adf99577c59c9a086b59cf2e13e9ca6a2f349f79",
@@ -472,5 +471,11 @@
     "evidence_file": "removed_for_validation_overlap.jsonl",
     "built_utc": "2026-12-06T03:27:03.827871+00:00"
   },
-  "v7_definition": "v6 with 100 golden queries held out as validation and training rows that nearly copy them removed; the OOD test set is identical to v6."
+  "v7_definition": "v6 with 100 golden queries held out as validation and training rows that nearly copy them removed; the OOD test set excludes Effi-SQL.",
+  "test_exclusions": {
+    "datasets": [
+      "effi_sql"
+    ],
+    "reason": "Excluded from final test evaluation by user request."
+  }
 }

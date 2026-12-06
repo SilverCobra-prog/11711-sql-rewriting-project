@@ -589,6 +589,14 @@ class IterativeRewriteEnv(RewriteEnv):
         super()._guard(sql)
 
     def submit(self, sql: str) -> str:
+        """Submit the final inspected SELECT; only this submission is rewarded.
+
+        Args:
+            sql: The final rewritten SELECT, or the original SQL.
+
+        Returns:
+            Submission confirmation.
+        """
         if self.submitted is not None:
             raise ValueError("Episode over: you already submitted.")
         candidate = sql.strip().rstrip(";").strip()

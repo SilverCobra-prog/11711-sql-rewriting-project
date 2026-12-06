@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'duckrl'))
 
-from grpo_common import (BASE, MODEL, REVISION, assert_no_held_out_overlap,
+from grpo_common import (BASE, assert_no_held_out_overlap,
     checksum, digest, held_out_signatures, read_jsonl)
 
 PROMPTS_PER_UPDATE = 4  # four Modal workers x one prompt each
@@ -22,6 +22,7 @@ MAX_TOOL_CALLING_ITERATIONS = 7  # 3 x (profile + result check), then submit
 MAX_COMPLETION_LENGTH = 8192
 MAX_PROMPT_LENGTH = 4096
 V7_SPLIT = BASE / 'splits/v7'
+from ministral_sft_common import MODEL, REVISION
 
 
 def load_v7_tpc_training_tasks():
@@ -43,6 +44,11 @@ def load_v7_tpc_training_tasks():
         raise ValueError('v7 TPC task rows are empty or differ from their SQL hashes')
     held_out = held_out_signatures(read_jsonl(test_path))
     leakage = assert_no_held_out_overlap(tasks, held_out, 'v7 OOD test split')
+    validation_path = V7_SPLIT / 'validation.jsonl'
+    if checksum(validation_path) != summary['manifest_sha256']['validation.jsonl']:
+        raise ValueError('v7 validation split checksum differs from its summary manifest')
+    assert_no_held_out_overlap(tasks, held_out_signatures(read_jsonl(validation_path)),
+        'v7 validation split')
     return tasks, {
         'tasks_sha256': checksum(train_path),
         'source_train_rows': len(all_train),
@@ -76,13 +82,37 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def iterative_tokenizer():
+    """Use Ministral's native tool format with explicit response parsing."""
+    from transformers import AutoTokenizer
+    tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, padding_side='left', fix_mistral_regex=True)
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.response_template = {
+        'defaults': {'role': 'assistant'},
+        'start_anchor': '[/INST]',
+        'fields': {
+            'tool_calls': {
+                'open_pattern': r'\[TOOL_CALLS\](?P<name>[^\[]+)\[ARGS\]',
+                'close_pattern': r'(?=\[TOOL_CALLS\]|</s>|$)',
+                'repeats': True, 'content': 'json',
+                'transform': {'type': 'function', 'function': {
+                    'name': '{name}', 'arguments': '{content}'}},
+            },
+            'content': {'close_pattern': r'</s>', 'content': 'text'},
+        },
+    }
+    return tokenizer
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--sft-adapter', type=Path, required=True)
     parser.add_argument('--max-steps', type=int, default=50)
     parser.add_argument('--train-hours', type=float, default=8)
     parser.add_argument('--db-dir', type=Path, default=Path('/tmp/iterative-grpo-dbs'))
     parser.add_argument('--local-run-dir', type=Path, default=Path('/tmp/iterative-grpo-local'))
-    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/qwen35-iterative-grpo-v1'))
+    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/ministral-sftall-iterative-grpo-v1'))
     parser.add_argument('--lora-rank', type=int, default=16)
     parser.add_argument('--learning-rate', type=float, default=1e-5)
     parser.add_argument('--verification-workers', type=int, default=2)
@@ -92,9 +122,9 @@ def main():
 
     import torch
     from datasets import Dataset
-    from peft import LoraConfig
+    from peft import PeftModel
     from transformers import AutoTokenizer, TrainerCallback
-    from transformers import Qwen3_5ForCausalLM
+    from transformers import Mistral3ForConditionalGeneration
     from trl import GRPOConfig, GRPOTrainer
 
     import colab_grpo as protocol
@@ -104,7 +134,10 @@ def main():
     tasks, manifest = load_v7_tpc_training_tasks()
     local_rank = int(os.environ.get('LOCAL_RANK', '0'))
     torch.cuda.set_device(local_rank)
-    torch.distributed.init_process_group(backend='nccl', init_method='env://')
+    from datetime import timedelta
+    torch.distributed.init_process_group(backend='nccl', init_method='env://', timeout=timedelta(hours=2))
+    args.db_dir = args.db_dir / f'rank-{local_rank}'
+    args.local_run_dir = args.local_run_dir / f'rank-{local_rank}'
     sets = {kind: db.build_tpc(str(args.db_dir / kind), kind)
             for kind in ('tpch', 'tpcds')}
     env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None,
@@ -135,21 +168,25 @@ def main():
     torch.distributed.broadcast_object_list(analysis_payload, src=0)
     analyses = analysis_payload[0]
 
-    tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, padding_side='left')
+    tokenizer = iterative_tokenizer()
     records = []
     for task in pool:
         task_id = str(task['query_index'])
         messages = prompt_for(task['sql'])
         prompt_tokens = tokenizer.apply_chat_template(messages, tokenize=True,
-            add_generation_prompt=True, enable_thinking=False, return_dict=False)
+            add_generation_prompt=True, return_dict=False)
         if len(prompt_tokens) > MAX_PROMPT_LENGTH:
             raise ValueError(f'Initial prompt exceeds {MAX_PROMPT_LENGTH} tokens: {task_id}')
         records.append({'prompt': messages, 'sql': task['sql'], 'task_id': task_id,
                         'explain_analyze': analyses[task_id]})
     dataset = Dataset.from_list(records)
 
-    model = Qwen3_5ForCausalLM.from_pretrained(MODEL, revision=REVISION,
-        dtype=torch.bfloat16, device_map={'': local_rank})
+    model = Mistral3ForConditionalGeneration.from_pretrained(MODEL, revision=REVISION,
+        dtype=torch.bfloat16, device_map={'': local_rank}, attn_implementation='sdpa')
+    model = PeftModel.from_pretrained(model, str(args.sft_adapter), is_trainable=True)
+    model.config.use_cache = False
+    model.config.text_config.use_cache = False
+    model.print_trainable_parameters()
     run_log = args.output_dir / 'training_log.jsonl'
     started = time.monotonic()
     deadline_seconds = args.train_hours * 3600
@@ -161,28 +198,37 @@ def main():
                     stream.write(json.dumps({'step': state.global_step, **(logs or {})}) + '\n')
 
         def on_step_end(self, trainer_args, state, control, **kwargs):
-            if time.monotonic() - started >= deadline_seconds:
+            stop = torch.tensor(int(time.monotonic() - started >= deadline_seconds), device='cuda')
+            torch.distributed.all_reduce(stop, op=torch.distributed.ReduceOp.MAX)
+            if stop.item():
                 control.should_training_stop = True
             return control
+
+    def final_submission_reward(environments, **kwargs):
+        rewards = env.reward_env(environments, **kwargs)
+        with (args.output_dir / f'final_rewards_rank{local_rank}.jsonl').open('a') as stream:
+            for episode, reward in zip(environments, rewards):
+                stream.write(json.dumps({'task_id': episode.task_id, 'reward': reward,
+                    'outcome': episode.outcome, 'submitted_sql': episode.submitted,
+                    'attempts': len(episode._candidate_sql)}) + '\n')
+        return rewards
 
     config = GRPOConfig(
         output_dir=str(args.output_dir / 'checkpoints'), seed=0, data_seed=0,
         loss_type='grpo', beta=0.0, num_generations=4,
-        per_device_train_batch_size=1, gradient_accumulation_steps=1,
-        max_prompt_length=MAX_PROMPT_LENGTH, max_completion_length=MAX_COMPLETION_LENGTH,
+        per_device_train_batch_size=1, gradient_accumulation_steps=16 // torch.distributed.get_world_size(),
+        max_completion_length=MAX_COMPLETION_LENGTH,
         max_tool_calling_iterations=MAX_TOOL_CALLING_ITERATIONS,
         mask_truncated_completions=True, temperature=1.0, top_p=1.0,
-        shuffle_dataset=False, chat_template_kwargs={'enable_thinking': False},
+        shuffle_dataset=False, ddp_find_unused_parameters=False,
         learning_rate=args.learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=args.max_steps, bf16=True, gradient_checkpointing=True,
         use_vllm=False, logging_steps=1, log_completions=False, report_to='none',
         save_strategy='steps', save_steps=10, save_total_limit=2,
         remove_unused_columns=False)
-    peft = LoraConfig(r=args.lora_rank, lora_alpha=2 * args.lora_rank,
-        lora_dropout=0.0, target_modules='all-linear', task_type='CAUSAL_LM')
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset,
-        processing_class=tokenizer, peft_config=peft, callbacks=[ProgressCallback()],
-        reward_funcs=env.reward_env, environment_factory=env.IterativeRewriteEnv)
+        processing_class=tokenizer, callbacks=[ProgressCallback()],
+        reward_funcs=final_submission_reward, environment_factory=env.IterativeRewriteEnv)
 
     trainer.train()
     rank = int(os.environ.get('RANK', '0'))
@@ -190,8 +236,9 @@ def main():
         adapter_dir = args.output_dir / 'adapter'
         trainer.model.save_pretrained(str(adapter_dir))
         receipt = {
-            'experiment': 'qwen35-iterative-grpo-v1', 'model_id': MODEL,
+            'experiment': 'ministral-sftall-iterative-grpo-v1', 'model_id': MODEL,
             'model_revision': REVISION, 'algorithm': 'GRPO',
+            'starting_adapter_sha256': checksum(args.sft_adapter / 'adapter_model.safetensors'),
             'optimizer_steps': trainer.state.global_step, 'max_steps': args.max_steps,
             'train_seconds': time.monotonic() - started,
             'prompts_per_update': PROMPTS_PER_UPDATE, 'num_generations': 4,
