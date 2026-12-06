@@ -16,47 +16,15 @@ sys.path.insert(0, str(ROOT / 'duckrl'))
 from grpo_common import (BASE, assert_no_held_out_overlap,
     checksum, digest, held_out_signatures, read_jsonl)
 
-PROMPTS_PER_UPDATE = 4  # four Modal workers x one prompt each
+PROMPTS_PER_UPDATE = 4  # 16 rollout trajectories / four trajectories per prompt
 CHECKPOINT_EVERY_PROMPTS = 200
 MAX_REWRITE_ATTEMPTS = 3
 MAX_TOOL_CALLING_ITERATIONS = 7  # 3 x (profile + result check), then submit
 MAX_COMPLETION_LENGTH = 8192
-MAX_PROMPT_LENGTH = 4096
+MAX_PROMPT_LENGTH = 32768
 V7_SPLIT = BASE / 'splits/v7'
 from ministral_sft_common import MODEL, REVISION
 
-
-def load_v7_tpc_training_tasks():
-    """Load the new v7 train split, restricted to schemas this GRPO env can score."""
-    summary_path = V7_SPLIT / 'summary.json'
-    summary = json.loads(summary_path.read_text())
-    train_path = V7_SPLIT / 'train.jsonl'
-    test_path = V7_SPLIT / 'test.jsonl'
-    if checksum(train_path) != summary['manifest_sha256']['train.jsonl']:
-        raise ValueError('v7 training split checksum differs from its summary manifest')
-    if checksum(test_path) != summary['manifest_sha256']['test.jsonl']:
-        raise ValueError('v7 test split checksum differs from its summary manifest')
-    all_train = read_jsonl(train_path)
-    if len(all_train) != summary['totals']['train']:
-        raise ValueError('v7 train split row count differs from its summary')
-    tasks = [row for row in all_train
-        if row['dataset'] == 'sqlstorm' and row['schema'] in ('tpch', 'tpcds')]
-    if not tasks or any(digest(row['sql']) != row['input_sha256'] for row in tasks):
-        raise ValueError('v7 TPC task rows are empty or differ from their SQL hashes')
-    held_out = held_out_signatures(read_jsonl(test_path))
-    leakage = assert_no_held_out_overlap(tasks, held_out, 'v7 OOD test split')
-    validation_path = V7_SPLIT / 'validation.jsonl'
-    if checksum(validation_path) != summary['manifest_sha256']['validation.jsonl']:
-        raise ValueError('v7 validation split checksum differs from its summary manifest')
-    assert_no_held_out_overlap(tasks, held_out_signatures(read_jsonl(validation_path)),
-        'v7 validation split')
-    return tasks, {
-        'tasks_sha256': checksum(train_path),
-        'source_train_rows': len(all_train),
-        'supported_tpc_train_rows': len(tasks),
-        'source_manifest_sha256': checksum(summary_path),
-        'ood_leakage_check': leakage,
-    }
 
 SYSTEM_PROMPT = """You are a DuckDB SQL performance engineer. Rewrite the original query in
 up to three sequential attempts. The original query's EXPLAIN ANALYZE is provided as
@@ -109,7 +77,10 @@ def iterative_tokenizer():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sft-adapter', type=Path, required=True)
-    parser.add_argument('--max-steps', type=int, default=50)
+    parser.add_argument('--max-steps', type=int, default=195)
+    parser.add_argument('--golden-prepared-dir', type=Path, required=True)
+    parser.add_argument('--resume-from-checkpoint', type=Path)
+    parser.add_argument('--rollout-backend', choices=('vllm', 'transformers'), default='vllm')
     parser.add_argument('--train-hours', type=float, default=8)
     parser.add_argument('--db-dir', type=Path, default=Path('/tmp/iterative-grpo-dbs'))
     parser.add_argument('--local-run-dir', type=Path, default=Path('/tmp/iterative-grpo-local'))
@@ -118,8 +89,8 @@ def main():
     parser.add_argument('--learning-rate', type=float, default=1e-5)
     parser.add_argument('--verification-workers', type=int, default=2)
     args = parser.parse_args()
-    if args.max_steps < 1 or not 0 < args.train_hours <= 12:
-        parser.error('--max-steps must be positive and --train-hours in (0, 12]')
+    if args.max_steps < 1 or not 0 < args.train_hours <= 23:
+        parser.error('--max-steps must be positive and --train-hours in (0, 23]')
 
     import torch
     from datasets import Dataset
@@ -132,42 +103,34 @@ def main():
     from grpo_explain import training_inputs
     from duckrl import env, db
 
-    tasks, manifest = load_v7_tpc_training_tasks()
+    from grpo_golden import load_tasks
+    expected = load_tasks()
+    prepared_path = args.golden_prepared_dir / 'golden_tasks.jsonl'
+    pool = read_jsonl(prepared_path)
+    if [(r['query_index'], r['input_sha256']) for r in pool] != [(r['query_index'], r['input_sha256']) for r in expected]:
+        raise ValueError('Prepared tasks do not cover every v7 golden original in order')
+    manifest = json.loads((args.golden_prepared_dir / 'preparation.json').read_text())
+    if checksum(prepared_path) != manifest['tasks_sha256']:
+        raise ValueError('Prepared golden task checksum mismatch')
     local_rank = int(os.environ.get('LOCAL_RANK', '0'))
     torch.cuda.set_device(local_rank)
     from datetime import timedelta
     torch.distributed.init_process_group(backend='nccl', init_method='env://', timeout=timedelta(hours=2))
-    args.db_dir = args.db_dir / f'rank-{local_rank}'
-    args.local_run_dir = args.local_run_dir / f'rank-{local_rank}'
-    sets = {kind: db.build_tpc(str(args.db_dir / kind), kind)
-            for kind in ('tpch', 'tpcds')}
-    env.configure(threads=2, memory_limit='4GB', verify_timeout_s=None,
-        orig_timeout_s=60.0, verify_workers=args.verification_workers,
+    env.configure(threads=2, memory_limit='12GB', verify_timeout_s=None,
+        orig_timeout_s=600.0, verify_workers=args.verification_workers,
+        stream_results=True, exact_disk_comparison=True,
+        lazy_original_analysis=True,
+        max_cached_databases=2,
+        allowed_read_directories=[str(args.golden_prepared_dir / 'fixtures'),
+                                  str(BASE / 'duckdb/data/upstream')],
         **protocol.REWARD_SETTINGS)
     env.configure_iterative_reward()
-    for task in tasks:
-        databases = sets[task['schema']]
-        env.register_task_dbs(str(task['query_index']), databases['dev'],
-            databases['timing'], databases['verify'])
-
-    pool_payload = [None]
-    if torch.distributed.get_rank() == 0:
-        pool, skipped = protocol.timing_pool(
-            tasks, sets, args.max_steps * PROMPTS_PER_UPDATE, env)
-        pool_payload[0] = (pool, skipped)
-    torch.distributed.broadcast_object_list(pool_payload, src=0)
-    pool, skipped = pool_payload[0]
-    args.local_run_dir.mkdir(parents=True, exist_ok=True)
+    for task in pool:
+        env.register_task_dbs(str(task['query_index']), task['database'], task['database'], [])
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    pool_path = args.local_run_dir / 'train_pool.jsonl'
-    pool_path.write_text(''.join(json.dumps({k: t[k] for k in
-        ('query_index', 'schema', 'input_sha256', 'timing_db_seconds')}) + '\n' for t in pool))
-    analysis_payload = [None]
-    if torch.distributed.get_rank() == 0:
-        analysis_payload[0] = training_inputs(
-            pool, sets, env, args.local_run_dir / 'train_explain_analyze.jsonl')
-    torch.distributed.broadcast_object_list(analysis_payload, src=0)
-    analyses = analysis_payload[0]
+    analyses = {str(r['query_index']): r['explain_analyze'] for r in pool}
+    skipped = {}
+    pool_path = prepared_path
 
     tokenizer = iterative_tokenizer()
     records = []
@@ -180,9 +143,18 @@ def main():
             raise ValueError(f'Initial prompt exceeds {MAX_PROMPT_LENGTH} tokens: {task_id}')
         records.append({'prompt': messages, 'sql': task['sql'], 'task_id': task_id,
                         'explain_analyze': analyses[task_id]})
+    # GRPO requires complete groups of four prompts. Pad only the final batch;
+    # retain and report all 777 originals, with three explicitly marked repeats.
+    real_prompt_count = len(records)
+    while len(records) % PROMPTS_PER_UPDATE:
+        records.append({**records[len(records) - real_prompt_count], 'batch_padding': True})
     dataset = Dataset.from_list(records)
+    args.max_steps = len(records) // PROMPTS_PER_UPDATE
 
-    model = Mistral3ForConditionalGeneration.from_pretrained(MODEL, revision=REVISION,
+    from huggingface_hub import snapshot_download
+    from ministral_sft_common import DOWNLOAD_IGNORE
+    base_path = snapshot_download(MODEL, revision=REVISION, ignore_patterns=DOWNLOAD_IGNORE)
+    model = Mistral3ForConditionalGeneration.from_pretrained(base_path,
         dtype=torch.bfloat16, device_map={'': local_rank}, attn_implementation='sdpa')
     # TRL's tool loop reads this from the top-level VLM config; Ministral stores
     # the language context limit inside text_config instead.
@@ -206,6 +178,7 @@ def main():
             torch.distributed.all_reduce(stop, op=torch.distributed.ReduceOp.MAX)
             if stop.item():
                 control.should_training_stop = True
+                control.should_save = True
             return control
 
         def on_save(self, trainer_args, state, control, **kwargs):
@@ -213,7 +186,7 @@ def main():
                 checkpoint = Path(trainer_args.output_dir) / f'checkpoint-{state.global_step}'
                 (checkpoint / 'completed_queries.json').write_text(json.dumps({
                     'optimizer_step': state.global_step,
-                    'completed_training_prompts': state.global_step * PROMPTS_PER_UPDATE,
+                    'completed_training_prompts': min(state.global_step * PROMPTS_PER_UPDATE, real_prompt_count),
                     'rollouts_per_prompt': 4,
                     'starting_adapter_sha256': checksum(args.sft_adapter / 'adapter_model.safetensors'),
                     'base_model': MODEL, 'base_revision': REVISION,
@@ -240,7 +213,10 @@ def main():
         shuffle_dataset=False, ddp_find_unused_parameters=False,
         learning_rate=args.learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=args.max_steps, bf16=True, gradient_checkpointing=True,
-        use_vllm=False, logging_steps=1, log_completions=False, report_to='none',
+        use_vllm=args.rollout_backend == 'vllm', vllm_mode='colocate',
+        vllm_tensor_parallel_size=1, vllm_gpu_memory_utilization=0.50,
+        vllm_max_model_length=40960, vllm_enable_sleep_mode=True, vllm_model_impl='auto',
+        logging_steps=1, log_completions=False, report_to='none',
         save_strategy='steps', save_steps=CHECKPOINT_EVERY_PROMPTS // PROMPTS_PER_UPDATE,
         save_total_limit=None,
         remove_unused_columns=False)
@@ -248,7 +224,7 @@ def main():
         processing_class=tokenizer, callbacks=[ProgressCallback()],
         reward_funcs=final_submission_reward, environment_factory=env.IterativeRewriteEnv)
 
-    trainer.train()
+    trainer.train(resume_from_checkpoint=str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None)
     rank = int(os.environ.get('RANK', '0'))
     if rank == 0:
         adapter_dir = args.output_dir / 'adapter'
@@ -261,24 +237,23 @@ def main():
             'train_seconds': time.monotonic() - started,
             'prompts_per_update': PROMPTS_PER_UPDATE, 'num_generations': 4,
             'training_pool_size': len(pool), 'training_pool_sha256': checksum(pool_path),
-            'training_source': 'benchmarks/splits/v7/train.jsonl',
-            'source_train_rows': manifest['source_train_rows'],
-            'supported_tpc_train_rows': manifest['supported_tpc_train_rows'],
-            'source_manifest_sha256': manifest['source_manifest_sha256'],
-            'ood_leakage_check': manifest['ood_leakage_check'],
-            'train_explain_analyze_sha256': sha256(args.local_run_dir / 'train_explain_analyze.jsonl'),
+            'training_source': 'benchmarks/splits/v7/golden.jsonl',
+            'golden_queries': real_prompt_count, 'batch_padding_repeats': len(records) - real_prompt_count,
+            'golden_sha256': manifest['golden_sha256'],
+            'verification_scope': 'exact result equivalence on each frozen golden benchmark fixture',
+            'train_explain_analyze_sha256': checksum(prepared_path),
             'max_rewrite_attempts': MAX_REWRITE_ATTEMPTS,
             'reward': 'final submission only; same SQL AST or DuckDB physical plan = -1; invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources',
             'reward_settings': env.ITERATIVE_REWARD_SETTINGS,
             'candidate_feedback': ['DuckDB profile', 'dev result comparison'],
             'explain_analyze_policy': 'original-duckdb-explain-analyze-v1',
-            'rollouts': 'Transformers generation; distributed GRPO across Modal cluster',
+            'rollouts': args.rollout_backend,
             'gpu': torch.cuda.get_device_name(0),
             'world_size': int(os.environ.get('WORLD_SIZE', '1')),
             'timing_filter_skipped': skipped,
             'tasks_sha256': manifest['tasks_sha256'],
         }
-        (args.output_dir / 'grpo_training.json').write_text(json.dumps(receipt, indent=2) + '\n')
+        (args.output_dir / ('grpo_training.json' if trainer.state.global_step >= args.max_steps else 'grpo_progress.json')).write_text(json.dumps(receipt, indent=2) + '\n')
         print(json.dumps(receipt, indent=2), flush=True)
 
 

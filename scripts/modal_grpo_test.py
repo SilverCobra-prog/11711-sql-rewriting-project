@@ -4,7 +4,7 @@ import modal
 
 ROOT = Path(__file__).resolve().parents[1]
 REMOTE = '/root/project'
-RUN = '/artifacts/ministral-sftall-iterative-grpo-a100-v1'
+RUN = '/artifacts/ministral-sftall-iterative-grpo-golden-v1'
 app = modal.App('sql-rewriting-grpo-test')
 artifacts = modal.Volume.from_name('sql-rewriting-iterative-grpo-artifacts')
 cache = modal.Volume.from_name('sql-rewriting-hf-cache')
@@ -76,7 +76,7 @@ def after_training():
     import json
     import time
     receipt = Path(RUN, 'grpo_training.json')
-    deadline = time.monotonic() + 13 * 3600
+    deadline = time.monotonic() + 23 * 3600
     while time.monotonic() < deadline:
         artifacts.reload()
         if receipt.exists() and Path(RUN, 'adapter/adapter_model.safetensors').exists():
@@ -86,7 +86,9 @@ def after_training():
             print(summary, flush=True)
             return summary
         time.sleep(30)
-    raise TimeoutError('No completed GRPO adapter after 13 hours; evaluation was not run')
+    call = after_training.spawn()
+    print(f'Training still active; continuing final-evaluation wait in {call.object_id}', flush=True)
+    return 'continued waiting for full golden completion'
 
 
 @app.local_entrypoint()

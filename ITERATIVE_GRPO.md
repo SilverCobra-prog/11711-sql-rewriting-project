@@ -14,43 +14,45 @@ incomplete, inequivalent, timed out, or uninspected final SQL receives `-2`.
 Otherwise the existing speed and resource score is used, with its `0.10` correct
 answer bonus.
 
-The worker reads `benchmarks/splits/v7/train.jsonl` and verifies its checksum,
-then checks the selected tasks against the v7 OOD test and validation splits. The current reward
-environment can build and verify TPC-H/TPC-DS databases, so it selects those
-SQLStorm rows from v7; it does not yet train on the JOB, StackOverflow, or DuckDB
-benchmark rows. By default it prepares 200 timing-eligible prompts for 50
-optimizer steps, with four prompts and four completions per optimizer step. It
-continues the pinned Ministral 3 14B checkpoint from the verified `sftall` LoRA
-adapter (all 244 verified pairs from the 300 Effi-SQL queries), with BF16 base
-weights and a trainable adapter. The original
-plan context, prepared prompt pool, final rewards, and run receipt are saved with
-the experiment artifacts.
+The worker uses all **777 v7 golden training queries**: 708 SQLStorm and 69 DuckDB
+benchmark queries. It verifies split membership and excludes validation/test rows.
+Only original SQL and measured original-query context reach the policy; golden
+reference rewrites and review evidence are never supplied to generation or reward.
 
-Run the worker under a distributed launcher. All ranks must use the same task pool
-and original plan context; the worker selects those on rank zero and broadcasts
-them before training. Candidate databases are local to each rank. The training
-worker is configured for Transformers generation (`use_vllm=False`); it does not
-claim a measured vLLM speedup.
-
-Launch on Modal with eight RTX PRO 6000 GPUs in one container:
+Training continues the pinned Ministral 3 14B `sftall` LoRA adapter (244 verified
+Effi-SQL pairs), using BF16 base weights and a trainable adapter. Rollouts use TRL's
+colocated vLLM engine with tensor parallel size 1 on each of eight RTX PRO 6000 GPUs,
+a 40,960-token context limit, and engine sleep between generation and training.
+The base checkpoint path is pinned for both Transformers and vLLM. A separate
+one-GPU probe measures generation throughput and audits the actual loaded Q
+projection before and after changing the adapter; its receipt is not a full-run
+training speed benchmark.
 
 ```sh
-modal run --detach scripts/modal_iterative_grpo.py --max-steps 50 --train-hours 8
+modal run --detach scripts/modal_iterative_grpo.py
 ```
 
-The launcher first verifies adapter SHA-256, tool schemas and response parsing on
-CPU. Training uses the supplied `sftall/adapter` directory, and saves checkpoints
-and logs in the `sql-rewriting-iterative-grpo-artifacts` Modal Volume. The eight-hour
-training limit is checked at optimizer boundaries, so an in-flight step may run
-past it. A failed startup must not be reported as completed training.
+Required databases and DuckDB fixtures are built on CPU in isolated subprocesses.
+Completed setup is cached in `sql-rewriting-grpo-golden-data`; failed tasks are
+reported rather than silently excluded. Advance original-query execution checks
+are skipped. Original `EXPLAIN ANALYZE` context is computed when a query enters its
+training episode if it was not already cached. Exact result comparisons use disk
+storage, and timing drains results instead of materializing them in Python memory.
+Correctness is checked on the frozen benchmark fixture, not on independent datasets;
+matching that fixture is not proof of equivalence on all data.
 
-Adapter checkpoints are retained every 200 completed training prompts (50 optimizer
-steps with the current batch). The four sampled GRPO trajectories per prompt do
-not count as four separate training prompts. Each checkpoint has a
-`completed_queries.json` receipt and is committed to the artifact Volume as soon
-as it is complete, so it can be loaded on the pinned base for validation on the
-100 held-out v7 validation queries. Checkpoints are not rotated away. The default
-50-step run reaches one 200-prompt milestone; the final adapter is also saved.
+There are four prompts per optimizer update and four sampled trajectories per
+prompt. The 777-query pass takes **195 updates**, with three explicit repeat
+prompts filling the final batch. No golden original is dropped. Weights and
+optimizer checkpoints are retained after 200, 400, and 600 completed prompts,
+and the final adapter after 777. Each milestone has a `completed_queries.json`
+receipt and is committed to the artifact Volume when complete. Use the 100-query
+v7 validation split to validate checkpoints; reserve test for final reporting.
+
+A training container runs for up to 22 training hours per segment. At an optimizer
+boundary it saves a resumable checkpoint and submits the next segment if the full
+pass is incomplete. The final `grpo_training.json` is written only when all 195
+updates are complete; earlier segments write `grpo_progress.json`.
 
 Queue automatic final evaluation separately:
 
@@ -68,5 +70,5 @@ round speedups above 1.1x. The report includes correctness/coverage, confirmed
 improvements, and geometric mean speedup with original-query fallback for failed
 or unverified rewrites. These are SQL execution speedups; model generation time
 is recorded separately. Test scores do not select or change the RL checkpoint.
-Results are saved under `ministral-sftall-iterative-grpo-a100-v1/test/` in the
+Results are saved under `ministral-sftall-iterative-grpo-golden-v1/test/` in the
 artifact Volume, including `evaluation_summary.json`.

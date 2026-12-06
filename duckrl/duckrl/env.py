@@ -34,6 +34,11 @@ import duckdb
 
 @dataclass
 class Config:
+    lazy_original_analysis: bool = False
+    max_cached_databases: int = 0
+    stream_results: bool = False
+    exact_disk_comparison: bool = False
+    allowed_read_directories: list[str] = field(default_factory=list)
     dev_db: str = ""
     timing_db: str = ""
     verify_dbs: list[str] = field(default_factory=list)
@@ -109,10 +114,14 @@ def _db(path: str) -> duckdb.DuckDBPyConnection:
     """One read-only, sandboxed connection per database file; callers use cursors."""
     with _DB_LOCK:
         if path not in _DB:
+            if CFG.max_cached_databases and len(_DB) >= CFG.max_cached_databases:
+                oldest = next(iter(_DB))
+                _DB.pop(oldest).close()
             con = duckdb.connect(path, read_only=True, config={
                 "threads": CFG.threads, "memory_limit": CFG.memory_limit})
             # Only the profiler may write files, and only here; then lock down.
-            con.execute(f"SET allowed_directories=['{_PROFILE_DIR}/']")
+            allowed = [_PROFILE_DIR + '/'] + CFG.allowed_read_directories
+            con.execute('SET allowed_directories=[' + ','.join("'" + p.replace("'", "''") + "'" for p in allowed) + ']')
             con.execute("SET enable_external_access=false")  # cannot be re-enabled
             _DB[path] = con
         return _DB[path]
@@ -151,7 +160,13 @@ def _run(cur, sql: str, timeout: float | None):
         timer.start()
     try:
         t0 = time.perf_counter()
-        rows = cur.execute(sql).fetchall()
+        cur.execute(sql)
+        if CFG.stream_results:
+            while cur.fetchmany(10000):
+                pass
+            rows = []
+        else:
+            rows = cur.fetchall()
         return rows, time.perf_counter() - t0
     finally:
         if timer is not None:
@@ -177,6 +192,13 @@ def _norm(v):
 
 
 def compare(cur, original: str, rewrite: str, ordered: bool, timeout: float | None):
+    if CFG.exact_disk_comparison:
+        from result_equivalence import compare_results
+        with tempfile.TemporaryDirectory(prefix='golden-grpo-equivalence-') as directory:
+            result = compare_results(cur, original, rewrite, directory)
+        status = result['equivalence_status']
+        return ('match' if status == 'equivalent' else 'mismatch' if status == 'different' else 'rew_error',
+                result['equivalence_reason'])
     """Returns (status, detail). status in {match, mismatch, orig_error, rew_error}."""
     try:
         a, _ = _run(cur, original, timeout)
@@ -567,6 +589,10 @@ class IterativeRewriteEnv(RewriteEnv):
         self.original = kwargs["sql"]
         self.task_id = str(kwargs["task_id"])
         self.analysis = str(kwargs.get("explain_analyze", "")).strip()
+        if not self.analysis and CFG.lazy_original_analysis:
+            from grpo_explain import analyze, bounded
+            with _db(task_dbs(self.task_id)['dev']).cursor() as cursor:
+                self.analysis = bounded(analyze(cursor, self.original, CFG.orig_timeout_s))
         if not self.analysis:
             raise ValueError("Iterative GRPO requires original EXPLAIN ANALYZE context")
         self.submitted = None
