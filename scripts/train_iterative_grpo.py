@@ -76,7 +76,6 @@ def iterative_tokenizer():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sft-adapter', type=Path, required=True)
     parser.add_argument('--max-steps', type=int, default=195)
     parser.add_argument('--golden-prepared-dir', type=Path, required=True)
     parser.add_argument('--resume-from-checkpoint', type=Path)
@@ -84,7 +83,7 @@ def main():
     parser.add_argument('--train-hours', type=float, default=8)
     parser.add_argument('--db-dir', type=Path, default=Path('/tmp/iterative-grpo-dbs'))
     parser.add_argument('--local-run-dir', type=Path, default=Path('/tmp/iterative-grpo-local'))
-    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/ministral-sftall-iterative-grpo-v1'))
+    parser.add_argument('--output-dir', type=Path, default=Path('/artifacts/ministral-base-iterative-grpo-golden-v1'))
     parser.add_argument('--lora-rank', type=int, default=16)
     parser.add_argument('--learning-rate', type=float, default=1e-5)
     parser.add_argument('--verification-workers', type=int, default=2)
@@ -94,7 +93,7 @@ def main():
 
     import torch
     from datasets import Dataset
-    from peft import PeftModel
+    from peft import LoraConfig, get_peft_model
     from transformers import AutoTokenizer, TrainerCallback
     from transformers import Mistral3ForConditionalGeneration
     from trl import GRPOConfig, GRPOTrainer
@@ -159,7 +158,10 @@ def main():
     # TRL's tool loop reads this from the top-level VLM config; Ministral stores
     # the language context limit inside text_config instead.
     model.config.max_position_embeddings = model.config.text_config.max_position_embeddings
-    model = PeftModel.from_pretrained(model, str(args.sft_adapter), is_trainable=True)
+    torch.manual_seed(0)
+    model = get_peft_model(model, LoraConfig(r=args.lora_rank, lora_alpha=2 * args.lora_rank,
+        lora_dropout=0.0, target_modules=r'.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)$',
+        task_type='CAUSAL_LM', bias='none'))
     model.config.use_cache = False
     model.config.text_config.use_cache = False
     model.print_trainable_parameters()
@@ -188,7 +190,8 @@ def main():
                     'optimizer_step': state.global_step,
                     'completed_training_prompts': min(state.global_step * PROMPTS_PER_UPDATE, real_prompt_count),
                     'rollouts_per_prompt': 4,
-                    'starting_adapter_sha256': checksum(args.sft_adapter / 'adapter_model.safetensors'),
+                    'starting_policy': 'pinned base model with fresh zero-delta LoRA',
+                    'starting_adapter_sha256': None,
                     'base_model': MODEL, 'base_revision': REVISION,
                     'validation_split': 'benchmarks/splits/v7/validation.jsonl',
                 }, indent=2) + '\n')
@@ -230,9 +233,10 @@ def main():
         adapter_dir = args.output_dir / 'adapter'
         trainer.model.save_pretrained(str(adapter_dir))
         receipt = {
-            'experiment': 'ministral-sftall-iterative-grpo-v1', 'model_id': MODEL,
+            'experiment': 'ministral-base-iterative-grpo-golden-v1', 'model_id': MODEL,
             'model_revision': REVISION, 'algorithm': 'GRPO',
-            'starting_adapter_sha256': checksum(args.sft_adapter / 'adapter_model.safetensors'),
+            'starting_policy': 'pinned base model with fresh zero-delta LoRA',
+                    'starting_adapter_sha256': None,
             'optimizer_steps': trainer.state.global_step, 'max_steps': args.max_steps,
             'train_seconds': time.monotonic() - started,
             'prompts_per_update': PROMPTS_PER_UPDATE, 'num_generations': 4,

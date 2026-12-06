@@ -24,8 +24,6 @@ image = (
           "HF_HOME": "/root/.cache/huggingface"})
     .add_local_dir(str(ROOT / "scripts"), remote_path=f"{REMOTE_ROOT}/scripts")
     .add_local_dir(str(ROOT / "duckrl"), remote_path=f"{REMOTE_ROOT}/duckrl")
-    .add_local_dir(str(ROOT / "benchmarks/results/ministral-effi-sft-l4/sftall/adapter"),
-                   remote_path="/sft-adapter")
     .add_local_dir(str(ROOT / "benchmarks/splits/v7"),
                    remote_path=f"{REMOTE_ROOT}/benchmarks/splits/v7")
 )
@@ -74,14 +72,13 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
         sys.executable, "-m", "torch.distributed.run",
         "--standalone", "--nnodes=1", f"--nproc-per-node={NODES}",
         f"{REMOTE_ROOT}/scripts/train_iterative_grpo.py",
-        "--sft-adapter", "/sft-adapter",
         "--golden-prepared-dir", "/golden",
         "--max-steps", str(max_steps), "--train-hours", str(train_hours),
-        "--output-dir", "/artifacts/ministral-sftall-iterative-grpo-golden-v1",
+        "--output-dir", "/artifacts/ministral-base-iterative-grpo-golden-v1",
         "--local-run-dir", "/tmp/iterative-grpo-local",
         "--db-dir", "/tmp/iterative-grpo-dbs",
     ]
-    checkpoint_root = Path('/artifacts/ministral-sftall-iterative-grpo-golden-v1/checkpoints')
+    checkpoint_root = Path('/artifacts/ministral-base-iterative-grpo-golden-v1/checkpoints')
     completed = sorted(checkpoint_root.glob('checkpoint-*/completed_queries.json'),
                        key=lambda p: int(p.parent.name.split('-')[-1]))
     if completed:
@@ -91,7 +88,7 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
     try:
         process = subprocess.Popen(command, cwd=REMOTE_ROOT)
         while process.poll() is None:
-            for marker in Path('/artifacts/ministral-sftall-iterative-grpo-golden-v1/checkpoints').glob(
+            for marker in Path('/artifacts/ministral-base-iterative-grpo-golden-v1/checkpoints').glob(
                     'checkpoint-*/completed_queries.json'):
                 if str(marker) not in committed:
                     artifacts.commit()
@@ -107,7 +104,7 @@ def train(max_steps: int = 195, train_hours: float = 22.0):
         artifacts.commit()
         model_cache.commit()
         print("Committed training artifacts and model cache", flush=True)
-        if not Path('/artifacts/ministral-sftall-iterative-grpo-golden-v1/grpo_training.json').exists():
+        if not Path('/artifacts/ministral-base-iterative-grpo-golden-v1/grpo_training.json').exists():
             print('Time segment finished; resuming full golden run from last checkpoint.', flush=True)
             train.spawn(max_steps=max_steps, train_hours=train_hours)
 
@@ -136,9 +133,7 @@ def preflight():
     tasks = load_tasks()
     prompt = tok.apply_chat_template(prompt_for('SELECT 1'), tools=tools, tokenize=False, add_generation_prompt=True)
     assert '[AVAILABLE_TOOLS]' in prompt
-    adapter_hash = hashlib.sha256(Path('/sft-adapter/adapter_model.safetensors').read_bytes()).hexdigest()
-    assert adapter_hash == '3534b9564be23eeec5e30c29cc9823744179af86918fb60e2b1572142baa1da7'
-    print(json.dumps({'preflight': 'passed', 'v7_golden_training_tasks': len(tasks), 'adapter_sha256': adapter_hash, 'parsed_tool_call': result}), flush=True)
+    print(json.dumps({'preflight': 'passed', 'v7_golden_training_tasks': len(tasks), 'starting_policy': 'base model, fresh RL adapter', 'parsed_tool_call': result}), flush=True)
     return 'passed'
 
 

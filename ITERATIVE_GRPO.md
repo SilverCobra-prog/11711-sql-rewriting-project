@@ -19,8 +19,9 @@ benchmark queries. It verifies split membership and excludes validation/test row
 Only original SQL and measured original-query context reach the policy; golden
 reference rewrites and review evidence are never supplied to generation or reward.
 
-Training continues the pinned Ministral 3 14B `sftall` LoRA adapter (244 verified
-Effi-SQL pairs), using BF16 base weights and a trainable adapter. Rollouts use TRL's
+Training starts from the pinned Ministral 3 14B base checkpoint with a fresh,
+zero-delta LoRA adapter (rank 16, alpha 32, seed 0). No SFT adapter or SFT-trained
+weights are loaded. Base weights stay in BF16; RL updates only the fresh adapter. Rollouts use TRL's
 colocated vLLM engine with tensor parallel size 1 on each of eight RTX PRO 6000 GPUs,
 a 40,960-token context limit, and engine sleep between generation and training.
 The base checkpoint path is pinned for both Transformers and vLLM. A separate
@@ -70,5 +71,5 @@ round speedups above 1.1x. The report includes correctness/coverage, confirmed
 improvements, and geometric mean speedup with original-query fallback for failed
 or unverified rewrites. These are SQL execution speedups; model generation time
 is recorded separately. Test scores do not select or change the RL checkpoint.
-Results are saved under `ministral-sftall-iterative-grpo-golden-v1/test/` in the
+Results are saved under `ministral-base-iterative-grpo-golden-v1/test/` in the
 artifact Volume, including `evaluation_summary.json`.

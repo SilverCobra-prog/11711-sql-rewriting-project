@@ -1,4 +1,4 @@
-"""Measure Ministral SFT rollouts and audit live vLLM adapter synchronization."""
+"""Measure Ministral base rollouts and audit live vLLM adapter synchronization."""
 import json
 from pathlib import Path
 import time
@@ -8,7 +8,7 @@ def main():
     import torch
     from accelerate import Accelerator
     from huggingface_hub import snapshot_download
-    from peft import PeftModel
+    from peft import LoraConfig, get_peft_model
     from transformers import Mistral3ForConditionalGeneration
     from trl.generation.vllm_generation import VLLMGeneration
     from ministral_sft_common import MODEL, REVISION, DOWNLOAD_IGNORE
@@ -18,7 +18,10 @@ def main():
     base = snapshot_download(MODEL, revision=REVISION, ignore_patterns=DOWNLOAD_IGNORE)
     model = Mistral3ForConditionalGeneration.from_pretrained(base, dtype=torch.bfloat16,
         device_map={'': accelerator.local_process_index}, attn_implementation='sdpa')
-    model = PeftModel.from_pretrained(model, '/sft-adapter', is_trainable=True)
+    torch.manual_seed(0)
+    model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.0,
+        target_modules=r'.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)$',
+        task_type='CAUSAL_LM', bias='none'))
     model.eval()
     tok = iterative_tokenizer()
     tasks = [r for r in load_tasks() if r['schema'] == 'tpch'][:2]
@@ -64,7 +67,7 @@ def main():
         expected = expected_q[0]
         actual = loaded_weight[:expected.shape[0]]
         if not torch.equal(expected, actual):
-            raise AssertionError(f'Live vLLM Q projection differs from merged SFT policy: {loaded_name}')
+            raise AssertionError(f'Live vLLM Q projection differs from merged RL policy: {loaded_name}')
         return actual.detach().clone()
     original = audit()
     with torch.no_grad():
