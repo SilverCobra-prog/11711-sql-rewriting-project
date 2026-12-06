@@ -44,6 +44,14 @@ and logs in the `sql-rewriting-iterative-grpo-artifacts` Modal Volume. The eight
 training limit is checked at optimizer boundaries, so an in-flight step may run
 past it. A failed startup must not be reported as completed training.
 
+Adapter checkpoints are retained every 200 completed training prompts (50 optimizer
+steps with the current batch). The four sampled GRPO trajectories per prompt do
+not count as four separate training prompts. Each checkpoint has a
+`completed_queries.json` receipt and is committed to the artifact Volume as soon
+as it is complete, so it can be loaded on the pinned base for validation on the
+100 held-out v7 validation queries. Checkpoints are not rotated away. The default
+50-step run reaches one 200-prompt milestone; the final adapter is also saved.
+
 Queue automatic final evaluation separately:
 
 ```sh

@@ -17,6 +17,7 @@ from grpo_common import (BASE, assert_no_held_out_overlap,
     checksum, digest, held_out_signatures, read_jsonl)
 
 PROMPTS_PER_UPDATE = 4  # four Modal workers x one prompt each
+CHECKPOINT_EVERY_PROMPTS = 200
 MAX_REWRITE_ATTEMPTS = 3
 MAX_TOOL_CALLING_ITERATIONS = 7  # 3 x (profile + result check), then submit
 MAX_COMPLETION_LENGTH = 8192
@@ -204,6 +205,19 @@ def main():
                 control.should_training_stop = True
             return control
 
+        def on_save(self, trainer_args, state, control, **kwargs):
+            if torch.distributed.get_rank() == 0:
+                checkpoint = Path(trainer_args.output_dir) / f'checkpoint-{state.global_step}'
+                (checkpoint / 'completed_queries.json').write_text(json.dumps({
+                    'optimizer_step': state.global_step,
+                    'completed_training_prompts': state.global_step * PROMPTS_PER_UPDATE,
+                    'rollouts_per_prompt': 4,
+                    'starting_adapter_sha256': checksum(args.sft_adapter / 'adapter_model.safetensors'),
+                    'base_model': MODEL, 'base_revision': REVISION,
+                    'validation_split': 'benchmarks/splits/v7/validation.jsonl',
+                }, indent=2) + '\n')
+            return control
+
     def final_submission_reward(environments, **kwargs):
         rewards = env.reward_env(environments, **kwargs)
         with (args.output_dir / f'final_rewards_rank{local_rank}.jsonl').open('a') as stream:
@@ -224,7 +238,8 @@ def main():
         learning_rate=args.learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=args.max_steps, bf16=True, gradient_checkpointing=True,
         use_vllm=False, logging_steps=1, log_completions=False, report_to='none',
-        save_strategy='steps', save_steps=10, save_total_limit=2,
+        save_strategy='steps', save_steps=CHECKPOINT_EVERY_PROMPTS // PROMPTS_PER_UPDATE,
+        save_total_limit=None,
         remove_unused_columns=False)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset,
         processing_class=tokenizer, callbacks=[ProgressCallback()],

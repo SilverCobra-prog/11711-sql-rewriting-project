@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 import modal
 
@@ -54,8 +55,19 @@ def train(max_steps: int = 50, train_hours: float = 8.0):
         "--db-dir", "/tmp/iterative-grpo-dbs",
     ]
     print(f"Starting {NODES} workers on A100 80GB GPUs", flush=True)
+    committed = set()
     try:
-        subprocess.run(command, cwd=REMOTE_ROOT, check=True)
+        process = subprocess.Popen(command, cwd=REMOTE_ROOT)
+        while process.poll() is None:
+            for marker in Path('/artifacts/ministral-sftall-iterative-grpo-a100-v1/checkpoints').glob(
+                    'checkpoint-*/completed_queries.json'):
+                if str(marker) not in committed:
+                    artifacts.commit()
+                    committed.add(str(marker))
+                    print(f'Published validation checkpoint: {marker.parent}', flush=True)
+            time.sleep(5)
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, command)
     finally:
         if rank == 0:
             artifacts.commit()
