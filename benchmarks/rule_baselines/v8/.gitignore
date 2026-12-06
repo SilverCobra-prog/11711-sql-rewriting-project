@@ -1,1 +1,4 @@
 *.log
+*/preparation/
+*/status.json
+*/pipeline.json

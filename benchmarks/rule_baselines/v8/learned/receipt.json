@@ -1,0 +1,39 @@
+{
+  "baseline": "learned",
+  "jar_sha256": "7e3539cfa38d776b07627300e34548533eddace614a5c7f98a43c0d61aa128e0",
+  "split_hashes": {
+    "ood_test": "7e6a0a1d87f6c9223538be07084b43b4285ec0153cebbdb2abdbc6e73b0326ca"
+  },
+  "generation_timeout": 60,
+  "learned_mcts_budget": 20,
+  "settings": {
+    "baseline": "learned",
+    "jar": "/private/tmp/sql-rule-baselines/learned-runtime.jar",
+    "source_root": null,
+    "phase": "generate",
+    "generation_timeout": 60,
+    "threshold": 1.1,
+    "repeats": 5,
+    "threads": 2,
+    "equivalence_timeout": 300,
+    "timing_timeout": 300,
+    "setup_timeout": 120,
+    "memory_limit": "12GB",
+    "limit": null,
+    "allow_empty_results": false
+  },
+  "started_utc": "2026-12-06T21:58:47.541947+00:00",
+  "generation_complete": true,
+  "generation_counts": {
+    "generated": 251,
+    "generation_error": 19,
+    "generation_timeout": 1
+  },
+  "evaluation_complete": false,
+  "evaluated_queries": 59,
+  "evaluation_status": "cancelled_by_user",
+  "notes": [
+    "First generation query was a smoke test with identical settings; full generation resumed from it.",
+    "Evaluation cancelled at user request to switch to LLM-R2. In-progress evaluation was discarded; finished records preserved."
+  ]
+}

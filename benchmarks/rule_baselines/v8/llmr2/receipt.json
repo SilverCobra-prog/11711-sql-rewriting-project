@@ -1,0 +1,32 @@
+{
+  "model": "mistral.ministral-3-14b-instruct",
+  "region": "us-east-2",
+  "method": "LLM-R2 sentbert Bedrock/DuckDB adaptation",
+  "source_commit": "91ba530b45b1353d6d2cc45d816dfefc34dbad92",
+  "selector_checkpoint_sha256": null,
+  "test_sha256": "7e6a0a1d87f6c9223538be07084b43b4285ec0153cebbdb2abdbc6e73b0326ca",
+  "queries": 271,
+  "demonstrations": 3780,
+  "demonstration_filter_counts": {
+    "excluded_heldout_or_unparseable": 4565,
+    "invalid_rules": 3111
+  },
+  "prompt_demonstrations": 1,
+  "temperature": 0,
+  "max_tokens": 1024,
+  "demonstration_domains": "dataset-specific pools; TPC-DS uses DSB pool (shared schema)",
+  "pool_limit": null,
+  "selector": "sentbert",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_weights_sha256": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db",
+  "ranking": "descending cosine similarity, released sentbert variant",
+  "contrastive_checkpoint_status": "incompatible with released encoder: missing mlp_c/fc1/fc2, unexpected ffn; not used in sentbert variant",
+  "adaptations": [
+    "Bedrock Ministral replaces GPT-3.5-Turbo",
+    "DuckDB execution and catalog schemas",
+    "public demonstration originals filtered for literal-normalized heldout AST overlap",
+    "native SQL retained without upstream reserved-word renaming",
+    "released rule application via JPype; no PostgreSQL equivalence checker",
+    "unknown types/decimal precision follow released Java schema handling; exact DuckDB check required"
+  ]
+}

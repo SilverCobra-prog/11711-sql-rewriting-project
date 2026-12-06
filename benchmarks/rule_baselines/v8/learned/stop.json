@@ -1,0 +1,6 @@
+{
+  "status": "cancelled_by_user",
+  "completed_evaluations": 59,
+  "generation_requests": 271,
+  "reason": "User requested switching to LLM-R2; no further LearnedRewrite evaluation."
+}

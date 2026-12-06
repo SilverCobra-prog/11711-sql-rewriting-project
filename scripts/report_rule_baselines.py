@@ -1,6 +1,7 @@
 """Regenerate the human-readable report from complete, query-level run journals."""
 import json
 from pathlib import Path
+import statistics
 
 from evaluate_ministral_sft import summarize
 from manual_pass_harness import read_jsonl
@@ -51,9 +52,16 @@ def main():
             raise ValueError('ID test queries must not be evaluated')
         complete = len(records) == 271
         if not complete:
-            lines.append(f'| {name} | Pending/in progress | {len(records)}/271 | — | — | — | — |')
+            stopped = (DIRECTORY / name / 'stop.json').exists()
+            state = 'Cancelled by user' if stopped else 'Pending/in progress'
+            lines.append(f'| {name} | {state} | {len(records)}/271 | — | — | — | — |')
             continue
         summary = summarize(records)
+        for split, stats in summary.items():
+            speeds = [r['paired_speedup'] for r in records if r['eval_set'] == split
+                      and r['status'] in {'qualified', 'below_threshold', 'not_confirmed', 'confirmation_error'}
+                      and r.get('paired_speedup')]
+            stats['median_paired_speedup_equivalent_changed'] = statistics.median(speeds) if speeds else None
         (path.parent / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
         for split, stats in summary.items():
             fmt = lambda x: f'{x:.4f}×' if x is not None else '—'
@@ -71,8 +79,17 @@ def main():
               'one search worker, seven operator rule groups, released Calcite internal cost. '
               'This does not reproduce the paper’s learned PostgreSQL cost estimator. Upstream '
               'Java tie-breaking is unseeded.',
-              '- **LLM-R² / R-Bot:** Bedrock adaptations are pending; results are not inferred '
-              'from the other baselines.', '',
+              '- **LLM-R² (SentBERT, Bedrock adaptation):** released `method=sentbert` retrieval, '
+              'MiniLM-L6-v2 CPU embeddings, one nearest public demonstration from the corresponding '
+              'dataset pool (TPC-DS uses DSB), released rule-selection prompt and sequential Hep '
+              'rule application. Bedrock Ministral replaces GPT-3.5-Turbo. Public demonstration '
+              'originals matching held-out literal-normalized SQL ASTs are excluded. Rewritten '
+              'reference SQL is not provided to the model. This does not claim full template '
+              'disjointness or unknown pretraining disjointness. The public contrastive weights '
+              'are incompatible with the public encoder (missing `mlp_c`/`fc1`/`fc2`, unexpected '
+              '`ffn` layers), so that selector is not used; this is the released SentBERT variant '
+              'rather than the paper’s full contrastive system.',
+              '- **R-Bot:** pending; results are not inferred from other baselines.', '',
               'Pinned source commits, runtime JAR checksums and removed stale signature metadata '
               'are recorded in [sources.json](benchmarks/rule_baselines/v8/sources.json). '
               'No Java bytecode is modified. Each baseline directory contains generation and '

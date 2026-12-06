@@ -94,10 +94,13 @@ class Worker:
     def request(self, req):
         if self.process is None:
             self.log = (self.directory / 'java.stderr.log').open('a')
+            source_root = self.args.source_root or self.args.jar.parent
+            cwd = (source_root / 'LearnedRewrite' if self.args.baseline == 'learned'
+                   else source_root / 'LLM-R2/src' if self.args.baseline == 'llmr2' else ROOT)
             self.process = subprocess.Popen([sys.executable, str(ROOT / 'scripts/rule_baseline_worker.py'),
                                              '--jar', str(self.args.jar), '--engine', self.args.baseline],
                                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=self.log, text=True, bufsize=1)
+                                            stderr=self.log, text=True, bufsize=1, cwd=cwd)
         start = time.monotonic()
         self.process.stdin.write(json.dumps(req) + '\n')
         self.process.stdin.flush()
@@ -118,8 +121,9 @@ class Worker:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--baseline', choices=['calcite', 'learned'], required=True)
+    parser.add_argument('--baseline', choices=['calcite', 'learned', 'llmr2'], required=True)
     parser.add_argument('--jar', type=Path, required=True)
+    parser.add_argument('--source-root', type=Path, help='Parent of the pinned upstream checkouts; defaults to JAR parent')
     parser.add_argument('--phase', choices=['generate', 'evaluate'], required=True)
     parser.add_argument('--generation-timeout', type=int, default=60)
     parser.add_argument('--threshold', type=float, default=1.1)
@@ -132,6 +136,8 @@ def main():
     parser.add_argument('--limit', type=int)
     args = parser.parse_args()
     args.allow_empty_results = False
+    if args.baseline == 'llmr2' and args.phase == 'generate':
+        parser.error('Use run_llmr2_bedrock.py for LLM-guided generation')
     split = ROOT / 'benchmarks/splits/v8'
     rows = [{**r, 'eval_set': name} for name in ('ood_test',)
             for r in harness.read_jsonl(split / (name + '.jsonl'))]

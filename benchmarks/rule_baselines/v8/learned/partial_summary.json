@@ -1,0 +1,29 @@
+{
+  "complete": false,
+  "evaluated_queries": 59,
+  "total_queries": 271,
+  "status": "cancelled_by_user",
+  "partial_metrics": {
+    "ood_test": {
+      "queries": 59,
+      "status_counts": {
+        "not_equivalent": 7,
+        "below_threshold": 20,
+        "empty_result_unverifiable": 9,
+        "generation_error": 13,
+        "not_confirmed": 1,
+        "not_verified": 3,
+        "qualified": 1,
+        "unchanged": 2,
+        "timing_error": 1,
+        "equivalence_timeout": 2
+      },
+      "equivalent_changed": 22,
+      "unchanged_copies": 2,
+      "qualified_over_1.1x_both_rounds": 1,
+      "geomean_paired_speedup_equivalent_changed": 0.1895695071194981,
+      "median_paired_speedup_equivalent_changed": 0.18273677197299343,
+      "geomean_speedup_with_original_fallback": 0.5378898285251654
+    }
+  }
+}
