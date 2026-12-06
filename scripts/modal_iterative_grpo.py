@@ -36,9 +36,9 @@ model_cache = modal.Volume.from_name(MODEL_VOLUME, create_if_missing=True)
 
 @app.function(
     image=image,
-    gpu="RTX-PRO-6000:8",
+    gpu="A100-80GB:8",
     timeout=12 * 60 * 60,
-    cpu=8, memory=32768,
+    cpu=16, memory=65536,
     volumes={"/artifacts": artifacts, "/root/.cache/huggingface": model_cache},
 )
 def train(max_steps: int = 50, train_hours: float = 8.0):
@@ -49,11 +49,11 @@ def train(max_steps: int = 50, train_hours: float = 8.0):
         f"{REMOTE_ROOT}/scripts/train_iterative_grpo.py",
         "--sft-adapter", "/sft-adapter",
         "--max-steps", str(max_steps), "--train-hours", str(train_hours),
-        "--output-dir", "/artifacts/ministral-sftall-iterative-grpo-v1",
+        "--output-dir", "/artifacts/ministral-sftall-iterative-grpo-a100-v1",
         "--local-run-dir", "/tmp/iterative-grpo-local",
         "--db-dir", "/tmp/iterative-grpo-dbs",
     ]
-    print(f"Starting rank {rank}/{NODES} on RTX PRO 6000", flush=True)
+    print(f"Starting {NODES} workers on A100 80GB GPUs", flush=True)
     try:
         subprocess.run(command, cwd=REMOTE_ROOT, check=True)
     finally:

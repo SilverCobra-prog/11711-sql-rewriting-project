@@ -32,7 +32,7 @@ them before training. Candidate databases are local to each rank. The training
 worker is configured for Transformers generation (`use_vllm=False`); it does not
 claim a measured vLLM speedup.
 
-Launch on Modal with eight RTX PRO 6000 GPUs in one container:
+Launch on Modal with eight A100 80GB GPUs in one container:
 
 ```sh
 modal run --detach scripts/modal_iterative_grpo.py --max-steps 50 --train-hours 8
@@ -43,3 +43,22 @@ CPU. Training uses the supplied `sftall/adapter` directory, and saves checkpoint
 and logs in the `sql-rewriting-iterative-grpo-artifacts` Modal Volume. The eight-hour
 training limit is checked at optimizer boundaries, so an in-flight step may run
 past it. A failed startup must not be reported as completed training.
+
+Queue automatic final evaluation separately:
+
+```sh
+modal run --detach scripts/modal_grpo_test.py
+```
+
+The CPU coordinator waits for the completed A100 run's receipt and final adapter.
+It then uses one A100 to merge the adapter and generate one greedy SQL rewrite
+per query with the existing SFT evaluation prompt, without tool feedback. It uses
+the 271 v7 OOD test queries (Effi-SQL excluded), not validation. DuckDB evaluation
+runs on CPU using the frozen benchmark databases: exact result comparison,
+five alternating paired timing repetitions, and a confirmation round for first
+round speedups above 1.1x. The report includes correctness/coverage, confirmed
+improvements, and geometric mean speedup with original-query fallback for failed
+or unverified rewrites. These are SQL execution speedups; model generation time
+is recorded separately. Test scores do not select or change the RL checkpoint.
+Results are saved under `ministral-sftall-iterative-grpo-a100-v1/test/` in the
+artifact Volume, including `evaluation_summary.json`.
