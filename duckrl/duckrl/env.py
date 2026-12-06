@@ -64,6 +64,12 @@ class Config:
 
 
 BAD_OUTPUT_REWARD = -2.0
+ITERATIVE_REWARD_SETTINGS = {
+    "trivial_penalty": 1.0,
+    "same_plan_penalty": 1.0,
+    "bonus_requires_benefit": False,
+    "resource_benefit_min": 0.1,
+}
 
 CFG = Config()
 # Optional per-task databases: task_id -> {"dev": path, "timing": path, "verify": [paths]}.
@@ -82,6 +88,11 @@ _SCORE_CACHE: dict[tuple[str, str, str], tuple[float, str]] = {}
 def configure(**kw) -> None:
     for k, v in kw.items():
         setattr(CFG, k, v)
+
+
+def configure_iterative_reward() -> None:
+    """Use the iterative-run reward: same AST or physical plan scores exactly -1."""
+    configure(**ITERATIVE_REWARD_SETTINGS)
 
 
 def register_task_dbs(task_id: str, dev: str, timing: str, verify: list[str]) -> None:
@@ -536,6 +547,57 @@ class RewriteEnv:
         self.submitted = sql
         self.reward, self.outcome = score(self.task_id, self.original, sql)
         return "Submitted."
+
+
+class IterativeRewriteEnv(RewriteEnv):
+    """Three candidate revisions with original EXPLAIN ANALYZE held in context.
+
+    Each episode may inspect at most three distinct SQL candidates using
+    ``profile_query`` and ``check_results``. Those calls provide feedback only;
+    the GRPO reward is computed once, for the final submitted SQL against the
+    original query. Dataset rows must include ``sql``, ``task_id`` and
+    ``explain_analyze``.
+    """
+
+    max_rewrite_attempts = 3
+    max_candidate_tool_calls = 6
+
+    def reset(self, **kwargs) -> str:
+        configure_iterative_reward()
+        self.original = kwargs["sql"]
+        self.task_id = str(kwargs["task_id"])
+        self.analysis = str(kwargs.get("explain_analyze", "")).strip()
+        if not self.analysis:
+            raise ValueError("Iterative GRPO requires original EXPLAIN ANALYZE context")
+        self.submitted = None
+        self.calls = 0
+        self.reward, self.outcome = 0.0, ""
+        self._candidate_sql = set()
+        self._cur = _db(task_dbs(self.task_id)["dev"]).cursor()
+        return "Original query EXPLAIN ANALYZE (fixed context):\n" + self.analysis
+
+    def _guard(self, sql: str):
+        if self.submitted is not None:
+            raise ValueError("Episode over: you already submitted.")
+        candidate = sql.strip().rstrip(";").strip()
+        if candidate not in self._candidate_sql:
+            if len(self._candidate_sql) >= self.max_rewrite_attempts:
+                raise ValueError("Three rewrite attempts used. Submit one inspected candidate now.")
+            self._candidate_sql.add(candidate)
+        if self.calls >= self.max_candidate_tool_calls:
+            raise ValueError("Candidate inspection budget exhausted. Call submit now.")
+        super()._guard(sql)
+
+    def submit(self, sql: str) -> str:
+        if self.submitted is not None:
+            raise ValueError("Episode over: you already submitted.")
+        candidate = sql.strip().rstrip(";").strip()
+        original = self.original.strip().rstrip(";").strip()
+        if candidate != original and candidate not in self._candidate_sql:
+            self.submitted = sql
+            self.reward, self.outcome = BAD_OUTPUT_REWARD, "uninspected_submission"
+            return "Rejected: final SQL was not inspected. Episode closed with a -2 reward."
+        return super().submit(sql)
 
 
 def reward_env(environments, **kwargs) -> list[float]:
