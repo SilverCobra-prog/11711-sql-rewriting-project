@@ -1,0 +1,23 @@
+{
+  "val_qwen_zeroshot": {
+    "golden_val100": {
+      "queries": 100,
+      "status_counts": {
+        "unchanged": 46,
+        "not_equivalent": 9,
+        "empty_result_unverifiable": 9,
+        "not_verified": 14,
+        "below_threshold": 15,
+        "qualified": 5,
+        "not_confirmed": 1,
+        "no_usable_sql": 1
+      },
+      "equivalent_changed": 21,
+      "unchanged_copies": 46,
+      "qualified_over_1.1x_both_rounds": 5,
+      "geomean_paired_speedup_equivalent_changed": 1.0879486396945626,
+      "median_paired_speedup_equivalent_changed": 0.9956951812339243,
+      "geomean_speedup_with_original_fallback": 1.0178593318055051
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "model": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "quantization": "bitsandbytes-nf4-double-quant",
+  "compute_dtype": "float16",
+  "decoding": "greedy",
+  "max_new_tokens": 8192,
+  "enable_thinking": false,
+  "context_limit": 32768,
+  "max_prompt_tokens": 2726,
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "software": {
+    "torch": "2.11.0+cu128",
+    "transformers": "5.24.1",
+    "accelerate": "1.16.0",
+    "bitsandbytes": "0.50.2"
+  },
+  "engine": "transformers.generate",
+  "protocol_source": "scripts/colab_zero_shot.py",
+  "eval_file": "eval_golden_val100.jsonl"
+}
