@@ -57,9 +57,14 @@ def iterative_tokenizer():
     tokenizer = AutoTokenizer.from_pretrained(MODEL, revision=REVISION, padding_side='left', fix_mistral_regex=True)
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
+    # The parser reads the decoded prefix + new tokens and keeps only what follows the LAST
+    # anchor. After a tool round TRL passes the whole rollout as the prefix, and Ministral's
+    # template never writes another [/INST] (results go in [TOOL_RESULTS]...[/TOOL_RESULTS]),
+    # so with '[/INST]' alone every earlier tool call was parsed, and executed, again on each
+    # later turn. Anchoring on [/TOOL_RESULTS] too makes each turn parse only its own output.
     tokenizer.response_template = {
         'defaults': {'role': 'assistant'},
-        'start_anchor': '[/INST]',
+        'start_anchor': ['[/INST]', '[/TOOL_RESULTS]'],
         'fields': {
             'tool_calls': {
                 'open_pattern': r'\[TOOL_CALLS\](?P<name>[^\[]+)\[ARGS\]',
