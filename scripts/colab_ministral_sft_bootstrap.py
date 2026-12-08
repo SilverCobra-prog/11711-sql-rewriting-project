@@ -1,7 +1,7 @@
 """Colab VM orchestrator for the Ministral Effi-SQL SFT experiments.
 
 run_colab_ministral_sft.py prepends BUNDLE_BASE64, BUNDLE_SHA256, EXPERIMENTS, SMOKE,
-EXPECTED_GPU, SERVE_QUANTIZATION and ADAPTERS, then runs this file detached on the VM. Phases:
+EXPECTED_GPU, SERVE_QUANTIZATION, TRAIN_QUANTIZATION, ADAPTERS and DATABASES, then runs this file detached on the VM. Phases:
   extract -> install -> download -> for each experiment: [train | iterative GRPO | uploaded adapter -> merge]
   -> generate -> package
 An experiment with 'adapter' reuses an adapter trained earlier: the bootstrap prints
@@ -36,6 +36,10 @@ ENV.update(VLLM_WORKER_MULTIPROC_METHOD='spawn', VLLM_NO_USAGE_STATS='1', HF_HUB
            HF_HUB_DISABLE_PROGRESS_BARS='1', TOKENIZERS_PARALLELISM='false', HF_HUB_ENABLE_HF_TRANSFER='1',
            PYTHONPATH=str(REPO / 'scripts') + ':' + str(REPO / 'duckrl'))
 ENV['PATH'] = str(VENV / 'bin') + ':/usr/local/cuda/bin:' + ENV.get('PATH', '')
+# FlashInfer's top-k/top-p sampler is compiled on first use, and the venv's pip nvcc does not match
+# its bundled CUDA headers (the build fails on an A100). vLLM's PyTorch sampler needs no build and
+# gives the same greedy decoding.
+ENV['VLLM_USE_FLASHINFER_SAMPLER'] = '0'
 # Same inference/training stack as the GRPO runs on Colab A100 (vLLM 0.34 + torch 2.14 +
 # transformers 5.22.2 + PEFT 0.21.3 + bitsandbytes 0.50.2), which supports Mistral3 / Ministral 3.
 PACKAGES = ['vllm==0.34.0', 'torch==2.14.0', 'transformers==5.22.2', 'peft==0.21.3', 'bitsandbytes==0.50.2',
@@ -149,7 +153,7 @@ def experiment(name):
         progress(**{name: 'iterative grpo'})
         run('iterative-grpo', '--model-dir', MODEL_DIR, '--query-set', REPO / common.RL_QUERY_SET,
             '--prepared-dir', Path('/content/golden-rl'), '--out', folder, '--penalty', spec['iterative_penalty'],
-            '--experiment', name, '--train-hours', common.RL_TRAIN_HOURS,
+            '--experiment', name, '--train-hours', common.RL_TRAIN_HOURS, '--quantization', TRAIN_QUANTIZATION,
             *(['--limit', 8] if SMOKE else []), log=f'{name}.log')   # smoke: 8 queries = 2 updates
         progress(**{name: 'merging'})
         serve = Path('/content/merged') / name

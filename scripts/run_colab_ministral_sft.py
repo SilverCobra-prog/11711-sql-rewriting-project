@@ -77,6 +77,12 @@ class Controller:
         self.log = self.work / 'runtime.log'
         self.status_path = self.work / 'status.json'
         self.serve_quantization = 'fp8' if args.gpu == 'L4' else 'none'
+        # Iterative GRPO: BF16 training next to BF16 vLLM needs 80-96 GB (G4, H100); a 40 GB A100
+        # trains QLoRA (NF4 base, vLLM in-flight 4-bit); a 24 GB L4 has room for neither.
+        self.train_quantization = 'nf4' if args.gpu == 'A100' else 'none'
+        if args.gpu == 'L4' and any(common.EXPERIMENTS[n].get('iterative_penalty') is not None
+                                    for n in args.experiments):
+            raise ValueError('iterative GRPO does not fit a 24 GB L4; use A100 (QLoRA), H100 or G4')
         self.adapters = {}   # source experiment -> {file name: sha256}, for experiments that reuse one
         for name in args.experiments:
             source = common.EXPERIMENTS[name].get('adapter')
@@ -208,6 +214,7 @@ class Controller:
         source = (f'BUNDLE_BASE64={base64.b64encode(raw).decode()!r}\nBUNDLE_SHA256={sha!r}\n'
                   f'EXPERIMENTS={self.args.experiments!r}\nSMOKE={self.args.smoke!r}\n'
                   f'EXPECTED_GPU={GPU_NAMES[self.args.gpu]!r}\nSERVE_QUANTIZATION={self.serve_quantization!r}\n'
+                  f'TRAIN_QUANTIZATION={self.train_quantization!r}\n'
                   f'ADAPTERS={self.adapters!r}\nDATABASES={self.databases()!r}\n' +
                   (ROOT / 'scripts/colab_ministral_sft_bootstrap.py').read_text(encoding='utf-8'))
         path = self.work / 'launch_detached.py'
@@ -299,8 +306,8 @@ def main():
     parser.add_argument('--max-hours', type=float, default=6.0, help='give up and stop the session after this')
     parser.add_argument('--gpu', choices=tuple(GPU_NAMES), default='A100',
                         help='A100/H100/G4 serve in BF16; L4 (24 GB) serves every experiment with FP8 weights. '
-                             'Iterative GRPO (rl100_*) trains a BF16 14B model next to vLLM: use G4 (RTX PRO 6000, '
-                             '96 GB, as in the original 8-GPU run) or H100')
+                             'Iterative GRPO (rl100_*) trains BF16 next to vLLM on G4 (RTX PRO 6000, 96 GB, as in '
+                             'the original 8-GPU run) or H100, and QLoRA (NF4) on a 40 GB A100')
     parser.add_argument('--tag', help='separate Colab session and results folder (benchmarks/results/ministral-<tag>[-smoke][-l4]); '
                         'lets several runs go in parallel, e.g. one GRPO reward variant each')
     parser.add_argument('--adapters-dir', type=Path, default=ROOT / 'benchmarks/results/ministral-effi-sft-l4',

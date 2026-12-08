@@ -21,9 +21,12 @@ Phases:
      set: equivalence rate, equivalent rewrites, faster/slower, >1.1x, median and geometric
      mean speedup over equivalent rewrites, and total time reduction 100 * (O - R) / R.
 
-A G4 (RTX PRO 6000, 96 GB) is the GPU the original 8-GPU run used per process; one holds the
-BF16 model for training plus vLLM for rollouts. Colab compute units are spent: expect several
-hours per variant. Run a smoke test first (2 updates on 8 queries, 4 queries per eval set):
+The default GPU is a 40 GB A100: QLoRA training (NF4 base, BF16 LoRA) next to a colocated vLLM
+serving the same weights as online FP8, reloaded after every update (train_iterative_grpo.py
+--quantization nf4). About 10 minutes per update, so about 4 hours of training per variant.
+--gpu G4 or H100 trains in BF16 as the original 8-GPU run did per process. Colab gives this
+account one A100 session at a time; use --concurrency 1 there. Run a smoke test first (2 updates
+on 8 queries, 4 queries per eval set):
 
     python scripts/run_rl_penalty_sweep.py --smoke
     python scripts/run_rl_penalty_sweep.py                    # all three, in parallel
@@ -65,6 +68,7 @@ def train_on_colab(args):
             command = ['uvx', '--from', 'google-colab-cli', 'python', str(ROOT / 'scripts/run_colab_ministral_sft.py'),
                        '--gpu', args.gpu, '--tag', name.replace('_', '-'), '--experiments', name,
                        '--max-hours', str(args.max_hours), '--aws-profile', args.aws_profile,
+                       '--allocation-retries', str(args.allocation_retries),
                        *(['--smoke'] if args.smoke else [])]
             log = (work / 'controller.log').open('a')
             print(f'{name}: launching on a Colab {args.gpu}; log {work / "controller.log"}', flush=True)
@@ -128,11 +132,14 @@ def report(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--experiments', default=','.join(VARIANTS))
-    parser.add_argument('--gpu', choices=('G4', 'H100'), default='G4')
+    parser.add_argument('--gpu', choices=('A100', 'G4', 'H100'), default='A100',
+                        help='A100 (40 GB): QLoRA, NF4 base and 4-bit vLLM rollouts; G4/H100: BF16 as checkpoint 185')
     parser.add_argument('--concurrency', type=int, default=3, help='Colab sessions at once (one variant each)')
     parser.add_argument('--max-hours', type=float, default=23.5, help='per Colab session; training stops at 20 h')
     parser.add_argument('--smoke', action='store_true', help='2 updates on 8 queries; 4 queries per eval set')
     parser.add_argument('--aws-profile', default='sqlrw3', help='AWS profile that can read the benchmark databases')
+    parser.add_argument('--allocation-retries', type=int, default=40,
+                        help='retries while Colab has no GPU (HTTP 503), 2-10 min apart; 40 is about 6.5 h')
     parser.add_argument('--skip-colab', action='store_true', help='only evaluate and report downloaded results')
     parser.add_argument('--skip-eval', action='store_true', help='only run the Colab phase')
     args = parser.parse_args()

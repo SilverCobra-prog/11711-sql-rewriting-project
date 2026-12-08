@@ -79,6 +79,64 @@ def iterative_tokenizer():
     return tokenizer
 
 
+def patch_trl_vllm_fp8_rollouts():
+    """Serve QLoRA rollouts from the colocated vLLM as online FP8, synced through vLLM's reload.
+
+    TRL would start vLLM with in-flight bitsandbytes 4-bit and push the merged NF4 parameters as
+    they are (packed 4-bit bytes), but vLLM 0.34 no longer has bitsandbytes. Instead vLLM starts as
+    online per-tensor FP8 (14 GB of weights; Marlin W8A16 kernels on an A100), and every sync sends
+    each linear weight as BF16 dequant(NF4) + LoRA delta, without merging into (and re-rounding)
+    the NF4 base, inside vLLM's layerwise reload, which re-quantizes each layer once all of its
+    weights have arrived.
+    """
+    import bitsandbytes as bnb
+    from peft.tuners.lora import LoraLayer
+    import torch
+    from trl.generation import vllm_generation as tv
+
+    tv.is_bitsandbytes_available = lambda: False   # no quantization='bitsandbytes'
+    _LLM = tv.LLM
+    # vLLM 0.34's extensible KV cache caps torch's allocator for the whole process (about 29 GiB of
+    # 40 here), which starves the trainer sharing the process even while vLLM sleeps; a plain KV
+    # cache is released on sleep and leaves training the rest of the GPU.
+    tv.LLM = lambda *a, **kw: _LLM(*a, **{**kw, 'quantization': 'fp8_per_tensor',
+                                          'enable_extensible_kv_cache': False})
+    # Level 1 keeps a CPU copy of every weight and buffer through the optimizer step instead of
+    # discarding them (level 2), so anything a sync does not overwrite keeps its value.
+    _sleep = _LLM.sleep
+    _LLM.sleep = lambda self, level=1, **kw: _sleep(self, level=1, **kw)
+
+    @torch.no_grad()
+    def bf16_weights(self):
+        model = self.model
+        lora_of = {name + '.base_layer.weight': module for name, module in model.named_modules()
+                   if isinstance(module, LoraLayer)}
+        for name, param in model.named_parameters():
+            if model.prefix in name:   # LoRA A/B: folded into their base weight below
+                continue
+            weight = param.data
+            if isinstance(param, bnb.nn.Params4bit):
+                weight = bnb.functional.dequantize_4bit(weight, param.quant_state).float()
+            if (lora := lora_of.get(name)) is not None and lora.active_adapters:
+                weight = weight.float() + sum(lora.get_delta_weight(a).float() for a in lora.active_adapters)
+            vllm_name = self._fix_param_name_to_vllm(name.removeprefix('base_model.model.').replace('.base_layer', ''))
+            yield vllm_name, weight.to(torch.bfloat16) if weight.is_floating_point() else weight
+
+    def sync_weights(self):
+        assert self.mode == 'colocate'
+        if self.enable_sleep_mode:
+            tv.empty_cache()
+            self.llm.wake_up(tags=['weights'])
+            self._llm_weights_sleeping = False
+        # vLLM's in-place reload: start_reload, load_weights, finish_reload (re-quantize), then reset
+        # the encoder and multimodal caches derived from the old weights.
+        runner = self.llm.llm_engine.model_executor.driver_worker.model_runner
+        runner.reload_weights(weights_iterator=bf16_weights(self), is_checkpoint_format=True)
+        self.llm.reset_prefix_cache()
+
+    tv.VLLMGeneration.sync_weights = sync_weights
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--max-steps', type=int, default=194)
@@ -100,8 +158,17 @@ def main():
     parser.add_argument('--same-plan-penalty', type=float, default=1.0,
                         help='reward for a submission with the same SQL AST or DuckDB physical plan is minus this')
     parser.add_argument('--model-dir', type=Path, help='local copy of the pinned base model (default: HF cache)')
-    parser.add_argument('--vllm-gpu-memory-utilization', type=float, default=0.50)
+    parser.add_argument('--vllm-gpu-memory-utilization', type=float,
+                        help='default 0.50 (BF16, as the 8-GPU run); 0.65 with nf4, so a 40 GB A100 keeps KV cache '
+                             'for the 40,960-token context beside the 4-bit training model')
     parser.add_argument('--experiment', default='ministral-base-iterative-grpo-golden-v3')
+    parser.add_argument('--quantization', choices=('none', 'nf4'), default='none',
+                        help='nf4: QLoRA, a 4-bit NF4 base (BF16 compute) for training; the colocated vLLM gets '
+                             'the dequantized NF4 + LoRA weights each step and serves them as online per-tensor FP8 '
+                             '(Marlin W8A16 on Ampere). Fits a 40 GB A100; none (BF16) needs about 80-96 GB.')
+    parser.add_argument('--max-sampling-logp-difference', type=float, default=0.5,
+                        help='stop if the mean per-token |vLLM - training| log-probability gap exceeds this '
+                             '(rollout weights out of sync with the trained model)')
     args = parser.parse_args()
     if args.sql_wall_budget_s <= 0 or args.verification_timeout_s <= 0 or args.max_steps < 1 or not 0 < args.train_hours <= 23:
         parser.error('--sql-wall-budget-s, --verification-timeout-s and --max-steps must be positive; --train-hours in (0, 23]')
@@ -177,8 +244,20 @@ def main():
     from huggingface_hub import snapshot_download
     from ministral_sft_common import DOWNLOAD_IGNORE
     base_path = str(args.model_dir) if args.model_dir else snapshot_download(MODEL, revision=REVISION, ignore_patterns=DOWNLOAD_IGNORE)
+    if args.vllm_gpu_memory_utilization is None:
+        args.vllm_gpu_memory_utilization = 0.65 if args.quantization == 'nf4' else 0.50
+    quantization = None
+    if args.quantization == 'nf4':
+        from transformers import BitsAndBytesConfig
+        # As the SFT QLoRA: every linear layer in NF4 with double quantization except the
+        # precision-sensitive output head.
+        quantization = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4',
+            bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16,
+            llm_int8_skip_modules=['lm_head'])
+        patch_trl_vllm_fp8_rollouts()
     model = Mistral3ForConditionalGeneration.from_pretrained(base_path,
-        dtype=torch.bfloat16, device_map={'': local_rank}, attn_implementation='sdpa')
+        dtype=torch.bfloat16, device_map={'': local_rank}, attn_implementation='sdpa',
+        **({'quantization_config': quantization} if quantization else {}))
     # TRL's tool loop reads this from the top-level VLM config; Ministral stores
     # the language context limit inside text_config instead.
     model.config.max_position_embeddings = model.config.text_config.max_position_embeddings
@@ -198,6 +277,13 @@ def main():
             if int(os.environ.get('RANK', '0')) == 0:
                 with run_log.open('a') as stream:
                     stream.write(json.dumps({'step': state.global_step, **(logs or {})}) + '\n')
+            # Rollouts must come from the policy being trained. A large gap between vLLM's and the
+            # trainer's token log-probabilities means the vLLM weights are wrong (e.g. lost in a sync).
+            gap = (logs or {}).get('sampling/sampling_logp_difference/mean')
+            if gap is not None and gap > args.max_sampling_logp_difference:
+                raise RuntimeError(f'vLLM rollouts are out of sync with the trained model: mean per-token '
+                                   f'log-probability gap {gap:.3f} > {args.max_sampling_logp_difference} at step '
+                                   f'{state.global_step}')
 
         def on_step_end(self, trainer_args, state, control, **kwargs):
             if state.global_step == 1 or state.global_step >= args.max_steps:
@@ -261,6 +347,7 @@ def main():
         logging_steps=1, log_completions=False, report_to='none',
         save_strategy='steps', save_steps=5,
         save_total_limit=None,
+        gradient_checkpointing_kwargs={'use_reentrant': False},
         remove_unused_columns=False)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=dataset,
         processing_class=tokenizer, callbacks=[ProgressCallback()],
@@ -297,6 +384,10 @@ def main():
             'reward': (f'final submission only; same SQL AST or DuckDB physical plan = {-args.same_plan_penalty:g}; '
                        'invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources'),
             'same_plan_penalty': args.same_plan_penalty,
+            'quantization': ('QLoRA: NF4 base with double quantization, BF16 compute, lm_head unquantized; '
+                             'vLLM rollouts as online per-tensor FP8 of dequant(NF4) + LoRA, synced each step '
+                             'through vLLM layerwise reload; sleep level 1')
+                            if args.quantization == 'nf4' else 'none (BF16 base and vLLM)',
             'reward_settings': {k: getattr(env.CFG, k) for k in (*env.ITERATIVE_REWARD_SETTINGS, 'iterative_same_plan_penalty')},
             'candidate_feedback': ['DuckDB profile', 'dev result comparison'],
             'explain_analyze_policy': 'original-duckdb-explain-analyze-v1',

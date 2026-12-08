@@ -298,7 +298,7 @@ def iterative_grpo(args):
                     '--same-plan-penalty', str(args.penalty), '--model-dir', args.model_dir,
                     '--output-dir', str(run_dir), '--train-hours', str(args.train_hours),
                     '--db-dir', '/content/iterative-grpo-dbs', '--local-run-dir', '/content/iterative-grpo-local',
-                    '--experiment', args.experiment], check=True)
+                    '--experiment', args.experiment, '--quantization', args.quantization], check=True)
     adapter = run_dir / 'adapter'
     if not (adapter / 'adapter_model.safetensors').exists():
         raise FileNotFoundError(f'training finished without {adapter}/adapter_model.safetensors')
@@ -329,6 +329,7 @@ def main():
     p.add_argument('--prepared-dir', required=True); p.add_argument('--out', required=True)
     p.add_argument('--penalty', type=float, required=True); p.add_argument('--experiment', required=True)
     p.add_argument('--train-hours', type=float, default=20.0); p.add_argument('--limit', type=int)
+    p.add_argument('--quantization', choices=('none', 'nf4'), default='none', help='nf4 = QLoRA (40 GB A100)')
     p = sub.add_parser('merge'); p.add_argument('--model-dir', required=True); p.add_argument('--adapter', required=True)
     p.add_argument('--out', required=True)
     p = sub.add_parser('generate'); p.add_argument('--model-dir', required=True)
