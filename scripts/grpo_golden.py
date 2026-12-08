@@ -9,7 +9,16 @@ ROOT = Path(__file__).resolve().parents[1]
 SPLIT = ROOT / 'benchmarks/splits/v7'
 
 
-def load_tasks():
+def query_set_indices(path, limit=None):
+    """Query indices of a training subset file (JSONL rows with query_index), in file order."""
+    indices = [json.loads(line)['query_index'] for line in Path(path).read_text(encoding='utf-8').splitlines() if line.strip()]
+    if len(set(indices)) != len(indices):
+        raise ValueError(f'{path}: duplicate query indices')
+    return indices[:limit] if limit else indices
+
+
+def load_tasks(indices=None):
+    """Every v7 golden original, or only `indices` (a subset, returned in that order)."""
     from grpo_common import checksum, read_jsonl, digest, held_out_signatures, assert_no_held_out_overlap
     summary = json.loads((SPLIT / 'summary.json').read_text())
     for name in ('golden.jsonl', 'train.jsonl', 'test.jsonl', 'validation.jsonl', 'execution_tasks.jsonl'):
@@ -23,6 +32,12 @@ def load_tasks():
     assert len(rows) == summary['golden_count']
     for name in ('test', 'validation'):
         assert_no_held_out_overlap(rows, held_out_signatures(read_jsonl(SPLIT / f'{name}.jsonl')), f'v7 {name}')
+    if indices is not None:
+        by_index = {r['query_index']: r for r in rows}
+        missing = [i for i in indices if i not in by_index]
+        if missing:
+            raise ValueError(f'not v7 golden queries: {missing[:10]}')
+        rows = [by_index[i] for i in indices]
     # Explicit whitelist: reference rewrites and manual review evidence never enter a prompt or reward.
     return [{k: r[k] for k in ('query_index', 'dataset', 'schema', 'query_id', 'sql', 'input_sha256')} for r in rows]
 
@@ -76,11 +91,8 @@ def prepare_one(payload_path):
     receipt.write_text(json.dumps(item) + '\n')
 
 
-def prepare(out, commit=None):
-    import duckdb
-    from grpo_explain import analyze, bounded
-    import execute_all_queries as runner
-    rows = load_tasks()
+def prepare(out, commit=None, indices=None):
+    rows = load_tasks(indices)
     specs = {r['query_index']: r for r in map(json.loads, (SPLIT / 'execution_tasks.jsonl').read_text().splitlines())}
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     ready, failures = [], []
@@ -127,7 +139,17 @@ def prepare(out, commit=None):
 
 
 if __name__ == '__main__':
-    import sys
-    if len(sys.argv) != 3 or sys.argv[1] != '--task':
-        raise SystemExit('Use grpo_golden.prepare or --task payload.json')
-    prepare_one(sys.argv[2])
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--task', help='prepare one task (internal: run in a subprocess by prepare)')
+    parser.add_argument('--prepare', type=Path, help='prepare every golden task, or --query-set, into this folder')
+    parser.add_argument('--query-set', type=Path)
+    parser.add_argument('--limit', type=int)
+    args = parser.parse_args()
+    if args.task:
+        prepare_one(args.task)
+    elif args.prepare:
+        indices = query_set_indices(args.query_set, args.limit) if args.query_set else None
+        print('GOLDEN_PREP_DONE', prepare(args.prepare, indices=indices), flush=True)
+    else:
+        parser.error('give --prepare or --task')

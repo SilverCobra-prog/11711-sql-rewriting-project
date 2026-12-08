@@ -94,6 +94,14 @@ def main():
     parser.add_argument('--verification-workers', type=int, default=2)
     parser.add_argument('--verification-timeout-s', type=float, default=60.0)
     parser.add_argument('--sql-wall-budget-s', type=float, default=300.0)
+    parser.add_argument('--query-set', type=Path,
+                        help='train only on these golden queries (JSONL with query_index), in that order')
+    parser.add_argument('--limit-queries', type=int, help='first N queries of the set (smoke runs)')
+    parser.add_argument('--same-plan-penalty', type=float, default=1.0,
+                        help='reward for a submission with the same SQL AST or DuckDB physical plan is minus this')
+    parser.add_argument('--model-dir', type=Path, help='local copy of the pinned base model (default: HF cache)')
+    parser.add_argument('--vllm-gpu-memory-utilization', type=float, default=0.50)
+    parser.add_argument('--experiment', default='ministral-base-iterative-grpo-golden-v3')
     args = parser.parse_args()
     if args.sql_wall_budget_s <= 0 or args.verification_timeout_s <= 0 or args.max_steps < 1 or not 0 < args.train_hours <= 23:
         parser.error('--sql-wall-budget-s, --verification-timeout-s and --max-steps must be positive; --train-hours in (0, 23]')
@@ -112,12 +120,13 @@ def main():
     from duckrl import env, db
     from duckrl.sql_budget import SQLBudgetedIterativeRewriteEnv
 
-    from grpo_golden import load_tasks
-    expected = load_tasks()
+    from grpo_golden import load_tasks, query_set_indices
+    indices = query_set_indices(args.query_set, args.limit_queries) if args.query_set else None
+    expected = load_tasks(indices)
     prepared_path = args.golden_prepared_dir / 'golden_tasks.jsonl'
     pool = read_jsonl(prepared_path)
     if [(r['query_index'], r['input_sha256']) for r in pool] != [(r['query_index'], r['input_sha256']) for r in expected]:
-        raise ValueError('Prepared tasks do not cover every v7 golden original in order')
+        raise ValueError('Prepared tasks do not match the requested v7 golden originals in order')
     manifest = json.loads((args.golden_prepared_dir / 'preparation.json').read_text())
     if checksum(prepared_path) != manifest['tasks_sha256']:
         raise ValueError('Prepared golden task checksum mismatch')
@@ -134,6 +143,10 @@ def main():
         allowed_read_directories=[str(args.golden_prepared_dir / 'fixtures'),
                                   str(BASE / 'duckdb/data/upstream')],
         **protocol.REWARD_SETTINGS)
+    # Same AST and same plan share the penalty, so identical SQL never scores above a rewrite
+    # that only reaches the same plan. Set on CFG before the reward is configured: every
+    # episode reset (in the spawned SQL worker too) reapplies configure_iterative_reward().
+    env.configure(iterative_same_plan_penalty=args.same_plan_penalty)
     env.configure_iterative_reward()
     for task in pool:
         env.register_task_dbs(str(task['query_index']), task['database'], task['database'], [])
@@ -163,7 +176,7 @@ def main():
 
     from huggingface_hub import snapshot_download
     from ministral_sft_common import DOWNLOAD_IGNORE
-    base_path = snapshot_download(MODEL, revision=REVISION, ignore_patterns=DOWNLOAD_IGNORE)
+    base_path = str(args.model_dir) if args.model_dir else snapshot_download(MODEL, revision=REVISION, ignore_patterns=DOWNLOAD_IGNORE)
     model = Mistral3ForConditionalGeneration.from_pretrained(base_path,
         dtype=torch.bfloat16, device_map={'': local_rank}, attn_implementation='sdpa')
     # TRL's tool loop reads this from the top-level VLM config; Ministral stores
@@ -243,7 +256,7 @@ def main():
         learning_rate=args.learning_rate, lr_scheduler_type='constant', warmup_steps=0,
         max_steps=args.max_steps, bf16=True, gradient_checkpointing=True,
         use_vllm=args.rollout_backend == 'vllm', vllm_mode='colocate',
-        vllm_tensor_parallel_size=1, vllm_gpu_memory_utilization=0.50,
+        vllm_tensor_parallel_size=1, vllm_gpu_memory_utilization=args.vllm_gpu_memory_utilization,
         vllm_max_model_length=40960, vllm_enable_sleep_mode=True, vllm_model_impl='auto',
         logging_steps=1, log_completions=False, report_to='none',
         save_strategy='steps', save_steps=5,
@@ -259,7 +272,7 @@ def main():
         adapter_dir = args.output_dir / 'adapter'
         trainer.model.save_pretrained(str(adapter_dir))
         receipt = {
-            'experiment': 'ministral-base-iterative-grpo-golden-v3', 'model_id': MODEL,
+            'experiment': args.experiment, 'model_id': MODEL,
             'model_revision': REVISION, 'algorithm': 'GRPO',
             'starting_policy': 'pinned base model with fresh zero-delta LoRA',
                     'starting_adapter_sha256': None,
@@ -268,6 +281,10 @@ def main():
             'prompts_per_update': PROMPTS_PER_UPDATE, 'num_generations': 4,
             'training_pool_size': len(pool), 'training_pool_sha256': checksum(pool_path),
             'training_source': 'benchmarks/splits/v7/golden.jsonl',
+            'query_set': str(args.query_set) if args.query_set else None,
+            'query_set_sha256': checksum(args.query_set) if args.query_set else None,
+            'limit_queries': args.limit_queries,
+            'tool_call_parsing': 'start_anchor [/INST] or [/TOOL_RESULTS]: each turn parses only its own tool calls',
             'golden_queries': real_prompt_count, 'batch_padding_repeats': len(records) - real_prompt_count,
             'golden_sha256': manifest['golden_sha256'],
             'verification_scope': 'exact result equivalence on each frozen golden benchmark fixture',
@@ -277,8 +294,10 @@ def main():
             'sql_wall_budget_scope': 'cumulative reset, tool calls, exact comparison and reward scoring; excludes model generation',
             'train_explain_analyze_sha256': checksum(prepared_path),
             'max_rewrite_attempts': MAX_REWRITE_ATTEMPTS,
-            'reward': 'final submission only; same SQL AST or DuckDB physical plan = -1; invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources',
-            'reward_settings': env.ITERATIVE_REWARD_SETTINGS,
+            'reward': (f'final submission only; same SQL AST or DuckDB physical plan = {-args.same_plan_penalty:g}; '
+                       'invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources'),
+            'same_plan_penalty': args.same_plan_penalty,
+            'reward_settings': {k: getattr(env.CFG, k) for k in (*env.ITERATIVE_REWARD_SETTINGS, 'iterative_same_plan_penalty')},
             'candidate_feedback': ['DuckDB profile', 'dev result comparison'],
             'explain_analyze_policy': 'original-duckdb-explain-analyze-v1',
             'rollouts': args.rollout_backend,

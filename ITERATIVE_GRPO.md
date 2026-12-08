@@ -3,6 +3,17 @@
 > See [RL_CHECKPOINT_185.md](RL_CHECKPOINT_185.md) for canonical weights, counts and provenance.
 > The full 194-update configuration below is retained as historical run documentation.
 
+> **Tool-call replay (fixed after checkpoint 185).**
+>
+> - **The bug:** the training tokenizer's only response anchor was `[/INST]`. So every
+>   post-tool turn re-parsed, and TRL re-executed, every earlier tool call in the rollout.
+> - **The fix:** `train_iterative_grpo.iterative_tokenizer()` now anchors on `[/INST]` or
+>   `[/TOOL_RESULTS]`.
+> - **Checked by:** `scripts/check_tool_call_parsing.py`.
+> - **Scope:** checkpoint 185 was trained with the replay.
+>
+> See [RL_PENALTY_SWEEP.md](RL_PENALTY_SWEEP.md) for details and the follow-up penalty sweep.
+
 # Iterative SQL rewrite GRPO
 
 The separate `scripts/train_iterative_grpo.py` run gives the model the original SQL

@@ -32,7 +32,22 @@ import ministral_sft_common as common  # noqa: E402
 ROOT = common.ROOT
 CLI = ['uvx', '--from', 'google-colab-cli', 'colab', '--auth', 'oauth2']
 FILES = ['scripts/ministral_sft_common.py', 'scripts/colab_ministral_sft.py',
-         'scripts/colab_ministral_sft_bootstrap.py', 'scripts/blind_rewrite_pass.py']
+         'scripts/colab_ministral_sft_bootstrap.py', 'scripts/blind_rewrite_pass.py',
+         'scripts/ministral_grpo.py', 'duckrl/duckrl/__init__.py', 'duckrl/duckrl/env.py', 'duckrl/duckrl/db.py',
+         # tool-loop evaluation (ministral_toolloop_eval.py) and its fixture preparation
+         'duckrl/duckrl/sql_budget.py', 'scripts/ministral_toolloop_eval.py', 'scripts/train_iterative_grpo.py',
+         'scripts/grpo_common.py', 'scripts/grpo_golden.py', 'scripts/grpo_explain.py',
+         'scripts/execute_all_queries.py', 'scripts/benchmark_duckdb.py', 'scripts/duckdb_compat.py',
+         'scripts/query_diagnostics.py', 'benchmarks/data_sources.json', 'benchmarks/duckdb_compatibility.json',
+         'benchmarks/splits/v8/validation.jsonl', 'benchmarks/splits/v8/execution_tasks.jsonl',
+         # iterative GRPO training (train_iterative_grpo.py): reward settings, timeout hook, the
+         # v7 golden manifest grpo_golden.load_tasks checks, and the training subset
+         'scripts/colab_grpo.py', 'scripts/grpo_timeout_termination.py', 'scripts/create_dataset_splits.py', common.RL_QUERY_SET,
+         *(f'benchmarks/splits/v7/{n}' for n in ('summary.json', 'golden.jsonl', 'train.jsonl', 'test.jsonl',
+                                                 'validation.jsonl', 'execution_tasks.jsonl'))]
+BUCKET = 'sql-rewriting-data-617847241307-use2-20261122'
+# Colab accelerator -> a fragment of the name nvidia-smi reports, checked on the VM.
+GPU_NAMES = {'A100': 'A100', 'L4': 'L4', 'H100': 'H100', 'G4': 'RTX PRO 6000'}
 
 
 def bundle():
@@ -55,12 +70,13 @@ class Controller:
     def __init__(self, args):
         self.args = args
         suffix = ('-smoke' if args.smoke else '') + ('' if args.gpu == 'A100' else '-' + args.gpu.lower())
-        self.session = 'ministral-effi-sft' + suffix
-        self.work = ROOT / 'benchmarks/results' / ('ministral-effi-sft' + suffix)
+        name = 'ministral-' + args.tag if args.tag else 'ministral-effi-sft'   # one session per tag
+        self.session = name + suffix
+        self.work = ROOT / 'benchmarks/results' / (name + suffix)
         self.work.mkdir(parents=True, exist_ok=True)
         self.log = self.work / 'runtime.log'
         self.status_path = self.work / 'status.json'
-        self.serve_quantization = 'none' if args.gpu == 'A100' else 'fp8'
+        self.serve_quantization = 'fp8' if args.gpu == 'L4' else 'none'
         self.adapters = {}   # source experiment -> {file name: sha256}, for experiments that reuse one
         for name in args.experiments:
             source = common.EXPERIMENTS[name].get('adapter')
@@ -168,11 +184,31 @@ class Controller:
             raise RuntimeError('Colab job failed: ' + local.read_text())
         return names
 
+    def databases(self):
+        """{benchmarks-relative path: (presigned URL, local SHA-256)} for the tool-loop experiments."""
+        specs = [common.EXPERIMENTS[n] for n in self.args.experiments]
+        if not any(s.get('toolloop') or s.get('iterative_penalty') is not None for s in specs):
+            return {}
+        split = ROOT / 'benchmarks/splits/v8'
+        wanted = {r['query_index'] for path in {common.EVAL_FILES[k] for s in specs if s.get('toolloop')
+                  for k in s['eval']} for r in common.read_jsonl(common.DATA_DIR / path)}
+        if any(s.get('iterative_penalty') is not None for s in specs):   # GRPO training databases
+            wanted |= {r['query_index'] for r in common.read_jsonl(ROOT / common.RL_QUERY_SET)}
+        paths = sorted({t['database'] for t in common.read_jsonl(split / 'execution_tasks.jsonl')
+                        if t['query_index'] in wanted and t['database'] != ':memory:'})
+        found = {}
+        for relative in paths:
+            url = subprocess.run(['aws', 's3', 'presign', f's3://{BUCKET}/datasets/v1/benchmarks/{relative}',
+                                  '--expires-in', '43200', '--region', 'us-east-2', '--profile', self.args.aws_profile],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            found[relative] = (url, common.sha256_file(ROOT / 'benchmarks' / relative))
+        return found
+
     def launcher(self, raw, sha):
         source = (f'BUNDLE_BASE64={base64.b64encode(raw).decode()!r}\nBUNDLE_SHA256={sha!r}\n'
                   f'EXPERIMENTS={self.args.experiments!r}\nSMOKE={self.args.smoke!r}\n'
-                  f'EXPECTED_GPU={self.args.gpu!r}\nSERVE_QUANTIZATION={self.serve_quantization!r}\n'
-                  f'ADAPTERS={self.adapters!r}\n' +
+                  f'EXPECTED_GPU={GPU_NAMES[self.args.gpu]!r}\nSERVE_QUANTIZATION={self.serve_quantization!r}\n'
+                  f'ADAPTERS={self.adapters!r}\nDATABASES={self.databases()!r}\n' +
                   (ROOT / 'scripts/colab_ministral_sft_bootstrap.py').read_text(encoding='utf-8'))
         path = self.work / 'launch_detached.py'
         path.write_text('''from pathlib import Path
@@ -261,10 +297,15 @@ def main():
     parser.add_argument('--smoke', action='store_true',
                         help='2 training steps on 16 examples and 4 queries per eval set, for base and sft150')
     parser.add_argument('--max-hours', type=float, default=6.0, help='give up and stop the session after this')
-    parser.add_argument('--gpu', choices=('A100', 'L4'), default='A100',
-                        help='A100 serves in BF16; L4 (24 GB) serves every experiment with FP8 weights')
+    parser.add_argument('--gpu', choices=tuple(GPU_NAMES), default='A100',
+                        help='A100/H100/G4 serve in BF16; L4 (24 GB) serves every experiment with FP8 weights. '
+                             'Iterative GRPO (rl100_*) trains a BF16 14B model next to vLLM: use G4 (RTX PRO 6000, '
+                             '96 GB, as in the original 8-GPU run) or H100')
+    parser.add_argument('--tag', help='separate Colab session and results folder (benchmarks/results/ministral-<tag>[-smoke][-l4]); '
+                        'lets several runs go in parallel, e.g. one GRPO reward variant each')
     parser.add_argument('--adapters-dir', type=Path, default=ROOT / 'benchmarks/results/ministral-effi-sft-l4',
                         help='where <experiment>/adapter/ holds adapters reused by val_* experiments')
+    parser.add_argument('--aws-profile', default='sqlrw3', help='AWS profile that can read the benchmark databases')
     parser.add_argument('--dry-run', action='store_true', help='build the bundle and launcher only; no Colab')
     parser.add_argument('--allocation-retries', type=int, default=8,
                         help='retries when Colab has no A100 (HTTP 503); waits 2-10 min between, no units used')

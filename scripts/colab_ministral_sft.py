@@ -4,6 +4,7 @@
     python colab_ministral_sft.py train    --model-dir M --data train.jsonl --out DIR [--max-steps N]
     python colab_ministral_sft.py merge    --model-dir M --adapter DIR/adapter --out MERGED
     python colab_ministral_sft.py generate --model-dir M_OR_MERGED --eval a.jsonl [--eval b.jsonl] --out responses.jsonl
+    python colab_ministral_sft.py iterative-grpo --model-dir M --query-set Q.jsonl --prepared-dir P --out DIR --penalty 1
 
 Each step runs in its own process so GPU memory is released in between. Prompts are
 token IDs built from tokenizer.json in the Mistral instruct format without a system
@@ -58,29 +59,17 @@ def download(args):
     print('Downloaded', common.MODEL, common.REVISION, files, flush=True)
 
 
-def train(args):
+def load_qlora(model_dir, lora_dropout=None):
+    """QLoRA model for training: NF4 base (output head unquantized) + FP32 LoRA adapters on
+    the 280 language-model projections. Shared by SFT (train) and GRPO (ministral_grpo)."""
     import torch
     import bitsandbytes as bnb
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import BitsAndBytesConfig, Mistral3ForConditionalGeneration
-
     cfg = dict(common.TRAINING)
-    out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
-    tok = tokenizer(args.model_dir)
-    rows = common.read_jsonl(args.data)
-    if args.limit:
-        rows = rows[:args.limit]
-    examples = []
-    for r in rows:
-        p = prompt_ids(tok, r['original_sql'])
-        c = tok.encode(common.completion_text(r['target_sql']), add_special_tokens=False).ids
-        if c[-1] != EOS:
-            raise ValueError('Completion must end with </s>')
-        if len(p) + len(c) > cfg['max_seq_len']:
-            raise ValueError(f'query {r["query_index"]}: {len(p) + len(c)} tokens exceeds max_seq_len')
-        examples.append((r['query_index'], p, c))
-
-    random.seed(cfg['seed']); torch.manual_seed(cfg['seed'])
+    if lora_dropout is not None:
+        cfg['lora_dropout'] = lora_dropout
+    args = argparse.Namespace(model_dir=model_dir)
     # QLoRA: the frozen base is stored in 4-bit NF4 with double quantization and computes in
     # BF16; only the LoRA adapters (kept in FP32) train. The output head is not quantized
     # (precision-sensitive). The vision tower and projector may be quantized too: training is
@@ -115,8 +104,36 @@ def train(args):
     for p in model.parameters():
         if p.requires_grad:
             p.data = p.data.float()
+    print(f'LoRA modules {len(wrapped)}, trainable parameters '
+          f'{sum(p.numel() for p in model.parameters() if p.requires_grad):,}', flush=True)
+    return model
+
+
+def train(args):
+    import torch
+    import bitsandbytes as bnb
+    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from transformers import BitsAndBytesConfig, Mistral3ForConditionalGeneration
+
+    cfg = dict(common.TRAINING)
+    out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
+    tok = tokenizer(args.model_dir)
+    rows = common.read_jsonl(args.data)
+    if args.limit:
+        rows = rows[:args.limit]
+    examples = []
+    for r in rows:
+        p = prompt_ids(tok, r['original_sql'])
+        c = tok.encode(common.completion_text(r['target_sql']), add_special_tokens=False).ids
+        if c[-1] != EOS:
+            raise ValueError('Completion must end with </s>')
+        if len(p) + len(c) > cfg['max_seq_len']:
+            raise ValueError(f'query {r["query_index"]}: {len(p) + len(c)} tokens exceeds max_seq_len')
+        examples.append((r['query_index'], p, c))
+
+    random.seed(cfg['seed']); torch.manual_seed(cfg['seed'])
+    model = load_qlora(args.model_dir)
     trainable = [p for p in model.parameters() if p.requires_grad]
-    print(f'LoRA modules {len(wrapped)}, trainable parameters {sum(p.numel() for p in trainable):,}', flush=True)
 
     accumulation = cfg['gradient_accumulation']
     steps_per_epoch = math.ceil(len(examples) / accumulation)
@@ -262,21 +279,73 @@ def generate(args):
     print('GENERATION_DONE', len(records), 'responses', flush=True)
 
 
+def iterative_grpo(args):
+    """Multi-turn GRPO (scripts/train_iterative_grpo.py) on one GPU with a training subset.
+
+    Prepares the subset's databases and DuckDB fixtures (grpo_golden.py, cached by receipt
+    across runs), trains under torchrun with one process, then keeps the adapter and logs in
+    --out/adapter and --out/rl and deletes the optimizer checkpoints (about 1 GB each).
+    """
+    import subprocess
+    scripts = Path(__file__).resolve().parent
+    limit = ['--limit', str(args.limit)] if args.limit else []
+    subprocess.run([sys.executable, '-u', str(scripts / 'grpo_golden.py'), '--prepare', args.prepared_dir,
+                    '--query-set', args.query_set, *limit], check=True)
+    out = Path(args.out); run_dir = out / 'rl'
+    subprocess.run([sys.executable, '-m', 'torch.distributed.run', '--standalone', '--nnodes=1', '--nproc-per-node=1',
+                    str(scripts / 'train_iterative_grpo.py'), '--golden-prepared-dir', args.prepared_dir,
+                    '--query-set', args.query_set, *(['--limit-queries', str(args.limit)] if args.limit else []),
+                    '--same-plan-penalty', str(args.penalty), '--model-dir', args.model_dir,
+                    '--output-dir', str(run_dir), '--train-hours', str(args.train_hours),
+                    '--db-dir', '/content/iterative-grpo-dbs', '--local-run-dir', '/content/iterative-grpo-local',
+                    '--experiment', args.experiment], check=True)
+    adapter = run_dir / 'adapter'
+    if not (adapter / 'adapter_model.safetensors').exists():
+        raise FileNotFoundError(f'training finished without {adapter}/adapter_model.safetensors')
+    shutil.copytree(adapter, out / 'adapter', dirs_exist_ok=True)
+    shutil.rmtree(run_dir / 'checkpoints', ignore_errors=True)
+    receipt = run_dir / 'grpo_training.json'
+    print('ITERATIVE_GRPO_DONE', 'complete' if receipt.exists() else 'stopped at the time limit (grpo_progress.json)', flush=True)
+
+
+def toolloop(args):
+    import ministral_toolloop_eval
+    ministral_toolloop_eval.run(args)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('download'); p.add_argument('--model-dir', required=True)
     p = sub.add_parser('train'); p.add_argument('--model-dir', required=True); p.add_argument('--data', required=True)
     p.add_argument('--out', required=True); p.add_argument('--max-steps', type=int); p.add_argument('--limit', type=int)
+    p = sub.add_parser('grpo', help='single-turn GRPO reward smoke test (scripts/ministral_grpo.py)')
+    p.add_argument('--model-dir', required=True); p.add_argument('--tasks', required=True)
+    p.add_argument('--out', required=True); p.add_argument('--penalty', type=float, required=True)
+    p.add_argument('--db-dir', required=True); p.add_argument('--max-steps', type=int, default=50)
+    p.add_argument('--train-hours', type=float, default=7.0)
+    p = sub.add_parser('iterative-grpo', help='multi-turn GRPO on a golden subset (scripts/train_iterative_grpo.py)')
+    p.add_argument('--model-dir', required=True); p.add_argument('--query-set', required=True)
+    p.add_argument('--prepared-dir', required=True); p.add_argument('--out', required=True)
+    p.add_argument('--penalty', type=float, required=True); p.add_argument('--experiment', required=True)
+    p.add_argument('--train-hours', type=float, default=20.0); p.add_argument('--limit', type=int)
     p = sub.add_parser('merge'); p.add_argument('--model-dir', required=True); p.add_argument('--adapter', required=True)
     p.add_argument('--out', required=True)
     p = sub.add_parser('generate'); p.add_argument('--model-dir', required=True)
     p.add_argument('--eval', action='append', required=True); p.add_argument('--out', required=True)
     p.add_argument('--limit', type=int, help='first N rows of each eval file (smoke test)')
     p.add_argument('--quantization', choices=('none', 'fp8'), default='none', help='vLLM weight quantization')
+    p = sub.add_parser('toolloop', help='iterative-GRPO tool loop, greedy (scripts/ministral_toolloop_eval.py)')
+    p.add_argument('--model-dir', required=True); p.add_argument('--eval', action='append', required=True)
+    p.add_argument('--out', required=True); p.add_argument('--split', required=True); p.add_argument('--work', required=True)
+    p.add_argument('--limit', type=int); p.add_argument('--quantization', choices=('none', 'fp8'), default='none')
     args = parser.parse_args()
     os.environ.setdefault('TOKENIZERS_PARALLELISM', 'false')
-    {'download': download, 'train': train, 'merge': merge, 'generate': generate}[args.command](args)
+    if args.command == 'grpo':
+        import ministral_grpo
+        return ministral_grpo.train(args)
+    {'download': download, 'train': train, 'merge': merge, 'generate': generate, 'toolloop': toolloop,
+     'iterative-grpo': iterative_grpo}[args.command](args)
 
 
 if __name__ == '__main__':

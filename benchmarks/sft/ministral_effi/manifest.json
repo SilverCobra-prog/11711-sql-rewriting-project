@@ -8,7 +8,9 @@
     "eval_test271.jsonl": 271,
     "eval_effi_all.jsonl": 300,
     "eval_effi_heldout150.jsonl": 150,
-    "eval_golden_val100.jsonl": 100
+    "eval_golden_val100.jsonl": 100,
+    "grpo_train_tpc_golden.jsonl": 369,
+    "eval_id_test35.jsonl": 35
   },
   "target_sources": {
     "effi_reference": 209,
@@ -79,6 +81,8 @@
     "eval_test271.jsonl": "f78b34ef890b4d713a99969965c236b1b9a7f2366462dd0cd740062cca7c384b",
     "eval_effi_all.jsonl": "4b6f15cf1063d61901a0792162a52a20a95415ed1e2bf362ebf3e154d5da48ff",
     "eval_effi_heldout150.jsonl": "a7e9e21136f27b3d99c8bb4ad1c92fce1d981cfc13f8bf2d76555ca164ef4223",
-    "eval_golden_val100.jsonl": "7b6b06fb2cd16fb0f239b4c7be88e56661741214ff786ea84a46f32a8e7ba2e7"
+    "eval_golden_val100.jsonl": "7b6b06fb2cd16fb0f239b4c7be88e56661741214ff786ea84a46f32a8e7ba2e7",
+    "grpo_train_tpc_golden.jsonl": "aae54fc705950602b4a9d64d05346723df35f457cb70085610ea14701964b32f",
+    "eval_id_test35.jsonl": "ef580820927e61bbb125b977c50352fb0630b2e467489d5ea8ccf2df25e3943a"
   }
 }

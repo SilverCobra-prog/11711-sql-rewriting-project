@@ -2,7 +2,7 @@
 
 run_colab_ministral_sft.py prepends BUNDLE_BASE64, BUNDLE_SHA256, EXPERIMENTS, SMOKE,
 EXPECTED_GPU, SERVE_QUANTIZATION and ADAPTERS, then runs this file detached on the VM. Phases:
-  extract -> install -> download -> for each experiment: [train | uploaded adapter -> merge]
+  extract -> install -> download -> for each experiment: [train | iterative GRPO | uploaded adapter -> merge]
   -> generate -> package
 An experiment with 'adapter' reuses an adapter trained earlier: the bootstrap prints
 MINISTRAL_SFT_UPLOAD_ADAPTERS, the controller uploads the files to ADAPTER_DIR/<name>/ and
@@ -34,12 +34,12 @@ ADAPTER_DIR = WORK / 'adapters'
 ENV = os.environ.copy()
 ENV.update(VLLM_WORKER_MULTIPROC_METHOD='spawn', VLLM_NO_USAGE_STATS='1', HF_HUB_DISABLE_TELEMETRY='1',
            HF_HUB_DISABLE_PROGRESS_BARS='1', TOKENIZERS_PARALLELISM='false', HF_HUB_ENABLE_HF_TRANSFER='1',
-           PYTHONPATH=str(REPO / 'scripts'))
+           PYTHONPATH=str(REPO / 'scripts') + ':' + str(REPO / 'duckrl'))
 ENV['PATH'] = str(VENV / 'bin') + ':/usr/local/cuda/bin:' + ENV.get('PATH', '')
 # Same inference/training stack as the GRPO runs on Colab A100 (vLLM 0.34 + torch 2.14 +
 # transformers 5.22.2 + PEFT 0.21.3 + bitsandbytes 0.50.2), which supports Mistral3 / Ministral 3.
 PACKAGES = ['vllm==0.34.0', 'torch==2.14.0', 'transformers==5.22.2', 'peft==0.21.3', 'bitsandbytes==0.50.2',
-            'accelerate', 'safetensors', 'huggingface_hub[hf_transfer]', 'tokenizers']
+            'accelerate', 'safetensors', 'huggingface_hub[hf_transfer]', 'tokenizers', 'duckdb==1.4.3', 'trl==1.18.2']
 
 
 def progress(**fields):
@@ -51,7 +51,7 @@ def progress(**fields):
 def run(step, *args, log):
     command = [PYTHON, '-u', str(REPO / 'scripts/colab_ministral_sft.py'), step, *map(str, args)]
     # Expandable segments help training fragmentation but conflict with vLLM's memory pool.
-    env = {**ENV, 'PYTORCH_CUDA_ALLOC_CONF': 'expandable_segments:True'} if step == 'train' else ENV
+    env = {**ENV, 'PYTORCH_CUDA_ALLOC_CONF': 'expandable_segments:True'} if step in ('train', 'grpo') else ENV
     with (WORK / log).open('a') as stream:
         process = subprocess.Popen(command, cwd=REPO, env=env, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True)
@@ -137,6 +137,23 @@ def experiment(name):
         progress(**{name: 'merging'})
         serve = Path('/content/merged') / name
         run('merge', '--model-dir', MODEL_DIR, '--adapter', folder / 'adapter', '--out', serve, log=f'{name}.log')
+    elif spec.get('grpo_penalty') is not None:
+        progress(**{name: 'grpo'})
+        run('grpo', '--model-dir', MODEL_DIR, '--tasks', data / common.GRPO_TASKS, '--out', folder,
+            '--penalty', spec['grpo_penalty'], '--db-dir', '/content/tpc-dbs',
+            *(['--max-steps', 2] if SMOKE else []), log=f'{name}.log')
+        progress(**{name: 'merging'})
+        serve = Path('/content/merged') / name
+        run('merge', '--model-dir', MODEL_DIR, '--adapter', folder / 'adapter', '--out', serve, log=f'{name}.log')
+    elif spec.get('iterative_penalty') is not None:
+        progress(**{name: 'iterative grpo'})
+        run('iterative-grpo', '--model-dir', MODEL_DIR, '--query-set', REPO / common.RL_QUERY_SET,
+            '--prepared-dir', Path('/content/golden-rl'), '--out', folder, '--penalty', spec['iterative_penalty'],
+            '--experiment', name, '--train-hours', common.RL_TRAIN_HOURS,
+            *(['--limit', 8] if SMOKE else []), log=f'{name}.log')   # smoke: 8 queries = 2 updates
+        progress(**{name: 'merging'})
+        serve = Path('/content/merged') / name
+        run('merge', '--model-dir', MODEL_DIR, '--adapter', folder / 'adapter', '--out', serve, log=f'{name}.log')
     elif spec.get('adapter'):
         progress(**{name: 'waiting for adapter'})
         adapter = uploaded_adapter(spec['adapter'])
@@ -147,14 +164,51 @@ def experiment(name):
                                                                 'sha256': ADAPTERS[spec['adapter']]}, indent=2))
     progress(**{name: 'generating'})
     evals = [arg for key in spec['eval'] for arg in ('--eval', data / common.EVAL_FILES[key])]
-    run('generate', '--model-dir', serve, *evals, '--out', folder / 'responses.jsonl',
-        '--quantization', SERVE_QUANTIZATION,
-        *(['--limit', 4] if SMOKE else []), log=f'{name}.log')
+    if spec.get('toolloop'):
+        run('toolloop', '--model-dir', serve, *evals, '--out', folder / 'responses.jsonl',
+            '--quantization', SERVE_QUANTIZATION, '--split', REPO / 'benchmarks/splits/v8',
+            '--work', Path('/content/toolloop-work'), *(['--limit', 4] if SMOKE else []), log=f'{name}.log')
+    else:
+        run('generate', '--model-dir', serve, *evals, '--out', folder / 'responses.jsonl',
+            '--quantization', SERVE_QUANTIZATION,
+            *(['--limit', 4] if SMOKE else []), log=f'{name}.log')
     if serve != MODEL_DIR:
         shutil.rmtree(serve)   # 28 GB; the adapter is kept
     progress(**{name: 'done'})
     package(name, folder)
     print('MINISTRAL_SFT_EXPERIMENT_DONE', name, flush=True)
+
+
+def fetch_databases():
+    """Benchmark databases for the tool loop, from presigned S3 URLs; SHA-256 checked.
+
+    The URLs carry the controller's short-lived sign-in token, so every request is opened
+    at once, before the package install; S3 checks the token only when a request starts.
+    """
+    import hashlib
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    def fetch(item):
+        relative, (url, digest) = item
+        dest = REPO / 'benchmarks' / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_suffix('.part')
+        with urllib.request.urlopen(url, timeout=600) as response, part.open('wb') as stream:
+            shutil.copyfileobj(response, stream, 16 << 20)
+        h = hashlib.sha256()
+        with part.open('rb') as stream:
+            for block in iter(lambda: stream.read(16 << 20), b''):
+                h.update(block)
+        if h.hexdigest() != digest:
+            part.unlink()
+            raise ValueError(f'{relative}: SHA-256 mismatch')
+        part.replace(dest)
+        print('Database ready', relative, flush=True)
+
+    with ThreadPoolExecutor(len(DATABASES)) as pool:
+        list(pool.map(fetch, DATABASES.items()))
+    progress(databases=sorted(DATABASES))
 
 
 def main():
@@ -167,6 +221,8 @@ def main():
         (ADAPTER_DIR / source).mkdir(parents=True, exist_ok=True)
     if ADAPTERS:
         print('MINISTRAL_SFT_UPLOAD_ADAPTERS', ' '.join(ADAPTERS), flush=True)
+    if DATABASES:
+        fetch_databases()
     install()
     if not (MODEL_DIR / 'download_receipt.json').exists():
         run('download', '--model-dir', MODEL_DIR, log='download.log')

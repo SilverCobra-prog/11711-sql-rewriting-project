@@ -60,6 +60,10 @@ class Config:
     # resource_benefit_min, so a no-effect plan change is not preferred over the original.
     trivial_penalty: float = 0.0
     same_plan_penalty: float = 0.0
+    # The iterative run's penalty for a same-AST or same-plan final submission. A Config field,
+    # not a module constant, so it reaches spawned SQL workers (they get asdict(CFG)) and
+    # survives configure_iterative_reward(), which IterativeRewriteEnv.reset() calls.
+    iterative_same_plan_penalty: float = 1.0
     bonus_requires_benefit: bool = False
     resource_benefit_min: float = 0.1
     w_speed: float = 0.75
@@ -97,8 +101,10 @@ def configure(**kw) -> None:
 
 
 def configure_iterative_reward() -> None:
-    """Use the iterative-run reward: same AST or physical plan scores exactly -1."""
-    configure(**ITERATIVE_REWARD_SETTINGS)
+    """Use the iterative-run reward: same AST or physical plan scores exactly
+    -CFG.iterative_same_plan_penalty (default -1)."""
+    configure(**{**ITERATIVE_REWARD_SETTINGS, "trivial_penalty": CFG.iterative_same_plan_penalty,
+                 "same_plan_penalty": CFG.iterative_same_plan_penalty})
 
 
 def register_task_dbs(task_id: str, dev: str, timing: str, verify: list[str]) -> None:

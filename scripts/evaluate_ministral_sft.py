@@ -18,6 +18,7 @@ import json
 import math
 from pathlib import Path
 import re
+import statistics
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -53,6 +54,10 @@ def summarize(records):
         # Fallback policy: copies, failures and unverified rewrites keep the original (1.0x).
         fallback = [r['paired_speedup'] if r in eq else 1.0 for r in rows]
         geo = lambda xs: math.exp(sum(map(math.log, xs)) / len(xs)) if xs else None
+        # Total time reduction over equivalent rewrites, 100 * (O - R) / R (O, R = summed original
+        # and rewrite medians); only records evaluated since the runtimes were stored.
+        timed = [r for r in eq if r.get('paired_original_ms') is not None and r.get('paired_rewrite_ms') is not None]
+        o_ms = sum(r['paired_original_ms'] for r in timed); r_ms = sum(r['paired_rewrite_ms'] for r in timed)
         out[eval_set] = {
             'queries': len(rows), 'status_counts': status,
             'equivalent_changed': len(eq), 'unchanged_copies': status.get('unchanged', 0),
@@ -60,6 +65,13 @@ def summarize(records):
             'geomean_paired_speedup_equivalent_changed': geo(speed),
             'median_paired_speedup_equivalent_changed': sorted(speed)[len(speed) // 2] if speed else None,
             'geomean_speedup_with_original_fallback': geo(fallback),
+            'equivalence_rate': len(eq) / len(rows),
+            'faster_equivalent': sum(x > 1 for x in speed), 'slower_equivalent': sum(x < 1 for x in speed),
+            'faster_over_1.1x_first_round': sum(x > 1.1 for x in speed),
+            'median_paired_speedup_equivalent_changed_exact': statistics.median(speed) if speed else None,
+            'timed_equivalent': len(timed), 'original_total_ms': o_ms if timed else None,
+            'rewrite_total_ms': r_ms if timed else None,
+            'total_time_reduction_pct_over_rewrite': 100 * (o_ms - r_ms) / r_ms if timed and r_ms else None,
         }
     return out
 
@@ -80,7 +92,8 @@ def main():
     args.allow_empty_results = False
 
     # Test queries, plus the held-out validation queries for the val_* experiments.
-    test = {r['query_index']: r for f in ('ood_test.jsonl', 'validation.jsonl') for r in cmp.read_jsonl(args.split / f)}
+    test = {r['query_index']: r for f in ('ood_test.jsonl', 'validation.jsonl', 'id_test.jsonl')
+            if (args.split / f).exists() for r in cmp.read_jsonl(args.split / f)}
     tasks = {r['query_index']: r for r in cmp.read_jsonl(args.split / 'execution_tasks.jsonl')}
     bench = cmp.Bench(args)
     summary = {}
@@ -111,6 +124,8 @@ def main():
                 m = bench.measure(task, original_sql, sql)
                 record.update(status=m['status'], rewrite_sql=sql, paired_speedup=m.get('paired_speedup'),
                               confirmation_speedup=(m.get('confirmation') or {}).get('paired_speedup'),
+                              # first-round medians, for total time reduction
+                              paired_original_ms=m.get('paired_original_ms'), paired_rewrite_ms=m.get('paired_rewrite_ms'),
                               equivalence=m.get('equivalence'))
             with out_path.open('a', encoding='utf-8', newline='\n') as stream:
                 stream.write(json.dumps(record, ensure_ascii=False) + '\n')

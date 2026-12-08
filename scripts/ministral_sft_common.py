@@ -37,9 +37,34 @@ EXPERIMENTS = {
     'val_base': {'train': None, 'eval': ['golden_val100']},
     'val_sft150': {'train': None, 'adapter': 'sft150', 'eval': ['golden_val100']},
     'val_sftall': {'train': None, 'adapter': 'sftall', 'eval': ['golden_val100']},
+    # Single-turn GRPO from the base model on 200 v7 golden TPC-H/TPC-DS queries
+    # (scripts/ministral_grpo.py); only the penalty for an unchanged AST or plan differs.
+    'rl_pen05': {'train': None, 'grpo_penalty': 0.5, 'eval': ['golden_val100']},
+    'rl_pen1': {'train': None, 'grpo_penalty': 1.0, 'eval': ['golden_val100']},
+    'rl_pen2': {'train': None, 'grpo_penalty': 2.0, 'eval': ['golden_val100']},
+    # Teammate's final iterative-GRPO adapter (checkpoint 185, base + fresh LoRA), scored single-turn
+    # with the SFT prompt like base/sft; id_test35 = the 35 untrained golden-tail queries (split v8).
+    'rl185': {'train': None, 'adapter': 'rl185', 'eval': ['test271', 'id_test35']},
+    'id_base': {'train': None, 'eval': ['id_test35']},
+    'id_sftall': {'train': None, 'adapter': 'sftall', 'eval': ['id_test35']},
+    # The same RL adapter (and the base model) in the multi-turn tool loop it was trained in, on validation:
+    # scripts/ministral_toolloop_eval.py replays TRL's rollout greedily with the training environment.
+    'tl_rl185': {'train': None, 'adapter': 'rl185', 'toolloop': True, 'eval': ['golden_val100']},
+    'tl_base': {'train': None, 'toolloop': True, 'eval': ['golden_val100']},
+    # Reward-penalty sweep: the iterative (multi-turn tool) GRPO of scripts/train_iterative_grpo.py,
+    # with the tool-call replay fixed, from the base model with a fresh LoRA on the same 100 v8 golden
+    # training queries (RL_QUERY_SET). Only the reward for a submission with the same SQL AST or DuckDB
+    # plan differs (-0.5, -1, -2). Each adapter is then scored single-turn, like rl185 and sft.
+    'rl100_pen05': {'train': None, 'iterative_penalty': 0.5, 'eval': ['golden_val100', 'test271', 'id_test35']},
+    'rl100_pen1': {'train': None, 'iterative_penalty': 1.0, 'eval': ['golden_val100', 'test271', 'id_test35']},
+    'rl100_pen2': {'train': None, 'iterative_penalty': 2.0, 'eval': ['golden_val100', 'test271', 'id_test35']},
 }
+RL_QUERY_SET = 'benchmarks/rl/v8_golden100_seed11711.jsonl'   # relative to ROOT
+RL_TRAIN_HOURS = 20.0   # training stops at an optimizer step after this, inside Colab's 24 h session limit
+GRPO_TASKS = 'grpo_train_tpc_golden.jsonl'
 EVAL_FILES = {'test271': 'eval_test271.jsonl', 'effi_all': 'eval_effi_all.jsonl',
-              'effi_heldout150': 'eval_effi_heldout150.jsonl', 'golden_val100': 'eval_golden_val100.jsonl'}
+              'effi_heldout150': 'eval_effi_heldout150.jsonl', 'golden_val100': 'eval_golden_val100.jsonl',
+              'id_test35': 'eval_id_test35.jsonl'}
 TRAINING = {
     'method': 'qlora', 'quant_type': 'nf4', 'double_quant': True, 'compute_dtype': 'bfloat16',
     'lora_r': 16, 'lora_alpha': 32, 'lora_dropout': 0.05,
