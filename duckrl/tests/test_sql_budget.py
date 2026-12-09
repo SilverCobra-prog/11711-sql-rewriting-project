@@ -44,6 +44,15 @@ class SQLBudgetTests(unittest.TestCase):
         self.assertEqual(env.reward_env([self.episode]), [-1.0])
         self.assertEqual(self.episode.outcome, 'trivial_ast')
 
+    def test_selected_penalty_survives_spawned_worker_reset(self):
+        for magnitude in (0.5, 2.0):
+            with self.subTest(magnitude=magnitude):
+                self.episode._shutdown()
+                env.configure_iterative_reward(magnitude)
+                self.reset()
+                self.episode.submit('SELECT 1 AS x')
+                self.assertEqual(env.reward_env([self.episode]), [-magnitude])
+
     def test_wall_budget_kills_runaway_worker_and_resets_for_next_query(self):
         self.reset()
         self.episode._sql_wall_used_s = self.episode._sql_wall_budget_s - .05

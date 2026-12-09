@@ -1,0 +1,89 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation"
+      ],
+      "Resource": "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "experiments/reward-penalty-pilot-20261208*",
+            "datasets/v1/benchmarks/job/data/job.duckdb*",
+            "datasets/v1/benchmarks/sqlstorm/data/stackoverflow/stackoverflow-dba.duckdb*",
+            "datasets/v1/benchmarks/tpch/data/tpch-sf0.01.duckdb*",
+            "datasets/v1/benchmarks/tpcds/data/tpcds-sf0.01.duckdb*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/job/data/job.duckdb",
+        "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/sqlstorm/data/stackoverflow/stackoverflow-dba.duckdb",
+        "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/tpch/data/tpch-sf0.01.duckdb",
+        "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/tpcds/data/tpcds-sf0.01.duckdb",
+        "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122/experiments/reward-penalty-pilot-20261208/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:AbortMultipartUpload"
+      ],
+      "Resource": "arn:aws:s3:::sql-rewriting-data-617847241307-use2-20261122/experiments/reward-penalty-pilot-20261208/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ecr:GetAuthorizationToken"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:BatchCheckLayerAvailability"
+      ],
+      "Resource": "arn:aws:ecr:us-east-2:763104351884:repository/pytorch-training"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:617847241307:log-group:/aws/sagemaker/TrainingJobs"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogStreams"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:617847241307:log-group:/aws/sagemaker/TrainingJobs:*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:617847241307:log-group:/aws/sagemaker/TrainingJobs:log-stream:sql-reward-penalty-pilot-20261208-v1/*"
+    }
+  ]
+}

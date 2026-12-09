@@ -1,0 +1,123 @@
+{
+  "TrainingJobName": "sql-rp-20261209-migrate-rtx8",
+  "RoleArn": "arn:aws:iam::617847241307:role/SqlRewriteRewardPenaltyPilot20261208",
+  "AlgorithmSpecification": {
+    "TrainingImage": "763104351884.dkr.ecr.us-east-2.amazonaws.com/pytorch-training@sha256:504cf0a366ca08e48397300d310c8e2b36ab8d9b77008cd9adbd5cc96a032d1f",
+    "TrainingInputMode": "File",
+    "ContainerEntrypoint": [
+      "python",
+      "-u",
+      "/opt/ml/input/data/source/bootstrap.py"
+    ]
+  },
+  "InputDataConfig": [
+    {
+      "ChannelName": "source",
+      "DataSource": {
+        "S3DataSource": {
+          "S3DataType": "S3Prefix",
+          "S3Uri": "s3://sql-rewriting-data-617847241307-use2-20261122/experiments/reward-penalty-pilot-20261208/parallel/migrate-rtx8/input/source/",
+          "S3DataDistributionType": "FullyReplicated"
+        }
+      },
+      "InputMode": "File"
+    },
+    {
+      "ChannelName": "golden",
+      "DataSource": {
+        "S3DataSource": {
+          "S3DataType": "S3Prefix",
+          "S3Uri": "s3://sql-rewriting-data-617847241307-use2-20261122/experiments/reward-penalty-pilot-20261208/input/golden/",
+          "S3DataDistributionType": "FullyReplicated"
+        }
+      },
+      "InputMode": "File"
+    },
+    {
+      "ChannelName": "jobdb",
+      "DataSource": {
+        "S3DataSource": {
+          "S3DataType": "S3Prefix",
+          "S3Uri": "s3://sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/job/data/job.duckdb",
+          "S3DataDistributionType": "FullyReplicated"
+        }
+      },
+      "InputMode": "File"
+    },
+    {
+      "ChannelName": "stackdb",
+      "DataSource": {
+        "S3DataSource": {
+          "S3DataType": "S3Prefix",
+          "S3Uri": "s3://sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/sqlstorm/data/stackoverflow/stackoverflow-dba.duckdb",
+          "S3DataDistributionType": "FullyReplicated"
+        }
+      },
+      "InputMode": "File"
+    },
+    {
+      "ChannelName": "tpchdb",
+      "DataSource": {
+        "S3DataSource": {
+          "S3DataType": "S3Prefix",
+          "S3Uri": "s3://sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/tpch/data/tpch-sf0.01.duckdb",
+          "S3DataDistributionType": "FullyReplicated"
+        }
+      },
+      "InputMode": "File"
+    },
+    {
+      "ChannelName": "tpcdsdb",
+      "DataSource": {
+        "S3DataSource": {
+          "S3DataType": "S3Prefix",
+          "S3Uri": "s3://sql-rewriting-data-617847241307-use2-20261122/datasets/v1/benchmarks/tpcds/data/tpcds-sf0.01.duckdb",
+          "S3DataDistributionType": "FullyReplicated"
+        }
+      },
+      "InputMode": "File"
+    }
+  ],
+  "ResourceConfig": {
+    "InstanceType": "ml.g7e.8xlarge",
+    "InstanceCount": 1,
+    "VolumeSizeInGB": 200
+  },
+  "OutputDataConfig": {
+    "S3OutputPath": "s3://sql-rewriting-data-617847241307-use2-20261122/experiments/reward-penalty-pilot-20261208/parallel/migrate-rtx8/output/"
+  },
+  "CheckpointConfig": {
+    "S3Uri": "s3://sql-rewriting-data-617847241307-use2-20261122/experiments/reward-penalty-pilot-20261208/parallel/migrate-rtx8/checkpoints/",
+    "LocalPath": "/opt/ml/checkpoints"
+  },
+  "StoppingCondition": {
+    "MaxRuntimeInSeconds": 43200
+  },
+  "EnableManagedSpotTraining": false,
+  "EnableNetworkIsolation": false,
+  "EnableInterContainerTrafficEncryption": true,
+  "Environment": {
+    "AWS_DEFAULT_REGION": "us-east-2",
+    "AWS_SDK_UA_APP_ID": "AWSSkill-SageMaker",
+    "REWARD_PILOT_GPUS": "1",
+    "REWARD_PILOT_BACKEND": "vllm",
+    "REWARD_PILOT_ARMS": "same-plan-0p5",
+    "REWARD_PILOT_GENERATION_BATCH": "4",
+    "REWARD_PILOT_RESUME_CONTROL": "experiments/reward-penalty-pilot-20261208/parallel/migrate-rtx8/resume.json",
+    "REWARD_PILOT_BUCKET": "sql-rewriting-data-617847241307-use2-20261122"
+  },
+  "Tags": [
+    {
+      "Key": "Project",
+      "Value": "sql-rewriting"
+    },
+    {
+      "Key": "Experiment",
+      "Value": "reward-penalty-pilot"
+    },
+    {
+      "Key": "MaxOptimizerStepsPerArm",
+      "Value": "25"
+    }
+  ]
+}

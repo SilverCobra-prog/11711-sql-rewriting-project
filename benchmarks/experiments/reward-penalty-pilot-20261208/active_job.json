@@ -1,0 +1,21 @@
+{
+  "status": "allocated",
+  "winner": {
+    "name": "sql-reward-penalty-pilot-20261208-l40s1g6e8",
+    "instance": "ml.g6e.8xlarge",
+    "gpus": 1,
+    "backend": "transformers",
+    "checkpoint_prefix": "experiments/reward-penalty-pilot-20261208/attempts/l40s1-g6e8/checkpoints/",
+    "monitor_pid": 60917
+  },
+  "cancelled_jobs": [
+    "sql-reward-penalty-pilot-20261208-v1",
+    "sql-reward-penalty-pilot-20261208-g7e8",
+    "sql-reward-penalty-pilot-20261208-g7e4",
+    "sql-reward-penalty-pilot-20261208-l40s4"
+  ],
+  "effective_batch_trajectories": 16,
+  "unchanged_queries_and_reward_arms": true,
+  "updated_utc": "2026-12-09T04:34:05.139529+00:00",
+  "watcher_pid": 60795
+}

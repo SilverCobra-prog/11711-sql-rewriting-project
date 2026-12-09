@@ -11,6 +11,24 @@ from duckrl import env
 
 
 class RewardTests(unittest.TestCase):
+    def test_iterative_penalty_varies_ast_and_same_plan_and_invalid_stays_minus_two(self):
+        with duckdb.connect() as con, patch.object(env, '_db', return_value=con), \
+                patch.object(env, 'CFG', env.Config()), patch.object(env, '_SCORE_CACHE', {}), \
+                patch.object(env, '_ORIG_PLAN', {}):
+            con.execute('CREATE TABLE ablation_t AS SELECT i AS v FROM range(4) t(i)')
+            original = 'SELECT sum(v) AS n FROM ablation_t'
+            alias = 'SELECT sum(x.v) AS n FROM ablation_t x'
+            for magnitude in (0.5, 1.0, 2.0):
+                env.configure_iterative_reward(magnitude)
+                episode = env.IterativeRewriteEnv()
+                episode.reset(sql=original, task_id='penalty', explain_analyze='cached profile')
+                self.assertEqual(env.score('penalty', original, original), (-magnitude, 'trivial_ast'))
+                self.assertEqual(env.score('penalty', original, alias), (-magnitude, 'same_plan'))
+                self.assertEqual(env.score('bad', original, 'SELEC 1')[0], -2.0)
+            for bad in (-1.0, float('nan'), float('inf')):
+                with self.assertRaises(ValueError):
+                    env.configure_iterative_reward(bad)
+
     def test_parallel_verification_finishes_before_any_timing_and_deduplicates(self):
         active = 0
         peak = 0

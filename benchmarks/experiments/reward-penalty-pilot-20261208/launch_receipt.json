@@ -1,0 +1,8 @@
+{
+  "TrainingJobArn": "arn:aws:sagemaker:us-east-2:617847241307:training-job/sql-reward-penalty-pilot-20261208-v1",
+  "job_name": "sql-reward-penalty-pilot-20261208-v1",
+  "account": "617847241307",
+  "region": "us-east-2",
+  "submitted_utc": "2026-12-09T03:57:49.955286+00:00",
+  "s3_prefix": "s3://sql-rewriting-data-617847241307-use2-20261122/experiments/reward-penalty-pilot-20261208/"
+}

@@ -60,6 +60,7 @@ class Config:
     # resource_benefit_min, so a no-effect plan change is not preferred over the original.
     trivial_penalty: float = 0.0
     same_plan_penalty: float = 0.0
+    iterative_same_plan_penalty: float = 1.0
     bonus_requires_benefit: bool = False
     resource_benefit_min: float = 0.1
     w_speed: float = 0.75
@@ -96,9 +97,19 @@ def configure(**kw) -> None:
         setattr(CFG, k, v)
 
 
-def configure_iterative_reward() -> None:
-    """Use the iterative-run reward: same AST or physical plan scores exactly -1."""
-    configure(**ITERATIVE_REWARD_SETTINGS)
+def configure_iterative_reward(penalty: float | None = None) -> None:
+    """Set the shared no-effect penalty, preserving it across episode/worker resets.
+
+    ``penalty`` is a nonnegative magnitude: 0.5 means a reward of -0.5.
+    The default remains -1 for historical iterative runs.
+    """
+    value = CFG.iterative_same_plan_penalty if penalty is None else float(penalty)
+    if not math.isfinite(value) or value < 0:
+        raise ValueError('Iterative same-plan penalty must be finite and nonnegative')
+    if CFG.trivial_penalty != value or CFG.same_plan_penalty != value:
+        _SCORE_CACHE.clear()  # Cached scores must not cross reward configurations.
+    configure(**{**ITERATIVE_REWARD_SETTINGS, 'iterative_same_plan_penalty': value,
+                 'trivial_penalty': value, 'same_plan_penalty': value})
 
 
 def register_task_dbs(task_id: str, dev: str, timing: str, verify: list[str]) -> None:

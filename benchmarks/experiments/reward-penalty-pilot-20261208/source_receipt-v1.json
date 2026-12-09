@@ -1,0 +1,39 @@
+{
+  "source_sha256": "7d9d07487ea2e94f04fb61c86bd1d96d3cc7bea579b65e3668bacda9dbef5885",
+  "source_files": {
+    "scripts/aws_reward_penalty_job.py": "813f3c0659f218c3b1dc540f748cec6803bfabde9e046041d616e267826b9633",
+    "scripts/train_iterative_grpo.py": "03644b6c5e4dea23aecc583a5ae1f173b89d7061f02a9d22f8502d0d98f9dadd",
+    "scripts/grpo_common.py": "49262c0323648e9226d222e4aef199a97d7beecc451b4e27801ebff4ca5fa893",
+    "scripts/ministral_sft_common.py": "c7cda34bceec56023c2bce152826acf8299e455004d2abaed69808af4157cabd",
+    "scripts/grpo_timeout_termination.py": "254b67e116f0da3ac884ded5fab171f7c43c3caef263258065f6d3e4c44bd680",
+    "scripts/colab_grpo.py": "928f6321b9b60f8ad82dc54e1ab93c06a00b0972a742748f62d3dd13a4ccf87e",
+    "scripts/grpo_explain.py": "0ba5260031cfc98f9cd976e75a34706a812f85b77b160cafb3a0983ca6f7c96b",
+    "scripts/grpo_golden.py": "041a7333a580a2322dcb261ba8fa095a57869048b1a0a7098d5291a0d125ae36",
+    "scripts/create_dataset_splits.py": "0d3bdb8682d2b4763d36e5c4f53dc42e020f34af7120e1c2f6612058f98e9750",
+    "scripts/query_diagnostics.py": "1106288a3e567013fdde29c719473a21cb71aaee2329f006f5e3c63f2ecf4945",
+    "scripts/result_equivalence.py": "a7491cf7f6bc02df1c3cb5763097a41c9a0776b4d6c035b7f79ad503020324fd",
+    "scripts/report_reward_penalty_pilot.py": "dcc34e924bb43c4133a85330fb3495d9b837553a1c915ff6b86f5ce98041e902",
+    "duckrl/duckrl/sql_budget.py": "4d5a6f20d99cf521a28496dcbe1f13dcd7e56a6f2d98b4234402b99cee98a4ca",
+    "duckrl/duckrl/db.py": "b9d644b715399464b699f1c7085d3f3b9b956ccc64af53de1f5c3ba51d121d8f",
+    "duckrl/duckrl/env.py": "e0b606ea08bf348401f6390552fc5cb8314f1464e5e8fcfff7f3545937f9b338",
+    "duckrl/duckrl/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "benchmarks/splits/v8/golden.jsonl": "c715540e99df95239e18863ca41c03864905f6cc04f089caec3c067bec58df03",
+    "benchmarks/splits/v8/train.jsonl": "4193611d0d7a77b3f6b4b4dbb2d69a5bd5cf27f7c33bb24692608b3906bc6ad7",
+    "benchmarks/splits/v8/test.jsonl": "520c02c090e0e6a4a9aebb78926efa251d9b8247c1044c6344488a12a671c53e",
+    "benchmarks/splits/v8/validation.jsonl": "30dc31b3523fbd36c0fd3e849f73d5fc9e9eb84c5fa4b39cced1c53791cbb0e8",
+    "benchmarks/splits/v8/id_test.jsonl": "c447d4b891e7654fd739de49c40db0885b7a644a0911260969220a17ee85de0d",
+    "benchmarks/splits/v8/execution_tasks.jsonl": "3eb167b3c0bc829de524b3f0f472dce9176637eedac943bfa159ed3a5ba5047b",
+    "benchmarks/splits/v8/summary.json": "2616c361fe993ff7066d80defa6a311dad088663eee203881ce5c17f489af7c7",
+    "benchmarks/experiments/reward-penalty-pilot-20261208/config.json": "4cfb378d9d2cd6d59df44b86c6f7561ba5c622860f91fa2aa70379295f2459a9",
+    "benchmarks/experiments/reward-penalty-pilot-20261208/train.indices.json": "a62a481fcc6ebef2ac3b66a9ff20e5ec5332514f13ec99fcff02f158dcd886f6",
+    "benchmarks/experiments/reward-penalty-pilot-20261208/train.jsonl": "6f7e2efeed56af5b76fe78d1635f1436461ac41ea972ad8bbf46a62d9cbb0da7"
+  },
+  "exported_split_manifest": {
+    "golden.jsonl": "c715540e99df95239e18863ca41c03864905f6cc04f089caec3c067bec58df03",
+    "train.jsonl": "4193611d0d7a77b3f6b4b4dbb2d69a5bd5cf27f7c33bb24692608b3906bc6ad7",
+    "test.jsonl": "520c02c090e0e6a4a9aebb78926efa251d9b8247c1044c6344488a12a671c53e",
+    "validation.jsonl": "30dc31b3523fbd36c0fd3e849f73d5fc9e9eb84c5fa4b39cced1c53791cbb0e8",
+    "id_test.jsonl": "c447d4b891e7654fd739de49c40db0885b7a644a0911260969220a17ee85de0d",
+    "execution_tasks.jsonl": "3eb167b3c0bc829de524b3f0f472dce9176637eedac943bfa159ed3a5ba5047b"
+  }
+}

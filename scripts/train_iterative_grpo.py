@@ -89,6 +89,12 @@ def main():
     parser.add_argument('--verification-workers', type=int, default=2)
     parser.add_argument('--verification-timeout-s', type=float, default=60.0)
     parser.add_argument('--sql-wall-budget-s', type=float, default=300.0)
+    parser.add_argument('--same-plan-penalty', type=float, choices=(0.5, 1.0, 2.0), default=1.0,
+                        help='Magnitude of the negative reward for the same SQL AST or physical plan')
+    parser.add_argument('--training-split', type=Path, default=V7_SPLIT)
+    parser.add_argument('--query-indices', type=Path, help='Explicit ordered training-only query IDs for a controlled pilot')
+    parser.add_argument('--rollout-generation-batch-size', type=int,
+                        help='Optional smaller rollout batch; optimizer batch remains 16 trajectories')
     args = parser.parse_args()
     if args.sql_wall_budget_s <= 0 or args.verification_timeout_s <= 0 or args.max_steps < 1 or not 0 < args.train_hours <= 23:
         parser.error('--sql-wall-budget-s, --verification-timeout-s and --max-steps must be positive; --train-hours in (0, 23]')
@@ -99,6 +105,8 @@ def main():
     from transformers import AutoTokenizer, TrainerCallback
     from transformers import Mistral3ForConditionalGeneration
     from trl import GRPOConfig, GRPOTrainer
+    from grpo_generation_memory import install_serial_transformers_generation
+    install_serial_transformers_generation(GRPOTrainer)
     from grpo_timeout_termination import install_timeout_termination
     install_timeout_termination(GRPOTrainer)
 
@@ -108,11 +116,24 @@ def main():
     from duckrl.sql_budget import SQLBudgetedIterativeRewriteEnv
 
     from grpo_golden import load_tasks
-    expected = load_tasks()
+    expected = load_tasks(args.training_split)
+    if args.query_indices:
+        indices = json.loads(args.query_indices.read_text())
+        if not indices or len(set(indices)) != len(indices):
+            raise ValueError('Pilot query IDs must be a nonempty list without duplicates')
+        by_id = {r['query_index']: r for r in expected}
+        if any(index not in by_id for index in indices):
+            raise ValueError('Pilot contains a query outside the selected golden training split')
+        expected = [by_id[index] for index in indices]
     prepared_path = args.golden_prepared_dir / 'golden_tasks.jsonl'
     pool = read_jsonl(prepared_path)
+    if args.query_indices:
+        by_id = {r['query_index']: r for r in pool}
+        if any(row['query_index'] not in by_id for row in expected):
+            raise ValueError('Prepared tasks do not contain the requested pilot')
+        pool = [by_id[row['query_index']] for row in expected]
     if [(r['query_index'], r['input_sha256']) for r in pool] != [(r['query_index'], r['input_sha256']) for r in expected]:
-        raise ValueError('Prepared tasks do not cover every v7 golden original in order')
+        raise ValueError('Prepared tasks do not cover the requested golden originals in order')
     manifest = json.loads((args.golden_prepared_dir / 'preparation.json').read_text())
     if checksum(prepared_path) != manifest['tasks_sha256']:
         raise ValueError('Prepared golden task checksum mismatch')
@@ -129,7 +150,7 @@ def main():
         allowed_read_directories=[str(args.golden_prepared_dir / 'fixtures'),
                                   str(BASE / 'duckdb/data/upstream')],
         **protocol.REWARD_SETTINGS)
-    env.configure_iterative_reward()
+    env.configure_iterative_reward(penalty=args.same_plan_penalty)
     for task in pool:
         env.register_task_dbs(str(task['query_index']), task['database'], task['database'], [])
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -206,7 +227,8 @@ def main():
                     'starting_policy': 'pinned base model with fresh zero-delta LoRA',
                     'starting_adapter_sha256': None,
                     'base_model': MODEL, 'base_revision': REVISION,
-                    'validation_split': 'benchmarks/splits/v7/validation.jsonl',
+                    'validation_split': str(args.training_split / 'validation.jsonl'),
+                    'same_plan_reward': -args.same_plan_penalty,
                 }, indent=2) + '\n')
                 import shutil
                 saved = sorted(checkpoint.parent.glob('checkpoint-*'),
@@ -233,6 +255,8 @@ def main():
         per_device_train_batch_size=1, gradient_accumulation_steps=16 // torch.distributed.get_world_size(),
         max_completion_length=MAX_COMPLETION_LENGTH,
         max_tool_calling_iterations=MAX_TOOL_CALLING_ITERATIONS,
+        generation_batch_size=args.rollout_generation_batch_size,
+        generation_kwargs={'prefill_chunk_size': 512} if args.rollout_backend == 'transformers' else None,
         mask_truncated_completions=True, temperature=1.0, top_p=1.0,
         shuffle_dataset=False, ddp_find_unused_parameters=False,
         learning_rate=args.learning_rate, lr_scheduler_type='constant', warmup_steps=0,
@@ -254,7 +278,7 @@ def main():
         adapter_dir = args.output_dir / 'adapter'
         trainer.model.save_pretrained(str(adapter_dir))
         receipt = {
-            'experiment': 'ministral-base-iterative-grpo-golden-v3', 'model_id': MODEL,
+            'experiment': args.output_dir.name, 'model_id': MODEL,
             'model_revision': REVISION, 'algorithm': 'GRPO',
             'starting_policy': 'pinned base model with fresh zero-delta LoRA',
                     'starting_adapter_sha256': None,
@@ -262,9 +286,10 @@ def main():
             'train_seconds': time.monotonic() - started,
             'prompts_per_update': PROMPTS_PER_UPDATE, 'num_generations': 4,
             'training_pool_size': len(pool), 'training_pool_sha256': checksum(pool_path),
-            'training_source': 'benchmarks/splits/v7/golden.jsonl',
+            'training_source': str(args.training_split / 'golden.jsonl'),
             'golden_queries': real_prompt_count, 'batch_padding_repeats': len(records) - real_prompt_count,
             'golden_sha256': manifest['golden_sha256'],
+            'source_golden_sha256': manifest.get('source_golden_sha256', manifest['golden_sha256']),
             'verification_scope': 'exact result equivalence on each frozen golden benchmark fixture',
             'rewrite_verification_timeout_s': args.verification_timeout_s,
             'verification_timeout_terminates_trajectory': True,
@@ -272,11 +297,15 @@ def main():
             'sql_wall_budget_scope': 'cumulative reset, tool calls, exact comparison and reward scoring; excludes model generation',
             'train_explain_analyze_sha256': checksum(prepared_path),
             'max_rewrite_attempts': MAX_REWRITE_ATTEMPTS,
-            'reward': 'final submission only; same SQL AST or DuckDB physical plan = -1; invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources',
-            'reward_settings': env.ITERATIVE_REWARD_SETTINGS,
+            'reward': f'final submission only; same SQL AST or DuckDB physical plan = {-args.same_plan_penalty:g}; invalid, incomplete, inequivalent, or timeout = -2; otherwise 0.10 + 0.75 * speed + 0.15 * resources',
+            'reward_settings': {**env.ITERATIVE_REWARD_SETTINGS, 'trivial_penalty': args.same_plan_penalty,
+                                'same_plan_penalty': args.same_plan_penalty},
             'candidate_feedback': ['DuckDB profile', 'dev result comparison'],
             'explain_analyze_policy': 'original-duckdb-explain-analyze-v1',
             'rollouts': args.rollout_backend,
+            'rollout_generation_batch_size': config.generation_batch_size,
+            'transformers_decode_microbatch_size': 1 if args.rollout_backend == 'transformers' else None,
+            'transformers_prefill_chunk_size': 512 if args.rollout_backend == 'transformers' else None,
             'gpu': torch.cuda.get_device_name(0),
             'world_size': int(os.environ.get('WORLD_SIZE', '1')),
             'timing_filter_skipped': skipped,

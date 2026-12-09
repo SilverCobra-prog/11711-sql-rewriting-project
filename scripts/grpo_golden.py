@@ -9,20 +9,25 @@ ROOT = Path(__file__).resolve().parents[1]
 SPLIT = ROOT / 'benchmarks/splits/v7'
 
 
-def load_tasks():
+def load_tasks(split_dir=None):
     from grpo_common import checksum, read_jsonl, digest, held_out_signatures, assert_no_held_out_overlap
-    summary = json.loads((SPLIT / 'summary.json').read_text())
+    split = Path(split_dir) if split_dir is not None else SPLIT
+    summary = json.loads((split / 'summary.json').read_text())
     for name in ('golden.jsonl', 'train.jsonl', 'test.jsonl', 'validation.jsonl', 'execution_tasks.jsonl'):
-        if checksum(SPLIT / name) != summary['manifest_sha256'][name]:
-            raise ValueError(f'v7 manifest mismatch: {name}')
-    rows = read_jsonl(SPLIT / 'golden.jsonl')
-    train = {r['query_index']: r for r in read_jsonl(SPLIT / 'train.jsonl')}
+        if checksum(split / name) != summary['manifest_sha256'][name]:
+            raise ValueError(f'{split.name} manifest mismatch: {name}')
+    rows = read_jsonl(split / 'golden.jsonl')
+    train = {r['query_index']: r for r in read_jsonl(split / 'train.jsonl')}
     for row in rows:
         assert row['query_index'] in train
         assert digest(row['sql']) == row['input_sha256'] == train[row['query_index']]['input_sha256']
     assert len(rows) == summary['golden_count']
-    for name in ('test', 'validation'):
-        assert_no_held_out_overlap(rows, held_out_signatures(read_jsonl(SPLIT / f'{name}.jsonl')), f'v7 {name}')
+    for name in ('test', 'validation', 'id_test'):
+        path = split / f'{name}.jsonl'
+        if path.exists():
+            if name + '.jsonl' in summary['manifest_sha256'] and checksum(path) != summary['manifest_sha256'][name + '.jsonl']:
+                raise ValueError(f'{split.name} manifest mismatch: {name}')
+            assert_no_held_out_overlap(rows, held_out_signatures(read_jsonl(path)), f'{split.name} {name}')
     # Explicit whitelist: reference rewrites and manual review evidence never enter a prompt or reward.
     return [{k: r[k] for k in ('query_index', 'dataset', 'schema', 'query_id', 'sql', 'input_sha256')} for r in rows]
 
