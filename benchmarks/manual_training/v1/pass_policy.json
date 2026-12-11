@@ -1,0 +1,10 @@
+{
+  "max_total_passes": 3,
+  "initial_pass_counts_as_one": true,
+  "stop_after_confirmed_improvement": true,
+  "threshold": 1.1,
+  "confirmation_required": true,
+  "correction_retries_count_as_new_pass": false,
+  "requires_individually_authored_review": true,
+  "validation_and_test_excluded": true
+}

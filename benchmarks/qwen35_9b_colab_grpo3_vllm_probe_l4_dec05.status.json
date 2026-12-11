@@ -1,0 +1,15 @@
+{
+  "status": "needs_attention",
+  "gpu": "L4",
+  "experiment": "qwen35-9b-colab-nf4-grpo3-v3-explain-test-v1",
+  "reward_version": "v3",
+  "queries": 1121,
+  "unique_requests": 1114,
+  "grpo_num_generations": 3,
+  "max_steps": 2,
+  "train_hours": 1.0,
+  "bundle_sha256": "3bde017ea88e1c1f8cc697d67ea5666fa62e00a2329378cb9e679f3e2c8f00ab",
+  "tasks_sha256": "f6d90a990fff1f23504273cb0262703fab604fd5fb3c3cc17e2956e2de731c88",
+  "updated_utc": "2026-12-06T03:28:24.165362+00:00",
+  "controller_error_type": "RuntimeError"
+}

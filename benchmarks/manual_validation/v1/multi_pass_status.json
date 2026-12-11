@@ -1,0 +1,46 @@
+{
+  "phase": "waiting_for_individual_manual_reviews",
+  "updated_unix": 1796314768.930279,
+  "max_total_passes": 3,
+  "eligible_manual_reviews": {
+    "pass-2/shard-0": 167,
+    "pass-2/shard-1": 145,
+    "pass-2/shard-2": 153,
+    "pass-3/shard-0": 0,
+    "pass-3/shard-1": 0,
+    "pass-3/shard-2": 0
+  },
+  "summary": {
+    "validation_queries": 532,
+    "manually_reviewed_queries": 532,
+    "unreviewed_queries": 0,
+    "reviewed_candidates": 373,
+    "measured_candidates": 373,
+    "confirmed_improvements_over_1_1": 67,
+    "manual_review_complete": true,
+    "initial_coverage_complete": true,
+    "coverage_complete": false,
+    "initial_reviewed_candidates": 373,
+    "total_candidate_evaluations": 373,
+    "pending_retries": [],
+    "retry_manifest_sha256": {},
+    "max_total_passes": 3,
+    "stopped_after_confirmed_improvement": 67,
+    "exhausted_without_verified_improvement": 0,
+    "pending_manual_reviews_by_pass": {
+      "2": 465
+    },
+    "pending_benchmarks_by_pass": {},
+    "multi_pass_complete": false,
+    "statuses": {
+      "candidate_no_confirmed_improvement": 174,
+      "candidate_not_verified_equivalent": 132,
+      "reviewed_no_candidate_identified": 159,
+      "confirmed_improvement_over_1_1": 67
+    },
+    "validation_manifest_sha256": "7973f98aabede84b9f86dc6ed9ceee4218ede8089a5a13597744a34bc2709ef9",
+    "reviews_sha256": "5df359ea246231d36728ea12916a33d5da41e4154d328a68fb38de8e07cc0384",
+    "measurements_sha256": "7abc66b60607a5c3cadcca132c0f454e64fedc6065630f271f7cf771c1a52b3e",
+    "caveat": "No candidate, failed correctness, missing data and timeout are not proofs that a query is unoptimizable. Timings and equivalence cover the loaded fixture only; no validation queries were removed."
+  }
+}

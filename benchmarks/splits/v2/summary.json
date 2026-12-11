@@ -1,0 +1,90 @@
+{
+  "version": "v2",
+  "seed": "sql-rewriting-split-v1-2026-11-21",
+  "parent_summary_sha256": "05e64d12ac7537739b1edf8481aaf54889b2795cc345a3d5d5dd97c7f0178cd3",
+  "source_catalog_sha256": "423381926dabce449c69df56a8b15eafcb28881df2f2003dca957b2bf00fe130",
+  "source_lock_sha256": "03c0374333d69068727b5812474cbf157f8b382827339ab85872d6b3ef3e8da5",
+  "grouping": "SQL tokens with comments/whitespace removed, unquoted identifiers folded to lowercase, numeric/string literals normalized; whole families stay together.",
+  "deduplication": "Remove families present in other catalog datasets (including excluded datasets and reference solutions); then keep one lowest-query-index representative per family across SQLStorm and DuckDB in train, validation and ID test. Preserve split membership and OOD.",
+  "total_queries": 5820,
+  "test_queries": 1096,
+  "counts": {
+    "train": {
+      "duckdb": 343,
+      "sqlstorm": 3847
+    },
+    "validation": {
+      "duckdb": 45,
+      "sqlstorm": 489
+    },
+    "id_test": {
+      "duckdb": 43,
+      "sqlstorm": 482
+    },
+    "ood_test": {
+      "dsb": 37,
+      "effi_sql": 300,
+      "job": 113,
+      "tpcds": 99,
+      "tpch": 22
+    }
+  },
+  "totals": {
+    "train": 4190,
+    "validation": 534,
+    "id_test": 525,
+    "ood_test": 571
+  },
+  "removed_counts": {
+    "train": {
+      "duckdb": 57,
+      "sqlstorm": 153
+    },
+    "validation": {
+      "duckdb": 5,
+      "sqlstorm": 11
+    },
+    "id_test": {
+      "duckdb": 7,
+      "sqlstorm": 18
+    },
+    "ood_test": {}
+  },
+  "removed_total": 251,
+  "group_leakage_count": 0,
+  "removed_by_reason": {
+    "duplicate_query_family": 251
+  },
+  "other_dataset_overlap_count": 0,
+  "other_datasets_checked": [
+    "dsb",
+    "effi_sql",
+    "job",
+    "musicbrainz",
+    "tpcds",
+    "tpch"
+  ],
+  "excluded_indices": [
+    1683,
+    3571
+  ],
+  "musicbrainz_included": false,
+  "effi_sql_reference_examples_in_prompt": false,
+  "ood_scope": "Held-out benchmark sources; schemas overlap SQLStorm and other datasets.",
+  "runner_sha256": "ae704b01b5662fba4362b25319ab4500aa03fc10398b3358e0835f3bb9770972",
+  "manifest_sha256": {
+    "execution_tasks.jsonl": "7c818df2cb54f362c3ebc669253b86ac1b5ee625ece108e7afe3bdd07460dcc0",
+    "id_test.indices.json": "4eefb023f7df972856a92440aa2dde32fa7b203c126ad0167d9f98a8abeba9f4",
+    "id_test.jsonl": "91edcf4db3f33fbeeb6caf53e1464798c92aeb57723a3a127da1269ab1c91c0c",
+    "ood_test.indices.json": "da911d910a9b8e74176a4c27f7114dd8d8b5a65baf67449107018c980627fb9f",
+    "ood_test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "other_dataset_families.jsonl": "4df2fa5a53657f5a1f1bd6f60ab1c1f7b374d2d2f15bc598326a46ff023512e9",
+    "removed_duplicates.jsonl": "b65831cc3c596e1d32244f978fcd4698534e308b9b6b1d09a97d8c589cb27655",
+    "test.indices.json": "62c619176b6df9f8b7de334474e0fa7b1136b36d48872b45a4796a86054df375",
+    "test.jsonl": "9d1540beec02a961db604c18980d6103fcb331d83b2d6717a2fdbef709275b62",
+    "train.indices.json": "11118d07e7747d27b42d6c778ed2c70ab6ed704eb1c17751464e96b776c5d9cf",
+    "train.jsonl": "e51c9d63c3b05381fdabf390f96f339ccbc34d3b1616b9e1812d6ad6580c1ed8",
+    "validation.indices.json": "fac8d272ca542472c5bd9e9755f7e28e87b383dcf54eb2082f02d2862e8a7842",
+    "validation.jsonl": "c92669cc2dcce6d370c11a87592b1efff88e11dfbe8697195032235941ed738d"
+  }
+}

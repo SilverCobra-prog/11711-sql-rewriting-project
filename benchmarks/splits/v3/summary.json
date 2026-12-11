@@ -1,0 +1,104 @@
+{
+  "seed": "sql-rewriting-split-v1-2026-11-21",
+  "source_catalog_sha256": "423381926dabce449c69df56a8b15eafcb28881df2f2003dca957b2bf00fe130",
+  "source_lock_sha256": "03c0374333d69068727b5812474cbf157f8b382827339ab85872d6b3ef3e8da5",
+  "grouping": "SQL tokens with comments/whitespace removed, unquoted identifiers folded to lowercase, numeric/string literals normalized; whole families stay together.",
+  "deduplication": "Remove families present in other catalog datasets (including excluded datasets and reference solutions); then keep one lowest-query-index representative per family across SQLStorm and DuckDB in train, validation and ID test. Preserve split membership and OOD.",
+  "group_leakage_count": 0,
+  "other_dataset_overlap_count": 0,
+  "other_datasets_checked": [
+    "dsb",
+    "effi_sql",
+    "job",
+    "musicbrainz",
+    "tpcds",
+    "tpch"
+  ],
+  "excluded_indices": [
+    1683,
+    3571
+  ],
+  "musicbrainz_included": false,
+  "effi_sql_reference_examples_in_prompt": false,
+  "ood_scope": "Held-out benchmark sources; schemas overlap SQLStorm and other datasets.",
+  "version": "v3",
+  "parent_version": "v2",
+  "parent_summary_sha256": "838c88c07e38f129fbc33bb56ba2b272612f39bb9aebbc71899d966d56f93cae",
+  "total_queries": 5804,
+  "test_queries": 1096,
+  "counts": {
+    "train": {
+      "duckdb": 329,
+      "sqlstorm": 3847
+    },
+    "validation": {
+      "duckdb": 43,
+      "sqlstorm": 489
+    },
+    "id_test": {
+      "duckdb": 43,
+      "sqlstorm": 482
+    },
+    "ood_test": {
+      "dsb": 37,
+      "effi_sql": 300,
+      "job": 113,
+      "tpcds": 99,
+      "tpch": 22
+    }
+  },
+  "totals": {
+    "train": 4176,
+    "validation": 532,
+    "id_test": 525,
+    "ood_test": 571
+  },
+  "removed_for_context": {
+    "train": {
+      "duckdb": 14
+    },
+    "validation": {
+      "duckdb": 2
+    },
+    "id_test": {},
+    "ood_test": {}
+  },
+  "removed_for_context_total": 16,
+  "context_filter": {
+    "model_id": "Qwen/Qwen3.5-9B",
+    "model_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "splits": [
+      "train",
+      "validation"
+    ],
+    "context_limit": 5120,
+    "reserved_output_tokens": 2048,
+    "max_prompt_tokens": 3072,
+    "tokenizer_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+    "chat_template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+    "instruction_sha256": "0b120d80025597994f396eed8705df58311f734dfbae837574720a9d82fa743a",
+    "input_mode": "sql",
+    "enable_thinking": false,
+    "truncation": false,
+    "scope": "Exact single-user SQL prompt with instructions and generation prefix. Additional examples or EXPLAIN plans require separate runtime checks."
+  },
+  "runner_sha256": "7a31ff9bfa4749e07b96974c818a3e92f288e15d15f70e42e80a27e00d1719c5",
+  "manifest_sha256": {
+    "chat_template.jinja": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+    "execution_tasks.jsonl": "0e340525730e3857b8cb7c908751a33d23400caf39a0e22d475ee9a5dcdfde37",
+    "id_test.indices.json": "4eefb023f7df972856a92440aa2dde32fa7b203c126ad0167d9f98a8abeba9f4",
+    "id_test.jsonl": "91edcf4db3f33fbeeb6caf53e1464798c92aeb57723a3a127da1269ab1c91c0c",
+    "ood_test.indices.json": "da911d910a9b8e74176a4c27f7114dd8d8b5a65baf67449107018c980627fb9f",
+    "ood_test.jsonl": "e5cb88fa67b7c9783c54c7eba275dfd76ced9c30fc0722fb521eab9b5b8ca192",
+    "other_dataset_families.jsonl": "4df2fa5a53657f5a1f1bd6f60ab1c1f7b374d2d2f15bc598326a46ff023512e9",
+    "prompt_token_counts.jsonl": "a9e375ba1a84868e5cb764e638454acd7f8a3ffca9281605b448c7017687677e",
+    "removed_duplicates.jsonl": "b65831cc3c596e1d32244f978fcd4698534e308b9b6b1d09a97d8c589cb27655",
+    "removed_for_context.jsonl": "01c6704db1d87e75c6cb5736399763ef76eec1d83bc91f698e1904f17781369e",
+    "test.indices.json": "62c619176b6df9f8b7de334474e0fa7b1136b36d48872b45a4796a86054df375",
+    "test.jsonl": "9d1540beec02a961db604c18980d6103fcb331d83b2d6717a2fdbef709275b62",
+    "train.indices.json": "79584d637f678949c1463202a5d186eda1a1b1bdeaf5d2d5db577717eaa2793a",
+    "train.jsonl": "10b500c2c3982cdf8db39e891d3afc06a4d1c91347b1cc82d2be8479551b89e9",
+    "validation.indices.json": "254828005cd7baa1168aa8e603651ed20b2c995a6b5e0df1cae7fa02d2bdf15f",
+    "validation.jsonl": "7973f98aabede84b9f86dc6ed9ceee4218ede8089a5a13597744a34bc2709ef9"
+  }
+}

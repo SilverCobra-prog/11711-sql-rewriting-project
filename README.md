@@ -2,6 +2,12 @@
 
 SQL query collections for SQL rewriting experiments live in [benchmarks](benchmarks/).
 
+For new training and evaluation, use the [deduplicated, context-filtered v3 splits](benchmarks/splits/v3/README.md):
+4,176 training, 532 validation, 525 ID test and 571 OOD test queries. SQLStorm and
+DuckDB query families are unique and checked against the other benchmark datasets.
+Training and validation fit the configured SQL-only GRPO prompt budget; test sets
+are preserved from v2.
+
 See [the collection methodology](benchmarks/COLLECTION.md) for sources, pinned
 versions, sampling rules, counts, known gaps, and reproduction instructions.
 The active query index is [benchmarks/catalog.jsonl](benchmarks/catalog.jsonl):

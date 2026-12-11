@@ -4,10 +4,10 @@ Frozen v8 validation: 100 queries per saved checkpoint (93 SQLStorm, 7 DuckDB). 
 
 | Model | Equivalence Rate | # faster (of equivalent) | # slower (of equivalent) | # faster more than 1.1x | Median speedup | Geometric mean speedup | Total time reduction |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Ministral GRPO 200 training queries | pending (0/100) | pending | pending | pending | pending | pending | pending |
-| Ministral GRPO 400 training queries | pending (0/100) | pending | pending | pending | pending | pending | pending |
-| Ministral GRPO 600 training queries | pending (0/100) | pending | pending | pending | pending | pending | pending |
-| Ministral GRPO 740 training queries | pending (0/100) | pending | pending | pending | pending | pending | pending |
+| Ministral GRPO 200 training queries | 61.0% (61/100) | 9 | 2 | 5 | 1.000x | 1.061x | 0.33% |
+| Ministral GRPO 400 training queries | 61.0% (61/100) | 7 | 4 | 6 | 1.000x | 1.123x | 0.65% |
+| Ministral GRPO 600 training queries | 82.0% (82/100) | 13 | 5 | 10 | 1.000x | 1.077x | 0.57% |
+| Ministral GRPO 740 training queries | 82.0% (82/100) | 18 | 3 | 9 | 1.000x | 1.073x | 0.87% |
 
 ## Measurement definitions
 
@@ -20,7 +20,7 @@ Frozen v8 validation: 100 queries per saved checkpoint (93 SQLStorm, 7 DuckDB). 
 
 | Model | Completed cases | Timed equivalent | Total-time coverage | Original total (ms) | Policy total (ms) |
 |---|---:|---:|---:|---:|---:|
-| queries-000200 | 0/100 | 0/0 | 0/100 | 0.000 | 0.000 |
-| queries-000400 | 0/100 | 0/0 | 0/100 | 0.000 | 0.000 |
-| queries-000600 | 0/100 | 0/0 | 0/100 | 0.000 | 0.000 |
-| queries-000740 | 0/100 | 0/0 | 0/100 | 0.000 | 0.000 |
+| queries-000200 | 100/100 | 61/61 | 100/100 | 26710.577 | 26622.315 |
+| queries-000400 | 100/100 | 61/61 | 100/100 | 26717.568 | 26544.065 |
+| queries-000600 | 100/100 | 82/82 | 100/100 | 26690.053 | 26537.426 |
+| queries-000740 | 100/100 | 82/82 | 100/100 | 26696.901 | 26465.804 |

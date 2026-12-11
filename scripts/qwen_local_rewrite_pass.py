@@ -26,10 +26,10 @@ REVISION='b935172e4bb5dcd0543774a34748fb92422e3027'
 BASE_MODEL='Qwen/Qwen3.8-27B'
 
 
-def local_request(sql):
+def local_request(sql,prefill_step_size=512):
     return {'model_id':MODEL,'model_revision':REVISION,
         'messages':[{'role':'user','content':INSTRUCTION+'\n<sql>\n'+sql+'\n</sql>'}],
-        'temperature':0.0,'max_tokens':8192,'enable_thinking':False,'prefill_step_size':512}
+        'temperature':0.0,'max_tokens':8192,'enable_thinking':False,'prefill_step_size':prefill_step_size}
 
 
 def prepare(directory):
@@ -73,21 +73,24 @@ def download_model(directory,model_path):
         'config_sha256':checksum(model_path/'config.json'),'completed_utc':datetime.now(timezone.utc).isoformat()})
 
 
-def generate_local(directory,model_path,limit=None):
+def generate_local(directory,model_path,limit=None,public_path=None):
     import mlx.core as mx
     from mlx_vlm import load,generate
     prepared=json.loads((directory/'prepare.json').read_text())
     for name in ('inputs.jsonl','requests.jsonl'):
         if checksum(directory/name)!=prepared[name+'_sha256']:raise ValueError('Prepared inputs changed')
+    requests=read_jsonl(directory/'requests.jsonl')
+    prefill_sizes={r['request']['prefill_step_size'] for r in requests}
+    if len(prefill_sizes)!=1:raise ValueError('Mixed prefill settings in one run')
     config={'model_id':MODEL,'revision':REVISION,'runner_sha256':checksum(Path(__file__)),
         'python_version':platform.python_version(),
         'mlx_vlm_version':importlib.metadata.version('mlx-vlm'),'mlx_version':importlib.metadata.version('mlx'),
-        'temperature':0.0,'max_output_tokens':8192,'enable_thinking':False,'prefill_step_size':512,
+        'temperature':0.0,'max_output_tokens':8192,'enable_thinking':False,'prefill_step_size':next(iter(prefill_sizes)),
         'requests_sha256':prepared['requests.jsonl_sha256']}
     config_path=directory/'generation.json'
     if config_path.exists() and json.loads(config_path.read_text())!=config:raise ValueError('Qwen generation resume differs')
     save(config_path,config)
-    requests=read_jsonl(directory/'requests.jsonl');by_request=defaultdict(list)
+    by_request=defaultdict(list)
     for row in read_jsonl(directory/'inputs.jsonl'):by_request[row['request_key']].append(row)
     responses=directory/'responses';responses.mkdir(exist_ok=True)
     pending=[r for r in requests if not (responses/(r['request_key']+'.json')).exists()]
@@ -95,7 +98,7 @@ def generate_local(directory,model_path,limit=None):
     if not pending:export_candidates(directory);return 0
     stopping=threading.Event()
     signal.signal(signal.SIGINT,lambda *_:stopping.set());signal.signal(signal.SIGTERM,lambda *_:stopping.set())
-    progress=directory/'generation_progress.json';public=BASE/'qwen3_8_27b.status.json'
+    progress=directory/'generation_progress.json';public=public_path or BASE/'qwen3_8_27b.status.json'
     def publish(status,**extra):
         record={'status':status,'model_id':MODEL,'revision':REVISION,'queries':prepared['queries'],
             'unique_requests':len(requests),'responses_saved':len(list(responses.glob('*.json'))),
@@ -123,6 +126,7 @@ def generate_local(directory,model_path,limit=None):
                 start=time.perf_counter()
                 record={'request_key':key,'model_id':MODEL,'base_model_id':BASE_MODEL,
                     'model_revision':REVISION,'input_sha256':row['input_sha256']}
+                fatal_error=None
                 try:
                     if tokens+request['max_tokens']>262144:raise ValueError('Input plus output budget exceeds model context; input not truncated')
                     output=generate(model,processor,prompt,max_tokens=request['max_tokens'],
@@ -140,13 +144,17 @@ def generate_local(directory,model_path,limit=None):
                 except (ValueError,duckdb.Error) as error:
                     record.update(status='invalid_generation',error=str(error))
                 except Exception as error:
-                    # Preserve a model/runtime failure and continue, without generating a repair.
+                    # A poisoned Metal context must not turn every remaining request into a failure.
                     record.update(status='generation_error',error=str(error))
+                    fatal_error=str(error)
                 record.setdefault('generation_ms',(time.perf_counter()-start)*1000)
                 record['received_utc']=datetime.now(timezone.utc).isoformat();save(responses/(key+'.json'),record)
                 if record['status']=='generated':
                     for task in by_request[key]:(sql_dir/f'{task["query_index"]:06d}.sql').write_text(record['candidate_sql'])
                 print(f'{len(list(responses.glob("*.json")))}/{len(requests)} {record["status"]}; {record["generation_ms"]/1000:.2f}s',flush=True)
+                if fatal_error is not None:
+                    publish('needs_attention',error=fatal_error)
+                    return 1
                 mx.clear_cache()
     finally:
         del model,processor;gc.collect();mx.clear_cache();export_candidates(directory)
@@ -161,13 +169,14 @@ def main():
     parser.add_argument('--work-dir',type=Path,default=BASE/'results/qwen3_8-27b-pass1')
     parser.add_argument('--model-dir',type=Path,default=BASE/'results/models/Qwen3.8-27B-4bit')
     parser.add_argument('--limit',type=int)
+    parser.add_argument('--public-status',type=Path)
     args=parser.parse_args()
     if args.limit is not None and args.limit<1:parser.error('Limit must be positive')
     directory=args.work_dir.resolve();prepare(directory)
     if args.action=='prepare':return 0
     download_model(directory,args.model_dir.resolve())
     if args.action=='download':return 0
-    return generate_local(directory,args.model_dir.resolve(),args.limit)
+    return generate_local(directory,args.model_dir.resolve(),args.limit,args.public_status)
 
 
 if __name__=='__main__':sys.exit(main())

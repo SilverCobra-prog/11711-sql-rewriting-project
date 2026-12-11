@@ -1,0 +1,10 @@
+{
+  "status": "requesting_a100",
+  "attempt": 1,
+  "pid": 890,
+  "gpu_allocated": false,
+  "source_bundle_sha256": "3bde017ea88e1c1f8cc697d67ea5666fa62e00a2329378cb9e679f3e2c8f00ab",
+  "probe_updates": 2,
+  "max_parallel_verification_workers": 2,
+  "updated_utc": "2026-12-06T03:14:14.519795+00:00"
+}

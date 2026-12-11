@@ -1,0 +1,98 @@
+[
+  {
+    "query_index": 6203,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-08-part3.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 6117,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-08-part0.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5456,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-02-part3.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5472,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-02-part3.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5960,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part4.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5964,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part4.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5978,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part4.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5338,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-01-part3.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5949,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part3.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5923,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part2.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5928,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part2.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5278,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-01-part2.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5890,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part1.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5891,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part1.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 5900,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-06-part1.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  },
+  {
+    "query_index": 6155,
+    "file": "benchmarks/manual_training/v1/agent_reviews/recovery-job-tpch-08-part1.reviews.jsonl",
+    "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+    "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!"
+  }
+]

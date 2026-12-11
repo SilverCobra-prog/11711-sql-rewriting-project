@@ -14,7 +14,7 @@
     "unchanged_copies": 0,
     "qualified_over_1.1x_both_rounds": 4,
     "geomean_paired_speedup_equivalent_changed": 0.9197358356835941,
-    "median_paired_speedup_equivalent_changed": 0.9673864479304037,
+    "median_paired_speedup_equivalent_changed": 0.967053843343341,
     "geomean_speedup_with_original_fallback": 0.9465269067417488
   }
 }

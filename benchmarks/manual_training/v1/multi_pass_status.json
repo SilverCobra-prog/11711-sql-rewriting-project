@@ -1,0 +1,77 @@
+{
+  "phase": "waiting_for_individual_manual_reviews",
+  "updated_unix": 1796311434.041255,
+  "max_total_passes": 3,
+  "eligible_manual_reviews": {
+    "pass-2/shard-0": 0,
+    "pass-2/shard-1": 0,
+    "pass-2/shard-2": 0,
+    "pass-3/shard-0": 386,
+    "pass-3/shard-1": 404,
+    "pass-3/shard-2": 424
+  },
+  "summary": {
+    "training_queries": 4176,
+    "manually_reviewed_queries": 4176,
+    "unreviewed_queries": 0,
+    "reviewed_candidates": 1976,
+    "measured_candidates": 1976,
+    "confirmed_improvements_over_1_1": 802,
+    "manual_review_complete": true,
+    "initial_coverage_complete": true,
+    "coverage_complete": false,
+    "initial_reviewed_candidates": 2457,
+    "total_candidate_evaluations": 4659,
+    "pending_retries": [],
+    "retry_manifest_sha256": {
+      "retries/query-1427-c6565f96730a": {
+        "reviews.jsonl": "874162d023f18da0e00897693592b8b36085dd95c80846c9efa6ce75c3578e76",
+        "measurements.jsonl": "6fa38d9aecff64809215781b422d757f37f5ccfbb1608347f6c44ce49fa089ae",
+        "protocol.json": "34c5d07a75412769a161b3e4819b87de6085789b1e31c07c5c86f965af1e511a"
+      },
+      "retries/query-3079-0caa233020ac": {
+        "reviews.jsonl": "146fe9d2af5b69182d1a18f5e351fd02d7a8f9c1d8eadb7512bd5477cff1cfdc",
+        "measurements.jsonl": "d5ff91c740fed597a15b6c5df5a41584583aadb21100166c5549b5c4925bc9ba",
+        "protocol.json": "34c5d07a75412769a161b3e4819b87de6085789b1e31c07c5c86f965af1e511a"
+      },
+      "retries/query-4227-73bf4076b01d": {
+        "reviews.jsonl": "3b4c5ca38804457b5636e2872745584f2068816e99cfabeb987ac7bbcf47cd74",
+        "measurements.jsonl": "a939fc254525254c43b6dd2a64cbe85adc38c0b7cfacbf77b837cef46d79b759",
+        "protocol.json": "34c5d07a75412769a161b3e4819b87de6085789b1e31c07c5c86f965af1e511a"
+      },
+      "retries/query-6096-8fc650b81752": {
+        "reviews.jsonl": "417f404898d7db6955a6a24b8b4147b1742b7d9ea5cbf9b95fc0b2a2db197bf7",
+        "measurements.jsonl": "12f3de7764ea5ab8604a34295d0eaa6344d0a1c4729a2507289f095aa3483634",
+        "protocol.json": "34c5d07a75412769a161b3e4819b87de6085789b1e31c07c5c86f965af1e511a"
+      },
+      "passes/pass-2": {
+        "reviews.jsonl": "a7968a4c95a11411d1bf0e81d6ef22dc6aa53c26754329c3ecc0be1aeb9b2d36",
+        "measurements.jsonl": "b5bf45c70bf1d511d1519bc1d6710b9e94a7987bb034af969c506a8153fa942e",
+        "protocol.json": "34c5d07a75412769a161b3e4819b87de6085789b1e31c07c5c86f965af1e511a"
+      },
+      "passes/pass-3": {
+        "reviews.jsonl": "332042578d182dc0534e34b191af6cdaa8047f2c17d06266d2380ab03bdca808",
+        "measurements.jsonl": "23d989163ed1467c617711bf4c20bb78247d303dedc7f0116a8f402b58873544",
+        "protocol.json": "34c5d07a75412769a161b3e4819b87de6085789b1e31c07c5c86f965af1e511a"
+      }
+    },
+    "max_total_passes": 3,
+    "stopped_after_confirmed_improvement": 802,
+    "exhausted_without_verified_improvement": 2160,
+    "pending_manual_reviews_by_pass": {
+      "3": 1214
+    },
+    "pending_benchmarks_by_pass": {},
+    "multi_pass_complete": false,
+    "statuses": {
+      "reviewed_no_candidate_identified": 2200,
+      "confirmed_improvement_over_1_1": 802,
+      "candidate_no_confirmed_improvement": 763,
+      "candidate_not_verified_equivalent": 411
+    },
+    "train_manifest_sha256": "10b500c2c3982cdf8db39e891d3afc06a4d1c91347b1cc82d2be8479551b89e9",
+    "reviews_sha256": "ccb8bb7937b8ec4e40de14dc74cafcf05819dae45a7cf3c14e7659ef96c99ce9",
+    "measurements_sha256": "1ff24c687b8270d494073481f05cbb84c8d7623ed0d2700974cd1e1101fd9f1b",
+    "caveat": "No candidate, failed correctness, missing data and timeout are not proofs that a query is unoptimizable. Timings and equivalence cover the loaded fixture only; no training queries were removed."
+  }
+}

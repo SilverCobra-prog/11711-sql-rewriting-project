@@ -1,0 +1,1 @@
+{"max_total_passes":3,"initial_pass_counts_as_one":true,"stop_after_confirmed_improvement":true,"speedup_threshold":1.1,"confirmation_required":true,"requires_individual_review":true,"split":"validation"}

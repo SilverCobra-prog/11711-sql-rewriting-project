@@ -1,0 +1,95 @@
+{
+  "variants": 608,
+  "query_indices": 608,
+  "matching_pairs": 605,
+  "issues": [
+    {
+      "query_index": 3070,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-stackoverflow-01-part4.reviews.jsonl",
+      "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": null,
+      "original_schema": null,
+      "candidate_sha256": "2ea6765042cdd422dc370fccd70942e49d22e681d3060379c0ee7fcc4726cdc9"
+    },
+    {
+      "query_index": 3073,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-stackoverflow-01-part4.reviews.jsonl",
+      "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": null,
+      "original_schema": null,
+      "candidate_sha256": "46f9957ee82dcde9230796c17cf67bbe944d398c907c601397205a462c7cef11"
+    },
+    {
+      "query_index": 3079,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-stackoverflow-01-part4.reviews.jsonl",
+      "candidate_error": "Binder Error: Referenced table \"c\" not found!\nCandidate tables: \"u\"\n\nLINE 28:         COALESCE(SUM(CASE WHEN b.Class = 1 THEN COALESCE(c.n,1) ELSE 0 END), 0) AS GoldBadgeCount,\n                                                                  ^",
+      "original_error": null,
+      "candidate_schema": null,
+      "original_schema": [
+        [
+          "UserId",
+          "INTEGER"
+        ],
+        [
+          "Reputation",
+          "INTEGER"
+        ],
+        [
+          "GoldBadgeCount",
+          "HUGEINT"
+        ],
+        [
+          "SilverBadgeCount",
+          "HUGEINT"
+        ],
+        [
+          "BronzeBadgeCount",
+          "HUGEINT"
+        ],
+        [
+          "PostId",
+          "INTEGER"
+        ],
+        [
+          "Title",
+          "VARCHAR"
+        ],
+        [
+          "CreationDate",
+          "TIMESTAMP"
+        ],
+        [
+          "Score",
+          "INTEGER"
+        ],
+        [
+          "UserPostRank",
+          "BIGINT"
+        ],
+        [
+          "CommentCount",
+          "BIGINT"
+        ],
+        [
+          "PostHistory",
+          "VARCHAR"
+        ],
+        [
+          "LastHistoryDate",
+          "TIMESTAMP"
+        ],
+        [
+          "UpVoteCount",
+          "HUGEINT"
+        ],
+        [
+          "DownVoteCount",
+          "HUGEINT"
+        ]
+      ],
+      "candidate_sha256": "f43e56ffa7645d9d598018f7794ac18170fbc5c85fc98e6d98efba9b760994d9"
+    }
+  ]
+}

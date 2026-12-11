@@ -1,0 +1,24 @@
+{
+  "2": {
+    "published": 1183,
+    "candidates": 526,
+    "unknown": 657,
+    "files": 71,
+    "hashes_and_prior_linkage_valid": true,
+    "candidate_parser_and_available_schema_valid": true
+  },
+  "3": {
+    "published": 660,
+    "candidates": 186,
+    "unknown": 474,
+    "files": 38,
+    "hashes_and_prior_linkage_valid": true,
+    "candidate_parser_and_available_schema_valid": true
+  },
+  "owned_plan": {
+    "pending_benchmark:pass-3": 602,
+    "confirmed:pass-None": 250,
+    "pending_manual_review:pass-3": 286,
+    "pending_benchmark:pass-2": 231
+  }
+}

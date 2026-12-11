@@ -1,0 +1,8 @@
+{
+  "query_index": 6096,
+  "input_sha256": "41111f900be4493fb1f7f821b920e9d89203717a41048357c5471b7500ebdcbd",
+  "decision": "candidate",
+  "reasoning": "Preaggregate date-filtered actual order-price sums at part/customer-key grain before supply/geography expansion. Retain customer identity for final distinct count and raw customer duplicate weighting; same global Top5 rank.",
+  "author": "assistant_manual_review_tpch_recovery",
+  "candidate_sql": "WITH facts AS (SELECT l.l_partkey,o.o_custkey,SUM(o.o_totalprice) AS prices FROM lineitem l JOIN orders o ON l.l_orderkey=o.o_orderkey WHERE l.l_shipdate>=DATE '1996-01-01' AND l.l_shipdate<DATE '1997-01-01' GROUP BY l.l_partkey,o.o_custkey), RegionalSales AS (\n    SELECT \n        r.r_name AS region_name,\n        SUM(l.prices) AS total_sales,\n        COUNT(DISTINCT c.c_custkey) AS customer_count\n    FROM \n        region r\n    JOIN \n        nation n ON r.r_regionkey = n.n_regionkey\n    JOIN \n        supplier s ON n.n_nationkey = s.s_nationkey\n    JOIN \n        partsupp ps ON s.s_suppkey = ps.ps_suppkey\n    JOIN \n        part p ON ps.ps_partkey = p.p_partkey\n    JOIN \n        facts l ON p.p_partkey = l.l_partkey\n    JOIN \n        customer c ON l.o_custkey = c.c_custkey\n    GROUP BY \n        r.r_name\n),\nTopRegions AS (\n    SELECT \n        region_name,\n        total_sales,\n        customer_count,\n        RANK() OVER (ORDER BY total_sales DESC) AS sales_rank\n    FROM \n        RegionalSales\n)\nSELECT \n    region_name,\n    total_sales,\n    customer_count\nFROM \n    TopRegions\nWHERE \n    sales_rank <= 5\nORDER BY \n    total_sales DESC;"
+}

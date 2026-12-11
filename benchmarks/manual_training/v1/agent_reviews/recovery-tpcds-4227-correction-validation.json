@@ -1,0 +1,58 @@
+{
+  "query_index": 4227,
+  "duckdb_version": "1.4.3",
+  "validation": "parser and empty-schema DESCRIBE only",
+  "original_schema": [
+    [
+      "c_first_name",
+      "VARCHAR"
+    ],
+    [
+      "c_last_name",
+      "VARCHAR"
+    ],
+    [
+      "total_spent",
+      "DECIMAL(38,2)"
+    ],
+    [
+      "total_returns",
+      "HUGEINT"
+    ],
+    [
+      "total_return_amount",
+      "DECIMAL(38,2)"
+    ],
+    [
+      "return_status",
+      "VARCHAR"
+    ]
+  ],
+  "candidate_schema": [
+    [
+      "c_first_name",
+      "VARCHAR"
+    ],
+    [
+      "c_last_name",
+      "VARCHAR"
+    ],
+    [
+      "total_spent",
+      "DECIMAL(38,2)"
+    ],
+    [
+      "total_returns",
+      "HUGEINT"
+    ],
+    [
+      "total_return_amount",
+      "DECIMAL(38,2)"
+    ],
+    [
+      "return_status",
+      "VARCHAR"
+    ]
+  ],
+  "schemas_equal": true
+}

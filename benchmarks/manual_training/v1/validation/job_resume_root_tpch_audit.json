@@ -1,0 +1,163 @@
+{
+  "variants": 224,
+  "matching_pairs": 216,
+  "issues": [
+    {
+      "query_index": 5019,
+      "file": "benchmarks/manual_training/v1/agent_reviews/tpch-00-part0.reviews.jsonl",
+      "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": null,
+      "original_schema": null
+    },
+    {
+      "query_index": 5483,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-tpch-03-part0.reviews.jsonl",
+      "candidate_error": null,
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": [
+        [
+          "nation",
+          "VARCHAR"
+        ],
+        [
+          "region",
+          "VARCHAR"
+        ],
+        [
+          "customer_count",
+          "VARCHAR"
+        ],
+        [
+          "available_qty",
+          "HUGEINT"
+        ],
+        [
+          "total_sales",
+          "DECIMAL(38,4)"
+        ]
+      ],
+      "original_schema": null
+    },
+    {
+      "query_index": 5495,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-tpch-03-part1.reviews.jsonl",
+      "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": null,
+      "original_schema": null
+    },
+    {
+      "query_index": 5527,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-tpch-03-part3.reviews.jsonl",
+      "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": null,
+      "original_schema": null
+    },
+    {
+      "query_index": 5538,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-tpch-03-part4.reviews.jsonl",
+      "candidate_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": null,
+      "original_schema": null
+    },
+    {
+      "query_index": 5599,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-tpch-03-part8.reviews.jsonl",
+      "candidate_error": null,
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": [
+        [
+          "p_partkey",
+          "BIGINT"
+        ],
+        [
+          "part_info",
+          "VARCHAR"
+        ],
+        [
+          "suppliers",
+          "VARCHAR"
+        ],
+        [
+          "o_orderkey",
+          "BIGINT"
+        ],
+        [
+          "o_orderdate",
+          "DATE"
+        ],
+        [
+          "shipping_modes",
+          "VARCHAR"
+        ],
+        [
+          "total_revenue",
+          "DECIMAL(38,4)"
+        ]
+      ],
+      "original_schema": null
+    },
+    {
+      "query_index": 6004,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-tpch-07-part0.reviews.jsonl",
+      "candidate_error": null,
+      "original_error": "Not implemented Error: Cannot perform non-inner join on subquery!",
+      "candidate_schema": [
+        [
+          "r_name",
+          "VARCHAR"
+        ],
+        [
+          "n_name",
+          "VARCHAR"
+        ],
+        [
+          "s_name",
+          "VARCHAR"
+        ],
+        [
+          "total_available_quantity",
+          "HUGEINT"
+        ],
+        [
+          "total_discount",
+          "DECIMAL(38,2)"
+        ],
+        [
+          "line_count",
+          "BIGINT"
+        ],
+        [
+          "avg_price",
+          "DOUBLE"
+        ]
+      ],
+      "original_schema": null
+    },
+    {
+      "query_index": 6096,
+      "file": "benchmarks/manual_training/v1/agent_reviews/recovery-tpch-07-part4.reviews.jsonl",
+      "candidate_error": "Binder Error: Values list \"l\" does not have a column named \"l_orderkey\"\n\nLINE 19:         orders o ON l.l_orderkey = o.o_orderkey\n                             ^",
+      "original_error": null,
+      "candidate_schema": null,
+      "original_schema": [
+        [
+          "region_name",
+          "VARCHAR"
+        ],
+        [
+          "total_sales",
+          "DECIMAL(38,2)"
+        ],
+        [
+          "customer_count",
+          "BIGINT"
+        ]
+      ]
+    }
+  ],
+  "correction6096_schema_matches": true
+}

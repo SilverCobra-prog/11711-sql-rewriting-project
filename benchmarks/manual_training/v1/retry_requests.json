@@ -1,0 +1,26 @@
+[
+  {
+    "query_index": 1427,
+    "review_file": "agent_reviews/job-1427-correction.json",
+    "review_sha256": "c6565f96730aa8983759e533b8618e3c5b68571372b3009d9927bf958d2ee001",
+    "reason": "Explicit corrected candidate after the initial submitted candidate had a parser error; retain both attempts."
+  },
+  {
+    "query_index": 3079,
+    "review_file": "agent_reviews/stackoverflow-3079-correction.json",
+    "review_sha256": "0caa233020ac951dd2d5951f744c2cac81c6f3b2b193fbad8bd5b9c8d04c1e04",
+    "reason": "Correct accidental out-of-scope comment count in UserReputation badge CASE expressions; original published attempt retained."
+  },
+  {
+    "query_index": 6096,
+    "review_file": "agent_reviews/tpch-6096-correction.json",
+    "review_sha256": "8fc650b81752094aa16cec418cc7e493f41f2a32580618c7991aa08818330928",
+    "reason": "Remove stale order join and fact-date predicate after per-part/customer fact preaggregation; corrected review binds, original attempt retained."
+  },
+  {
+    "query_index": 4227,
+    "review_file": "agent_reviews/recovery-tpcds-4227-correction.json",
+    "review_sha256": "73bf4076b01d6b897f826735d0168576742e3d9cf8503152c40f9bf163e9b37a",
+    "reason": "Fix stale spend_rank reference after exact fact preaggregation; corrected candidate parser/DESCRIBE matches original, published attempt retained."
+  }
+]

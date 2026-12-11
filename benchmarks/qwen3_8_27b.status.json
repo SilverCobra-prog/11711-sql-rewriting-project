@@ -1,5 +1,5 @@
 {
-  "status": "generating",
+  "status": "waiting_for_existing_sql_worker",
   "recorded_utc": "2026-11-21T18:14:54.297162+00:00",
   "model_id": "mlx-community/Qwen3.8-27B-4bit",
   "source": "https://huggingface.co/Qwen/Qwen3.8-27B",
@@ -37,16 +37,16 @@
   "revision": "b935172e4bb5dcd0543774a34748fb92422e3027",
   "queries": 6369,
   "unique_requests": 6235,
-  "responses_saved": 6,
-  "updated_utc": "2026-11-21T18:50:52.976837+00:00",
+  "responses_saved": 6235,
+  "updated_utc": "2026-11-21T23:20:39.411604+00:00",
   "execution_route": "local_4bit_mlx",
   "base_model_id": "Qwen/Qwen3.8-27B",
   "base_model_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
   "quantization_bits": 4,
   "local_weights_downloaded": true,
-  "running_request_key": "cf8b4230f2dfdd193501dd05cd73f69a332371e4cdb8f01fb21c9aa259f48bc6",
-  "prompt_tokens": 723,
-  "phase": "generating",
+  "running_request_key": "28d68ffde2621d37461eefe71f3ac798c01a38efe4c66d34d524b20447bab1af",
+  "prompt_tokens": 449,
+  "phase": "waiting_for_existing_sql_worker",
   "inference_settings": {
     "temperature": 0.0,
     "max_output_tokens": 8192,
@@ -64,5 +64,6 @@
     "outputs_equivalent": "not_checked",
     "duckdb_benchmark": "not_run_yet"
   },
-  "request_manifest_sha256": "8e01b33b1d3ea8d6277825da48bd9855df07bf7e06c79ddfa837f38f06ebb9dc"
+  "request_manifest_sha256": "8e01b33b1d3ea8d6277825da48bd9855df07bf7e06c79ddfa837f38f06ebb9dc",
+  "model_unloaded_before_benchmark": true
 }

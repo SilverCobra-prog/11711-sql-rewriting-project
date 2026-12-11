@@ -1,0 +1,6 @@
+{
+  "status": "needs_attention",
+  "error": "Unable to provision requested ML compute capacity due to InsufficientInstanceCapacity error. Please retry using a different ML instance type or after some time. Consider configuring InstancePools in your EndpointConfig with multiple instance types for priority-based fallback to improve capacity availability.",
+  "model_id": "Qwen/Qwen3.5-9B",
+  "updated_utc": "2026-11-23T22:16:26.681279+00:00"
+}

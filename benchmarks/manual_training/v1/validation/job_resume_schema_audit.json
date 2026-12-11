@@ -1,0 +1,10 @@
+{
+  "both_bound": 212,
+  "schema_differences": [],
+  "original_only_errors": [
+    [
+      5782,
+      "Not implemented Error: Cannot perform non-inner join on subquery!"
+    ]
+  ]
+}

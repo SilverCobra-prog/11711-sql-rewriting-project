@@ -1,0 +1,19 @@
+{
+  "status": "needs_attention",
+  "experiment": "qwen35-9b-colab-nf4-grpo3-test-v1",
+  "queries": 1121,
+  "unique_requests": 1114,
+  "gpu": "A100",
+  "max_steps": 50,
+  "train_hours": 2.5,
+  "bundle_sha256": "75de8f48402dcd5a9e3cbacd9d26dfbebfe648381b135bace680bafd9420798f",
+  "tasks_sha256": "f6d90a990fff1f23504273cb0262703fab604fd5fb3c3cc17e2956e2de731c88",
+  "saved_attempts": 0,
+  "shot_count": 0,
+  "grpo_num_generations": 3,
+  "outcomes": {},
+  "training_run_id": "updated-reward-20261127",
+  "updated_utc": "2026-11-27T21:09:02.665097+00:00",
+  "note": "Retrying setup with a detached process after CLI connection failed before training",
+  "controller_error_type": "RuntimeError"
+}

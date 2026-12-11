@@ -1,0 +1,25 @@
+{
+  "training_queries": 4176,
+  "reviewed_queries": 1,
+  "unreviewed_queries": 4175,
+  "evaluated_queries": 1,
+  "statuses": {
+    "ok": 1
+  },
+  "improvements_over_1_1": [],
+  "complete": false,
+  "train_manifest_sha256": "10b500c2c3982cdf8db39e891d3afc06a4d1c91347b1cc82d2be8479551b89e9",
+  "runner_sha256": "db5d3e99da9a7645cff5a96dc1faeac09af950b7fe2871c343a77bdb7bef280a",
+  "equivalence_sha256": "692382376d41231fc0083ccfc75a199d975fcb654dc096764abd0638a88e2026",
+  "timing_sha256": "0fb6393f676d5a4dc76f13a5291a9430a4a098a5ca00eb140f3febbd7a884514",
+  "worker_sha256": "bc5c27a2875415d83d010b2bc6a0d7fdebd12b291b655267d8bae377367c27f2",
+  "optimizer_enabled": true,
+  "threads": 2,
+  "memory": "4GB",
+  "spill": "10GB",
+  "case_timeout": 120,
+  "repeats": 7,
+  "threshold": 1.1,
+  "confirmation_required": true,
+  "scope": "Training only; equivalence checked on loaded data"
+}

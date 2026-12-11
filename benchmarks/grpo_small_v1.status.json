@@ -1,0 +1,27 @@
+{
+  "status": "superseded_by_aws200",
+  "source_bundle_sha256": "6657ff53d9a8f47d92dca64fd40b6f1d659b718c75d189ac3f76a24e6ea7086f",
+  "starting_compute_units": 276.35,
+  "max_compute_units": 40,
+  "max_gpu_seconds": 14400,
+  "test_queries_used": 0,
+  "started_utc": "2026-11-30T17:07:27.399180+00:00",
+  "pid": 93753,
+  "updated_utc": "2026-11-30T17:50:41.675879+00:00",
+  "requested_gpu": "L4",
+  "session": "qwen-grpo-small-v1-l4-8",
+  "attempt": 8,
+  "compute_units_used": 0.9800000000000182,
+  "compute_unit_rate_per_hour": 2.33,
+  "error": "KeyboardInterrupt: ",
+  "runtime_created_utc": "2026-11-30T17:19:25.995440+00:00",
+  "hardware": "NVIDIA L4, 23034 MiB",
+  "assigned_utc": "2026-11-30T17:19:33.360363+00:00",
+  "remote_stage": "base-explain",
+  "completed": [
+    "prepare-contexts",
+    "base-sql"
+  ],
+  "gpu_released": true,
+  "stop_reason": "Artifacts and verified kernel saved; moving the requested pilots to 200 queries on AWS"
+}

@@ -1,0 +1,33 @@
+{
+  "training_queries": 4176,
+  "manually_reviewed": 4176,
+  "candidates": 2457,
+  "no_safe_candidate_identified": 1719,
+  "by_schema": {
+    "duckdb_benchmark": {
+      "reviewed": 329,
+      "candidates": 135
+    },
+    "job": {
+      "reviewed": 987,
+      "candidates": 480
+    },
+    "stackoverflow": {
+      "reviewed": 915,
+      "candidates": 658
+    },
+    "tpcds": {
+      "reviewed": 981,
+      "candidates": 731
+    },
+    "tpch": {
+      "reviewed": 964,
+      "candidates": 453
+    }
+  },
+  "reviews_sha256": "ccb8bb7937b8ec4e40de14dc74cafcf05819dae45a7cf3c14e7659ef96c99ce9",
+  "train_manifest_sha256": "10b500c2c3982cdf8db39e891d3afc06a4d1c91347b1cc82d2be8479551b89e9",
+  "measurement_complete": false,
+  "measurement_status_source": "coverage.json; run_status.json",
+  "note": "Manual review completion only. No-safe-candidate and failed/unverified benchmarks do not prove unoptimizable queries; no data removed."
+}
