@@ -1,8 +1,4 @@
-"""Upload only the four explicitly approved RL checkpoints and JSON manifests.
-
-Excludes raw logs, database fixtures, model caches, and unrelated Modal volumes.
-The destination and account were explicitly selected by the user.
-"""
+"""Archive the four saved RL checkpoints and their manifests on S3."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -59,7 +55,7 @@ def main():
                    'lora_rank': 16, 'lora_alpha': 32, 'lora_dropout': 0, 'seed': 0,
                    'initial_adapter_delta': 'zero', 'base_weights_in_this_upload': False})
     manifests = [('initial-policy.json', initial), ('final_checkpoint.json', SOURCE / 'final_checkpoint.json'),
-                 ('RL_CHECKPOINT_185.md', ROOT / 'RL_CHECKPOINT_185.md')]
+                 ('RL_CHECKPOINT_185.md', ROOT / 'docs/RL_CHECKPOINT_185.md')]
     split = ROOT / 'benchmarks/splits/v8'
     manifests += [(f'dataset-v8/{p.name}', p) for p in split.glob('*.indices.json')]
     manifests += [(f'dataset-v8/{name}', split / name) for name in ('summary.json', 'rl_training_cutoff.json')]

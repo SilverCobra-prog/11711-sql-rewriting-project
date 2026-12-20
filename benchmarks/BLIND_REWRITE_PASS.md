@@ -1,60 +1,27 @@
-# SQL-only Bedrock rewrite pass
+# SQL-only rewrites with Ministral 3 14B
 
-## Status
+We sent the SQL alone to Ministral 3 14B on Amazon Bedrock
+(`mistral.ministral-3-14b-instruct`, `us-east-1`). The 6,369 benchmark entries
+produced 6,235 distinct requests in the [first pass](ministral_14b_blind_pass1.csv).
+A second attempt recovered 66 of the 153 invalid generations.
 
-The selected model is **Ministral 3 14B**, invoked through Amazon Bedrock in
-`us-east-1` using `mistral.ministral-3-14b-instruct`. Its documented 14B parameter
-size satisfies the user's maximum of 32B. This experiment is **not NeMo**.
-
-Preparation is complete for **6,369 entries** and **6,235 distinct model
-requests**. At the first smoke test, Bedrock rejected `Converse` with
-`AccessDeniedException`: the AWS account is currently being verified. The control
-plane reported model access as authorized, with agreement, entitlement and region
-available; that did not establish that inference was enabled for the account.
-
-Inference subsequently succeeded on November 21, 2026 UTC, and the streaming
-rewrite/benchmark pass started. Each candidate is saved before execution.
-On November 21 at approximately 07:39 UTC, the sequential scheduler was upgraded
-to four concurrent Bedrock requests feeding one DuckDB benchmark worker. The live
-[comparison CSV](ministral_14b_blind_pass1.csv) contains attempted entries, and
-the [summary](ministral_14b_blind_pass1.summary.json) records completed counts
-and its update time. The [status receipt](ministral_14b_blind_pass1.status.json)
-preserves the initial access failure and records its resolution. Do not read
-the completed original-query baseline as rewrite results.
-
-The initial generation and benchmark queues have now finished. The requested
-second generation attempt recovered 66 of the 153 invalid entries; 87 remain
-invalid. The [combined CSV](ministral_14b_combined.csv) contains all 6,369 indices:
-5,035 successful executions, 1,242 execution errors, 87 generation errors,
-3 stops under the newly introduced 4x rule, and 2 earlier one-hour timeouts.
-Output verification is running separately and annotates that CSV in place.
-See [OUTPUT_EQUIVALENCE.md](OUTPUT_EQUIVALENCE.md) for the exact comparison,
-status meanings, cutoff policy, limitations and reproducible commands.
+The [combined results](ministral_14b_combined.csv) include 5,035 successful
+executions, 1,242 execution errors, 87 generation errors, three stops under
+the 4× rule and two timeouts. [Output verification](OUTPUT_EQUIVALENCE.md)
+found 2,985 matching results, 1,427 mismatches and 1,957 cases where we
+could not verify equivalence. See the [verification summary](ministral_14b_equivalence.summary.json).
 
 ## Model selection
 
-The original request named Mistral NeMo. Bedrock Marketplace lists NeMo Instruct,
-but this account's organization policy explicitly denied Marketplace access.
-A local 4-bit NeMo download was started as an authorized fallback and then
-canceled when the user selected a Bedrock model. No local inference was run.
-
-The user initially selected Mistral Small, then required at most 32B parameters.
-The older native Mistral Small 24.02 has no parameter count confirmed in the
-primary sources inspected, so it was not invoked. The user then selected
-**Ministral 3**, and this pass pins its **14B instruction model**. The code accepts
-only models with a recorded, verified parameter count below the 32B limit. It
-never switches models automatically after an access or inference error.
-
-Sources:
+The experiment required a model with a documented size under 32B. Marketplace
+access for NeMo was unavailable, and we could not confirm the parameter count
+for Mistral Small 24.02. We pinned Ministral 3 14B and used the SDK credential
+chain. The [status record](ministral_14b_blind_pass1.status.json) covers the
+initial account verification error and its resolution on November 21, 2026.
 
 - [Ministral 3 14B model documentation](https://docs.mistral.ai/models/ministral-3-14b-25-12)
 - [Bedrock Mistral models](https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards-mistral-ai.html)
 - [Bedrock Marketplace model compatibility](https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-marketplace-model-reference.html)
-
-The full Bedrock model list and model-availability operation were inspected.
-No SageMaker endpoint, imported model, Marketplace subscription, or new hosting
-resource was created. AWS CLI sign-in was refreshed with the user's approval;
-the inference code uses the normal SDK credential chain, never embedded keys.
 
 ## Population and inputs
 
@@ -167,7 +134,7 @@ five-minute case budget. Timed-out candidates move behind all untouched candidat
 and get one final one-hour retry. Each attempt has a unique directory and retains
 its partial diagnostics if interrupted.
 
-The user subsequently added an execution-only deadline of **4 times a successful
+The later execution-only deadline is **4 times a successful
 original query's recorded `execution_ms`**. This is now enforced before the older
 case deadlines; a `regression_limit` result is terminal and never requeued.
 Startup, fixture setup and diagnostic collection are excluded from this new
@@ -195,8 +162,7 @@ when both executions succeeded, and is an **unverified timing comparison**, not
 a proven optimization win. The baseline is an existing one-sample profiled run;
 cache state and timing noise are not controlled through repeated paired trials.
 
-The user subsequently requested explicit output checking. A separate verifier
-now marks the combined CSV as `equivalent`, `different`, or `not_verified` on
+A separate verifier marks the combined CSV as `equivalent`, `different`, or `not_verified` on
 the loaded test data; it does not modify, discard or regenerate SQL. Initial
 first-pass records retain their historical `not_checked` status. Detailed rules
 are in [OUTPUT_EQUIVALENCE.md](OUTPUT_EQUIVALENCE.md). Repeated paired performance
@@ -256,11 +222,10 @@ Large local artifacts are Git-ignored. Source code, this methodology, the public
 status receipt, completed original-query baseline CSVs and compact summaries are
 tracked. Credentials, authentication caches and model weights are never committed.
 
-## User-requested retry of invalid generations
+## Retrying invalid generations
 
 After the complete initial generation pass, 153 indexed entries (152 distinct
-requests) had invalid or incomplete model outputs. The user requested another
-attempt and DuckDB benchmarking. `retry_failed_rewrites.py` selects only those
+requests) had invalid or incomplete model outputs. `retry_failed_rewrites.py` selects only those
 entries, leaving all initial responses, SQL and measurements untouched. It uses
 the same Ministral 3 14B model and SQL-only instruction at temperature 0.2, with
 the same 8,192-token output budget, to permit sampling variation on this second

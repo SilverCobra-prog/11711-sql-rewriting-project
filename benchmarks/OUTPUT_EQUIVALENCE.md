@@ -2,17 +2,16 @@
 
 ## Scope and artifact map
 
-The user requested both (1) killing rewritten queries after four times the
-original execution time and (2) marking output equivalence in the CSV. Queries
-and benchmark measurements are retained. A mismatch does not trigger query
-repair, another model call, removal, or replacement of benchmark timings.
+We stop a rewrite if it takes more than four times the original execution time.
+We record the result comparison in the CSV and keep the original measurements,
+including mismatches. The verifier never calls the model or repairs SQL.
 
 | Artifact | Purpose |
 | --- | --- |
 | `execution_profiled_fair.csv` | Completed original-query baseline |
 | `ministral_14b_blind_pass1.csv` | First rewrite attempt and its benchmark outcomes |
 | `ministral_14b_retry1.csv` | Second attempts for 153 initially invalid generations |
-| `ministral_14b_combined.csv` | All 6,369 indices, with retry provenance and live output-comparison columns |
+| `ministral_14b_combined.csv` | All 6,369 indices, with retry provenance and output-comparison columns |
 | `ministral_14b_equivalence.csv` | Compact per-index equivalence status and reason |
 | `ministral_14b_equivalence.summary.json` | Checked count, outcome counts, status and update time |
 | `ministral_14b_timing_comparison.csv` | Baseline/rewrite execution differences and correctness qualification |
@@ -22,9 +21,7 @@ repair, another model call, removal, or replacement of benchmark timings.
 datasets; `BENCHMARKING.md` documents execution and resource measurement;
 `BLIND_REWRITE_PASS.md` documents model selection, prompts, concurrency and retries.
 Raw local artifacts remain Git-ignored. No authentication tokens are committed.
-Timing-change formulas and the separately requested Qwen3.8-27B model selection
-are documented in [QWEN_27B_PASS.md](QWEN_27B_PASS.md). The new local Qwen
-generation pass is running; existing Ministral output checks continue independently.
+See [the Qwen experiment](QWEN_27B_PASS.md) for timing formulas.
 
 ## Four times the original execution time
 
@@ -48,7 +45,7 @@ preserve available diagnostics; an external kill can leave partial metrics.
 `regression_limit_applied` distinguishes new limited attempts from historical
 measurements taken before the rule existed.
 
-Query 4254 was stopped live when the user introduced this rule. Its original SQL
+Query 4254 was running when the rule took effect. Its original SQL
 took approximately 5.304 ms; its cutoff is approximately 21.217 ms. Its recorded
 long elapsed time reflects execution **before** the policy was introduced, not a
 claim that this timer had already been active. The earlier stop and attempt
@@ -135,13 +132,11 @@ the current bounded check and saves its checkpoint before stopping.
 The 48-test suite covers existing runner behavior, actual timer interruption in
 a spawned worker, identical randomized fixture reuse, NULLs, duplicate counts,
 multiple result sets, schema differences, outer versus window ordering,
-unsupported nanosecond types, and canonical value encoding. Live comparison has
-already produced both `equivalent` and `different` verdicts. Its timestamped
-summary gives current counts and records whether the full pass has finished.
+unsupported nanosecond types, and canonical value encoding. The [final summary](ministral_14b_equivalence.summary.json)
+covers all 6,369 entries.
 
 ## Publication
 
-The user requested a push immediately and another when verification finishes.
 `publish_final_results.py` waits for the verification summary to say `complete`,
 validates all 6,369 indices, the pinned SQL manifest, the combined CSV checksum,
 and agreement between compact and combined verdicts, then commits and pushes

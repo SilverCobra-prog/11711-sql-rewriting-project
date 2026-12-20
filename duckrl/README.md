@@ -11,13 +11,23 @@ scripts/train_grpo.py     TRL GRPOTrainer + LoRA (single-turn or agent mode)
 scripts/smoke_test.py     CPU-only check of env + reward
 ```
 
-## Quick start
+## Run locally
+
+From the repository root, try the CPU demo with `uv run duckrl/scripts/smoke_test.py`.
+It builds synthetic databases and scores examples without loading a model.
+
+## Train a model
+
+Run these commands from `duckrl/` on a GPU machine. Each line of `raw.jsonl`
+should contain a query with a unique `task_id` and its `sql`. See
+[examples_raw.jsonl](examples_raw.jsonl) for the format. Choose one training
+command for the model and interaction mode you want.
+
 ```bash
 pip install duckdb "trl>=1.18" peft vllm datasets trackio
-python scripts/smoke_test.py .                      # no GPU needed
-python scripts/prepare_tasks.py raw.jsonl tasks.jsonl --db-dir dbs --min-ms 50
-python scripts/train_grpo.py --model Qwen/Qwen3-8B --mode agent --tasks tasks.jsonl --db-dir dbs
-python scripts/train_grpo.py --model mistralai/Mistral-Nemo-Instruct-2407 --mode single --tasks tasks.jsonl --db-dir dbs
+python scripts/prepare_tasks.py raw.jsonl dbs/tasks.jsonl --db-dir dbs --min-ms 50
+python scripts/train_grpo.py --model Qwen/Qwen3-8B --mode agent --tasks dbs/tasks.jsonl --db-dir dbs
+python scripts/train_grpo.py --model mistralai/Mistral-Nemo-Instruct-2407 --mode single --tasks dbs/tasks.jsonl --db-dir dbs
 ```
 
 ## Databases and what each is for
@@ -63,19 +73,9 @@ separate controls.
 real TPC-H or TPC-DS data with DuckDB's generators (SF 0.01 dev, SF 0.02 and perturbed
 SF 0.01 verify, SF 0.1 timing). `env.register_task_dbs(task_id, dev, timing, verify)`
 scores a task against its own schema's databases; unregistered tasks use `env.CFG`.
-The Qwen3.5-9B GRPO benchmark uses both (see `benchmarks/QWEN35_COLAB_GRPO.md`).
+The [Qwen3.5-9B benchmark](../benchmarks/QWEN35_COLAB_GRPO.md) uses both.
+For the Ministral run, see [iterative GRPO](../docs/ITERATIVE_GRPO.md).
 
-
-## Before real training
-- Replace `synthetic_schema` with TPC-H / TPC-DS / DSB (`INSTALL tpch; CALL dbgen(sf=...)`)
-  and make the verify variants with `perturb()`. Use a timing scale where originals take
-  ≥50 ms; the smoke-test queries take a few ms, so their speedups are mostly noise.
-- Raw queries: the TPC-H/TPC-DS/DSB query sets and the Calcite rewrite benchmark used in
-  the SPA and E3-Rewrite papers.
-- Keep the reward's timing on dedicated CPU cores. vLLM/training are on the GPU, but other
-  CPU jobs will skew latencies.
-
-Bad outputs receive -2, while returning the original or an identical plan remains
-0. Equivalent changed plans retain the speed/resource formula above. No uniform
-reward offset is applied: a constant offset would cancel in GRPO group advantages.
-Groups where every candidate fails still have zero relative advantage.
+For timing runs, use a scale where the original takes at least 50 ms. The
+synthetic queries often finish in a few milliseconds, so small differences
+can be noise. Keep the timing workload on dedicated CPU cores.

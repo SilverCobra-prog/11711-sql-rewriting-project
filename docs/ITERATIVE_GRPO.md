@@ -1,11 +1,13 @@
-> **Final model:** The user finalized this run at **checkpoint 185 / 740 queries**.
-> **No further training.** The remaining 35 golden queries are ID test in v8.
-> See [RL_CHECKPOINT_185.md](RL_CHECKPOINT_185.md) for canonical weights, counts and provenance.
-> The full 194-update configuration below is retained as historical run documentation.
+# Iterative SQL rewriting with GRPO
 
-# Iterative SQL rewrite GRPO
+Training stopped at [checkpoint 185](RL_CHECKPOINT_185.md) after 740 queries.
+The planned run covered 775 queries in 194 updates. The remaining 35 queries
+form the [v8 in-distribution test set](../benchmarks/splits/v8/README.md).
+The commands below document the original run. Do not resume it.
 
-The separate `scripts/train_iterative_grpo.py` run gives the model the original SQL
+## Training setup
+
+[The training script](../scripts/train_iterative_grpo.py) gives the model the original SQL
 and its DuckDB `EXPLAIN ANALYZE`, then allows up to three sequential candidate
 rewrites. The model can profile each candidate and check its results on the dev
 database; it should use that feedback when producing the next candidate. Only the
@@ -19,7 +21,7 @@ incomplete, inequivalent, timed out, or uninspected final SQL receives `-2`.
 Otherwise the existing speed and resource score is used, with its `0.10` correct
 answer bonus.
 
-The worker uses all **775 v7 golden training queries**: 706 SQLStorm and 69 DuckDB
+The planned training pool contained **775 v7 golden queries**: 706 SQLStorm and 69 DuckDB
 benchmark queries. It verifies split membership and excludes validation/test rows.
 Only original SQL and measured original-query context reach the policy; golden
 reference rewrites and review evidence are never supplied to generation or reward.
@@ -54,10 +56,8 @@ Correctness is checked on the frozen benchmark fixture, not on independent datas
 matching that fixture is not proof of equivalence on all data.
 
 There are four prompts per optimizer update and four sampled trajectories per
-prompt. The 775-query pass takes **194 updates**, with one explicit repeat
-prompts filling the final batch. No golden original is dropped. Weights and
-optimizer checkpoints are retained after 200, 400, and 600 completed prompts,
-and the final adapter after 775. Recovery checkpoints are also saved after the
+prompt. The planned pass used one repeated prompt to fill the final batch.
+The worker saved milestone checkpoints after 200, 400, and 600 prompts. Recovery checkpoints are also saved after the
 first update and every five updates, keeping the newest two recovery points. Each milestone has a `completed_queries.json`
 receipt and is committed to the artifact Volume when complete. Use the 100-query
 v7 validation split to validate checkpoints; reserve test for final reporting.
@@ -67,7 +67,7 @@ boundary it saves a resumable checkpoint and submits the next segment if the ful
 pass is incomplete. The final `grpo_training.json` is written only when all 194
 updates are complete; earlier segments write `grpo_progress.json`.
 
-Queue automatic final evaluation separately:
+## Planned evaluation after a full run
 
 ```sh
 modal run --detach scripts/modal_grpo_test.py
@@ -86,21 +86,21 @@ is recorded separately. Test scores do not select or change the RL checkpoint.
 Results are saved under `ministral-base-iterative-grpo-golden-v3/test/` in the
 artifact Volume, including `evaluation_summary.json`.
 
-The local `org.sqlrewrite.grpo-checkpoint-download` launchd job checks the artifact
-Volume every minute. It downloads the 200/400/600-query milestones and final
-775-query checkpoint to `benchmarks/results/ministral-base-iterative-grpo-golden-v3-downloaded/`.
+## Checkpoint downloads
+
+The local download job polled the artifact volume every minute and saved
+checkpoints to `benchmarks/results/ministral-base-iterative-grpo-golden-v3-downloaded/`.
 Each directory includes optimizer/scheduler/RNG state, SHA-256 download receipts,
 and `trained_queries.json` listing the exact original query indices and hashes in
-that interval and cumulatively. The final test summary is collected too. The Mac
-must be awake and online; missed milestones are downloaded on a later poll.
+that interval and cumulatively. To check the volume once, run
 
 ```sh
 python scripts/download_grpo_checkpoints.py --once
 ```
 
-## SQL wall-clock budget (staged for next worker resume)
+## SQL budget for later experiments
 
-The next worker launch uses a cumulative **300-second wall-clock budget per
+The staged configuration sets a cumulative **300-second wall-clock budget per
 trajectory**, covering original analysis, candidate profiling, exact result checks
 (including Python encoding and SQLite), and final reward timing/profiling. A
 persistent CPU subprocess performs these operations; the parent kills it when its
@@ -108,4 +108,4 @@ remaining budget expires, records `sql_wall_timeout`, and awards -2. Each reset
 gets a new budget. Time between calls, including model generation, is excluded;
 CPU worker startup and RPC overhead count. The 60-second rewrite-verification
 execution cap still applies inside this total budget. This is not an update-wide
-limit. The current running job is unchanged; activate on its next normal resume.
+limit. This change came after checkpoint 185.

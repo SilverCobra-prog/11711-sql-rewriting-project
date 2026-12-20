@@ -1,18 +1,22 @@
-# Running the query collections in DuckDB
+# Running SQL benchmarks in DuckDB
 
-The repository contains collected SQL, local data, native DuckDB imports, and two
-execution tools. Data collection alone did not make every upstream workload
-compatible with DuckDB. SQL and setup failures are reported explicitly.
+Start with the [dataset setup guide](DATA.md) to get the raw tables or generate
+small TPC databases. The [collection notes](COLLECTION.md) describe the SQL
+sources and the [catalog](catalog.jsonl) lists the queries.
+
+Use [repeated timings](#run-repeated-baseline-timings-per-dataset) to measure
+one dataset. The full profiling run below covers all active queries and records
+setup failures, timeouts and resource usage as well as execution time.
 
 ## Completed run and active exclusions
 
 The [profiled run](execution_profiled_fair.csv) is complete for the **6,369 active
 executions**: **6,029 succeeded and 340 errored**. Query indices **1683** and
-**3571** were stopped/removed at the user's request and are marked `too_long` in
+**3571** are excluded and marked `too_long` in
 the 6,371-row audit CSV. Their source SQL and all previous profiles remain on disk.
 [query_exclusions.json](query_exclusions.json) keeps them out of regenerated
 active catalogs; [catalog.excluded.jsonl](catalog.excluded.jsonl) records the reason.
-MusicBrainz stays excluded and DSB stays active. No workers or retries remain.
+MusicBrainz stays excluded and DSB stays active.
 
 Excluding those two queries, the sum of recorded case wall times is
 **5,992.025 seconds (1h 39m 52s)**, including setup and profiling; recorded SQL
@@ -24,8 +28,8 @@ scheduler/export overhead, and time spent on the excluded queries are omitted.
 
 ## Previous queue policy: five-minute first pass, deferred retries last
 
-For the **rewritten SQL experiment**, the user later added a separate 4x-original
-execution cutoff and result-equivalence annotations. These do not change the
+The **rewritten SQL experiment** adds a separate 4× execution cutoff and
+result comparisons. These do not change the
 completed original-query baseline above. See
 [OUTPUT_EQUIVALENCE.md](OUTPUT_EQUIVALENCE.md) and
 [BLIND_REWRITE_PASS.md](BLIND_REWRITE_PASS.md) for that experiment's current rules.
@@ -259,8 +263,7 @@ index checksums identify the exact population; historical results remain intact.
 
 ## Prepare native databases once
 
-The following imports have already been performed in this workspace. On a machine
-with the downloaded raw data, reproduce them with:
+After downloading the raw data, import it into DuckDB.
 
 ```sh
 uv run scripts/benchmark_duckdb.py prepare \

@@ -3,3 +3,8 @@ __pycache__/
 .DS_Store
 benchmarks/*/data/
 benchmarks/results/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+duckrl/dbs/

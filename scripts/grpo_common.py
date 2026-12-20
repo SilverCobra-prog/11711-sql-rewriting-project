@@ -11,7 +11,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'benchmarks'
-# Active v3 follows the latest user reward policy. v1/v2 artifacts remain separate.
+# Keep v3 outputs separate from the v1 and v2 experiments.
 EXPERIMENT = 'qwen35-9b-colab-nf4-grpo3-v3-explain-test-v1'
 ARTIFACT_PREFIX = 'qwen35_9b_colab_grpo3_v3_explain'
 WORK_NAME = 'colab-cli-grpo3-v3-explain'      # local folder under benchmarks/results
@@ -19,7 +19,7 @@ SESSION = 'qwen35-grpo3-v3-explain'           # Colab session name
 REWARD_VERSION = 'v3'
 INPUT_POLICY = 'original-duckdb-explain-analyze-v1'
 TEST_ANALYSES = BASE / 'grpo/explain-v1/test_explain_analyze.jsonl'
-# v3 follows the user's latest clarification: unchanged SQL/plan = 0; bad = -2.
+# An unchanged query or plan scores 0. Invalid rewrites score -2.
 REWARD_SETTINGS = {
     'trivial_penalty': 0.0,
     'same_plan_penalty': 0.0,

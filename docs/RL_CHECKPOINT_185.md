@@ -1,10 +1,12 @@
-# Final RL model: checkpoint 185
+# Final RL model at checkpoint 185
 
-The user selected **checkpoint 185** as the final model after the training worker
-ran out of GPU memory during update 188. **Do not resume this training run.**
-Checkpoint 185's adapter weights are unchanged; no additional gradient updates
-were performed to finalize them. Updates 186 and 187 completed but were not saved
-and are discarded. They are not part of the selected model.
+Checkpoint 185 was the last saved update before the training worker ran out
+of GPU memory during update 188. Updates 186 and 187 were lost. The run is
+frozen at 740 queries. **Do not resume training on the remaining 35 queries.**
+
+See the [validation results](../benchmarks/experiments/reward-penalty-pilot-20261208/CHECKPOINT_VALIDATION_RESULTS.md)
+for all four checkpoints and the [archive guide](S3_CHECKPOINT_ARCHIVE.md)
+for download instructions.
 
 ## Model and weights
 
@@ -32,7 +34,7 @@ and their download receipts remain available.
 ## Dataset split v8
 
 The original v7 manifests remain frozen for checkpoint reproducibility. The new
-[v8 split](benchmarks/splits/v8/README.md) moves the **35 remaining golden queries**
+[v8 split](../benchmarks/splits/v8/README.md) moves the **35 remaining golden queries**
 out of training and into a separate **in-distribution test set**.
 
 | Partition | DuckDB Benchmarks | SQLStorm | Total |
@@ -48,12 +50,12 @@ remains excluded. Report the 35-query ID and 271-query OOD results separately.
 
 Relevant files:
 
-- [Golden training](benchmarks/splits/v8/golden.jsonl) and [query IDs](benchmarks/splits/v8/golden.indices.json).
-- [New ID test](benchmarks/splits/v8/id_test.jsonl) and [query IDs](benchmarks/splits/v8/id_test.indices.json).
-- [ID reference rewrites](benchmarks/splits/v8/id_test.references.jsonl), for evaluation only.
-- [OOD test](benchmarks/splits/v8/ood_test.jsonl).
-- [Checkpoint cutoff and exact trained IDs](benchmarks/splits/v8/rl_training_cutoff.json).
-- [Counts and file checksums](benchmarks/splits/v8/summary.json).
+- [Golden training](../benchmarks/splits/v8/golden.jsonl) and [query IDs](../benchmarks/splits/v8/golden.indices.json).
+- [New ID test](../benchmarks/splits/v8/id_test.jsonl) and [query IDs](../benchmarks/splits/v8/id_test.indices.json).
+- [ID reference rewrites](../benchmarks/splits/v8/id_test.references.jsonl), for evaluation only.
+- [OOD test](../benchmarks/splits/v8/ood_test.jsonl).
+- [Checkpoint cutoff and exact trained IDs](../benchmarks/splits/v8/rl_training_cutoff.json).
+- [Counts and file checksums](../benchmarks/splits/v8/summary.json).
 
 The ID set is a **post-hoc ordered tail**, selected after training started because
 of the compute budget. Its queries have no gradient updates in checkpoint 185;

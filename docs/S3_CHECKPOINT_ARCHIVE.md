@@ -3,7 +3,7 @@
 The selected final model is **checkpoint 185**, covering **740 training queries**.
 See [RL_CHECKPOINT_185.md](RL_CHECKPOINT_185.md) for training and split provenance.
 
-- AWS account: `617847241307` (now the default local AWS CLI account).
+- AWS account: `617847241307`.
 - Region: `us-east-2`.
 - Bucket: `sql-rewriting-data-617847241307-use2-20261122`.
 - Archive prefix: `archives/ministral-rl-checkpoint185-20261206/`.
@@ -44,8 +44,8 @@ The upload script validates local hashes against the checkpoint download receipt
 uses S3 upload checksums and AES256 server-side encryption, and checks each
 uploaded object's byte length and recorded SHA-256 metadata.
 
-Only checkpoints and manifests were selected for S3 by the user. **Raw logs,
-database fixtures, model caches and unrelated Modal volumes are excluded.**
+The archive excludes raw logs, database fixtures, model caches and unrelated
+Modal volumes.
 Dataset v8's split summary, partition index lists and checkpoint cutoff record are
 under `manifests/dataset-v8/`. SQL query files remain in the GitHub v8 split.
 
@@ -54,7 +54,7 @@ Local upload receipts are in:
 `benchmarks/results/ministral-base-iterative-grpo-golden-v3-downloaded/s3_upload_status.json`
 
 The idempotent upload/verification helper is
-[scripts/upload_rl_checkpoints_s3.py](scripts/upload_rl_checkpoints_s3.py).
+[scripts/upload_rl_checkpoints_s3.py](../scripts/upload_rl_checkpoints_s3.py).
 
 ## Retrieve the final adapter and resume state
 

@@ -1,4 +1,4 @@
-"""Run OOD-only LLM-R2 generation, measurement, report, then requested commit.
+"""Run OOD-only LLM-R2 generation, measurement, report, then commit the results.
 
 No GPU/Modal workload. Every phase is resumable. Aborts on incomplete coverage or
 source changes, and stages only this experiment's known files for its commit.
@@ -49,7 +49,7 @@ def main():
             if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != original:
                 raise ValueError(f'{name} changed during the experiment; review before committing')
         update(phase='commit', status='running', child_pid=None)
-        files = [*scripts, 'RULE_BASED_RESULTS.md', 'benchmarks/rule_baselines/v8/.gitignore',
+        files = [*scripts, 'benchmarks/rule_baselines/v8/README.md', 'benchmarks/rule_baselines/v8/.gitignore',
                  *[str(path.relative_to(ROOT)) for path in directory.glob('*.json*')
                    if path.name not in ('pipeline.json', 'status.json')],
                  *[str(path.relative_to(ROOT)) for path in (OUT / 'learned').glob('*.json*')]]

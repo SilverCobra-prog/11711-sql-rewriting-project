@@ -1,10 +1,10 @@
-# Running the SQL-Rewriting RL Project with Amazon Bedrock + SageMaker
+# Early proposal for training on SageMaker
 
-## TL;DR
+This was the initial design for Qwen and Mistral NeMo. The final run used
+[iterative GRPO](ITERATIVE_GRPO.md) with Ministral 3 14B. The model choices,
+cost estimates and service assumptions below belong to the original proposal.
 
-**Bedrock cannot run your GRPO training.** Bedrock is an inference/serving service. Its managed customization (including reinforcement fine-tuning) works on a limited set of Bedrock-hosted models with a Lambda reward function, and does not let you train LoRA adapters on Qwen3-14B / Mistral NeMo 12B with a multi-turn DuckDB tool loop. (Check the current Bedrock customization docs before relying on this; the list of supported models changes.)
-
-The workable split is:
+## Proposed services
 
 | Stage | Service | Why |
 |---|---|---|
